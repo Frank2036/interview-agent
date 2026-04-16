@@ -8,8 +8,12 @@ export async function GET(request: NextRequest) {
     const employeeName = searchParams.get('employeeName');
     const department = searchParams.get('department');
     const interviewDate = searchParams.get('interviewDate');
+    const detail = searchParams.get('detail');
 
-    let query = client.from('interview_records').select('*').order('created_at', { ascending: false });
+    // 列表查询不返回大字段，详情查询返回全部
+    const selectFields = detail === '1' ? '*' : 'id,employee_name,department,position,interview_date,interviewer,status,created_at,updated_at';
+
+    let query = client.from('interview_records').select(selectFields).order('created_at', { ascending: false });
 
     if (employeeName) {
       query = query.ilike('employee_name', `%${employeeName}%`);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
+import Link from 'next/link';
 import { interviewApi, audioApi } from '@/lib/api';
 import type { InterviewRecord } from '@/lib/types';
 
@@ -567,18 +568,12 @@ export default function InterviewPage() {
       <header className="app-header">
         <h1>🎯 员工访谈调研辅助工具</h1>
         <div className="header-controls">
-          <button 
-            className="btn btn-secondary"
-            onClick={() => window.location.href = '/records'}
-          >
+          <Link href="/records" className="btn btn-secondary">
             📋 管理记录
-          </button>
-          <button 
-            className="btn btn-secondary"
-            onClick={() => window.location.href = '/manage'}
-          >
+          </Link>
+          <Link href="/manage" className="btn btn-secondary">
             ⚙️ 管理问题
-          </button>
+          </Link>
         </div>
       </header>
 

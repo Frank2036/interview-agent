@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { interviewApi, downloadFile } from '@/lib/api';
 import type { InterviewRecord } from '@/lib/types';
 
@@ -19,11 +20,14 @@ export default function RecordsPage() {
 
   const loadRecords = useCallback(async () => {
     setIsLoading(true);
-    const res = await interviewApi.list();
-    if (res.success && res.data) {
-      setRecords(res.data);
+    try {
+      const res = await interviewApi.list();
+      if (res.success && res.data) {
+        setRecords(res.data);
+      }
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }, []);
 
   useEffect(() => {
@@ -75,12 +79,9 @@ export default function RecordsPage() {
       <header className="app-header">
         <h1>访谈记录管理</h1>
         <div className="header-controls">
-          <button 
-            className="btn btn-secondary"
-            onClick={() => window.location.href = '/'}
-          >
+          <Link href="/" className="btn btn-secondary">
             返回主页面
-          </button>
+          </Link>
         </div>
       </header>
 

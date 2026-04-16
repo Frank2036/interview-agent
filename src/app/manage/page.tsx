@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { questionApi } from '@/lib/api';
 import type { InterviewQuestion } from '@/lib/types';
 
@@ -135,12 +136,9 @@ export default function ManagePage() {
       <header className="app-header">
         <h1>问题管理</h1>
         <div className="header-controls">
-          <button 
-            className="btn btn-secondary"
-            onClick={() => window.location.href = '/'}
-          >
+          <Link href="/" className="btn btn-secondary">
             返回主页面
-          </button>
+          </Link>
         </div>
       </header>
 
