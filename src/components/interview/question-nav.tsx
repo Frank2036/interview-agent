@@ -53,11 +53,7 @@ export function QuestionNav({
                   >
                     <span className="nav-number">{q.question_order}.</span>
                     {q.title}
-                    {q.has_priority && q.priority && (
-                      <span className={`priority-tag ${q.priority === '高' ? 'high' : q.priority === '中' ? 'medium' : 'low'}`}>
-                        {q.priority}
-                      </span>
-                    )}
+
                     {isCompleted && <span style={{ marginLeft: 4, color: '#4caf50' }}>✓</span>}
                   </div>
                 );

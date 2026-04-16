@@ -24,7 +24,6 @@ export default function ManagePage() {
     example: '',
     hasRating: true,
     hasPriority: false,
-    priority: '',
   });
 
   const loadQuestions = useCallback(async () => {
@@ -87,7 +86,6 @@ export default function ManagePage() {
       example: editingQuestion.example || undefined,
       hasRating: editingQuestion.has_rating,
       hasPriority: editingQuestion.has_priority,
-      priority: editingQuestion.priority || undefined,
     });
 
     if (res.success) {
@@ -199,7 +197,6 @@ export default function ManagePage() {
       example: newQuestion.example.trim() || undefined,
       hasRating: newQuestion.hasRating,
       hasPriority: newQuestion.hasPriority,
-      priority: newQuestion.hasPriority ? newQuestion.priority || undefined : undefined,
     });
 
     if (res.success) {
@@ -213,7 +210,6 @@ export default function ManagePage() {
         example: '',
         hasRating: true,
         hasPriority: false,
-        priority: '',
       });
       await loadQuestions();
     } else {
@@ -261,12 +257,7 @@ export default function ManagePage() {
                         onClick={() => handleSelectQuestion(question)}
                       >
                         <span className="question-number">{question.question_order}.</span>
-                        <span className="question-title">{question.title}</span>
-                        {question.has_priority && question.priority && (
-                          <span className={`priority-tag ${question.priority === '高' ? 'high' : question.priority === '中' ? 'medium' : 'low'}`}>
-                            {question.priority}
-                          </span>
-                        )}
+                        {question.title}
                       </div>
                     ))}
                   </div>
@@ -370,30 +361,6 @@ export default function ManagePage() {
                     <option value="false">否</option>
                   </select>
                 </div>
-                <div className="form-group">
-                  <label>有优先级</label>
-                  <select
-                    value={editingQuestion.has_priority ? 'true' : 'false'}
-                    onChange={(e) => setEditingQuestion({ ...editingQuestion, has_priority: e.target.value === 'true' })}
-                  >
-                    <option value="true">是</option>
-                    <option value="false">否</option>
-                  </select>
-                </div>
-                {editingQuestion.has_priority && (
-                  <div className="form-group">
-                    <label>优先级</label>
-                    <select
-                      value={editingQuestion.priority || ''}
-                      onChange={(e) => setEditingQuestion({ ...editingQuestion, priority: e.target.value || undefined })}
-                    >
-                      <option value="">无</option>
-                      <option value="高">高</option>
-                      <option value="中">中</option>
-                      <option value="低">低</option>
-                    </select>
-                  </div>
-                )}
               </div>
 
               <div className="editor-buttons">
@@ -506,30 +473,6 @@ export default function ManagePage() {
                       <option value="false">否</option>
                     </select>
                   </div>
-                  <div className="form-group">
-                    <label>有优先级</label>
-                    <select
-                      value={newQuestion.hasPriority ? 'true' : 'false'}
-                      onChange={(e) => setNewQuestion(prev => ({ ...prev, hasPriority: e.target.value === 'true' }))}
-                    >
-                      <option value="true">是</option>
-                      <option value="false">否</option>
-                    </select>
-                  </div>
-                  {newQuestion.hasPriority && (
-                    <div className="form-group">
-                      <label>优先级</label>
-                      <select
-                        value={newQuestion.priority}
-                        onChange={(e) => setNewQuestion(prev => ({ ...prev, priority: e.target.value }))}
-                      >
-                        <option value="">无</option>
-                        <option value="高">高</option>
-                        <option value="中">中</option>
-                        <option value="低">低</option>
-                      </select>
-                    </div>
-                  )}
                 </div>
               </div>
             )}

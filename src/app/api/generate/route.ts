@@ -18,7 +18,7 @@ function getScoreDescription(score: number): string {
 }
 
 // 动态构建访谈问题清单
-function buildQuestionsContext(questions: Array<{ category: string; question_order: number; title: string; question?: string; has_priority?: boolean; priority?: string }>): string {
+function buildQuestionsContext(questions: Array<{ category: string; question_order: number; title: string; question?: string }>): string {
   let context = '## 访谈问题清单\n\n';
   const categories: Record<string, typeof questions> = {};
   
@@ -31,8 +31,7 @@ function buildQuestionsContext(questions: Array<{ category: string; question_ord
   Object.entries(categories).forEach(([category, qs]) => {
     context += `### ${category}\n`;
     qs.forEach(q => {
-      const priorityTag = q.has_priority && q.priority ? `（优先级：${q.priority}）` : '';
-      context += `${q.question_order}. ${q.title}${priorityTag} - ${q.question || q.title}\n`;
+      context += `${q.question_order}. ${q.title} - ${q.question || q.title}\n`;
     });
     context += '\n';
   });
@@ -146,8 +145,7 @@ export async function POST(request: NextRequest) {
     questions.forEach((q) => {
       const answer = (answers[q.id] || {}) as Record<string, unknown>;
       const score = (answer.rating || answer.score || 0) as number;
-      const priorityTag = q.has_priority ? ` [${q.priority || ''}]` : '';
-      scoreSection += `| ${q.question_order} | ${q.title}${priorityTag} | ${score > 0 ? score : '-'} | ${score > 0 ? getScoreDescription(score) : '-'} |\n`;
+      scoreSection += `| ${q.question_order} | ${q.title} | ${score > 0 ? score : '-'} | ${score > 0 ? getScoreDescription(score) : '-'} |\n`;
     });
 
     // 动态构建问题清单

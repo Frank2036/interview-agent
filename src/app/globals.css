@@ -634,29 +634,6 @@ body {
   text-align: center;
 }
 
-/* 优先级标签 */
-.priority-tag {
-  font-size: 0.65rem;
-  padding: 1px 4px;
-  border-radius: 3px;
-  margin-left: 4px;
-  flex-shrink: 0;
-}
-
-.priority-tag.high {
-  background: #dc3545;
-  color: white;
-}
-
-.priority-tag.medium {
-  background: #ffc107;
-  color: #333;
-}
-
-.priority-tag.low {
-  background: #28a745;
-  color: white;
-}
 
 /* 记录管理页面 */
 .records-main-content {
