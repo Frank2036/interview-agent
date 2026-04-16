@@ -28,7 +28,18 @@ export async function GET(request: NextRequest) {
     const { data, error } = await query;
     if (error) throw new Error(`查询失败: ${error.message}`);
 
-    return NextResponse.json({ success: true, data });
+    // 为有完整录音路径的记录添加 publicUrl
+    const recordsWithAudioUrl = (data || []).map((record: Record<string, unknown>) => {
+      if (record.audio_zip_path) {
+        const { data: urlData } = client.storage
+          .from('interview-audios')
+          .getPublicUrl(record.audio_zip_path as string);
+        return { ...record, audio_public_url: urlData.publicUrl };
+      }
+      return record;
+    });
+
+    return NextResponse.json({ success: true, data: recordsWithAudioUrl });
   } catch (error) {
     console.error('获取访谈记录失败:', error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });

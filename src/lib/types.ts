@@ -19,6 +19,7 @@ export interface InterviewRecord {
   summary_md?: string;
   score_table_md?: string;
   audio_zip_path?: string;
+  audio_public_url?: string;
   created_at: string;
   updated_at?: string;
 }

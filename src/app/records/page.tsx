@@ -109,20 +109,21 @@ export default function RecordsPage() {
   };
 
   // 播放/暂停录音
-  const handlePlayAudio = (audio: InterviewAudio) => {
-    if (playingAudioId === audio.id) {
+  const handlePlayAudio = (audioId: string, publicUrl: string) => {
+    if (playingAudioId === audioId) {
       setPlayingAudioId(null);
+      const audioEl = document.getElementById(`audio-player-${audioId}`) as HTMLAudioElement;
+      if (audioEl) audioEl.pause();
       return;
     }
-    setPlayingAudioId(audio.id);
-
-    const audioEl = document.getElementById(`audio-player-${audio.id}`) as HTMLAudioElement;
+    // 先暂停其他正在播放的
+    document.querySelectorAll('audio').forEach(el => {
+      el.pause();
+      el.currentTime = 0;
+    });
+    setPlayingAudioId(audioId);
+    const audioEl = document.getElementById(`audio-player-${audioId}`) as HTMLAudioElement;
     if (audioEl) {
-      // 先暂停其他正在播放的
-      document.querySelectorAll('audio').forEach(el => {
-        el.pause();
-        el.currentTime = 0;
-      });
       audioEl.play().catch(() => {});
       audioEl.onended = () => setPlayingAudioId(null);
     }
@@ -131,13 +132,18 @@ export default function RecordsPage() {
   // 下载录音文件
   const handleDownloadAudio = async (audio: InterviewAudio) => {
     if (!audio.publicUrl) return;
+    handleDownloadAudioByUrl(audio.publicUrl, audio.file_name || '录音.webm');
+  };
+
+  // 通过 URL 下载录音文件
+  const handleDownloadAudioByUrl = async (url: string, fileName: string) => {
     try {
-      const response = await fetch(audio.publicUrl);
+      const response = await fetch(url);
       const blob = await response.blob();
       const blobUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = blobUrl;
-      link.download = audio.file_name || '录音.webm';
+      link.download = fileName;
       link.click();
       window.URL.revokeObjectURL(blobUrl);
     } catch {
@@ -269,10 +275,35 @@ export default function RecordsPage() {
                     <div className="audios-panel">
                       {loadingAudios === record.id ? (
                         <div className="audios-loading">加载录音中...</div>
-                      ) : (recordAudios[record.id] || []).length === 0 ? (
-                        <div className="audios-empty">暂无录音文件</div>
                       ) : (
                         <div className="audios-list">
+                          {/* 完整录音 */}
+                          {record.audio_zip_path && record.audio_public_url && (
+                            <div className="audio-item audio-item-full">
+                              <div className="audio-info">
+                                <span className="audio-icon">
+                                  {playingAudioId === 'full' ? '⏸' : '▶'}
+                                </span>
+                                <span className="audio-name">完整访谈录音</span>
+                              </div>
+                              <div className="audio-actions">
+                                <button
+                                  className="btn btn-small btn-play"
+                                  onClick={() => handlePlayAudio('full', record.audio_public_url!)}
+                                >
+                                  {playingAudioId === 'full' ? '暂停' : '播放'}
+                                </button>
+                                <button
+                                  className="btn btn-small btn-download-audio"
+                                  onClick={() => handleDownloadAudioByUrl(record.audio_public_url!, `${record.employee_name}_${record.interview_date}_完整录音.webm`)}
+                                >
+                                  下载
+                                </button>
+                              </div>
+                              <audio id="audio-player-full" src={record.audio_public_url} preload="metadata" />
+                            </div>
+                          )}
+                          {/* 逐题录音 */}
                           {(recordAudios[record.id] || []).map((audio) => (
                             <div key={audio.id} className="audio-item">
                               <div className="audio-info">
@@ -289,7 +320,7 @@ export default function RecordsPage() {
                               <div className="audio-actions">
                                 <button
                                   className="btn btn-small btn-play"
-                                  onClick={() => handlePlayAudio(audio)}
+                                  onClick={() => handlePlayAudio(audio.id, audio.publicUrl!)}
                                 >
                                   {playingAudioId === audio.id ? '暂停' : '播放'}
                                 </button>
@@ -305,6 +336,9 @@ export default function RecordsPage() {
                               )}
                             </div>
                           ))}
+                          {!record.audio_zip_path && (recordAudios[record.id] || []).length === 0 && (
+                            <div className="audios-empty">暂无录音文件</div>
+                          )}
                         </div>
                       )}
                     </div>

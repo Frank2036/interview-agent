@@ -226,13 +226,16 @@ export default function InterviewPage() {
         const decoder = new TextDecoder();
         let summaryMd = '';
         let scoreTableMd = '';
+        let buffer = ''; // 缓冲不完整的行
 
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
-          const text = decoder.decode(value, { stream: true });
-          const lines = text.split('\n');
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          // 最后一个元素可能是不完整的行，保留到下次
+          buffer = lines.pop() || '';
 
           for (const line of lines) {
             if (line.startsWith('data: ')) {
@@ -252,7 +255,9 @@ export default function InterviewPage() {
                   throw new Error(data.error || '生成失败');
                 }
               } catch (e) {
-                if (e instanceof Error && e.message !== '生成失败') throw e;
+                // 业务错误直接抛出
+                if (e instanceof Error && e.message === '生成失败') throw e;
+                // JSON 解析错误：可能是跨 chunk 的不完整数据，跳过等下一轮
               }
             }
           }

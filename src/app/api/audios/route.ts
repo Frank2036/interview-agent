@@ -40,7 +40,26 @@ export async function POST(request: NextRequest) {
       .from('interview-audios')
       .getPublicUrl(storagePath);
 
-    // 保存录音记录
+    // 完整录音（questionId='complete'）存到 record 的 audio_zip_path 字段
+    if (questionId === 'complete') {
+      const { error: updateError } = await client
+        .from('interview_records')
+        .update({ audio_zip_path: storagePath, updated_at: new Date().toISOString() })
+        .eq('id', recordId);
+
+      if (updateError) throw new Error(`保存录音路径失败: ${updateError.message}`);
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          fileName: file.name,
+          storagePath,
+          publicUrl: urlData.publicUrl,
+        },
+      });
+    }
+
+    // 逐题录音：保存录音记录到 interview_audios 表
     const { data: audioData, error: dbError } = await client
       .from('interview_audios')
       .insert({
