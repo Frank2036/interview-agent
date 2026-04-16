@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { interviewApi, questionApi, audioApi } from '@/lib/api';
 import type { InterviewRecord, InterviewQuestion, QuestionAnswer } from '@/lib/types';
@@ -36,6 +36,8 @@ export default function InterviewPage() {
 
   const recording = useRecording();
 
+  // 用 ref 缓存录音 blob，绕过 React setState 异步问题
+  const audioBlobRef = useRef<Blob | null>(null);
   // 加载问题列表
   const loadQuestions = useCallback(async () => {
     setIsLoadingQuestions(true);
@@ -120,7 +122,8 @@ export default function InterviewPage() {
 
   const handleEndInterview = async () => {
     if (recording.isRecording) {
-      await recording.stop();
+      const blob = await recording.stop();
+      audioBlobRef.current = blob;
     }
     setShowCompleteModal(true);
   };
@@ -187,10 +190,11 @@ export default function InterviewPage() {
     setIsGenerating(true);
 
     try {
-      // 上传完整录音（如果有）
-      if (recording.audioBlob && recording.audioBlob.size > 0) {
+      // 上传完整录音（如果有）—— 从 ref 读取，避免 React setState 异步问题
+      const audioBlob = audioBlobRef.current;
+      if (audioBlob && audioBlob.size > 0) {
         const fileName = `${formData.employeeName}_${formData.interviewDate}_完整录音.webm`;
-        const file = new File([recording.audioBlob], fileName, { type: 'audio/webm' });
+        const file = new File([audioBlob], fileName, { type: 'audio/webm' });
         await audioApi.upload(file, currentRecord.id, 'complete');
       }
 
@@ -203,7 +207,7 @@ export default function InterviewPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recordId: currentRecord.id,
-          useAudio: !!recording.audioBlob,
+          useAudio: !!audioBlobRef.current,
         }),
       });
 
