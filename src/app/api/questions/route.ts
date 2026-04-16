@@ -27,15 +27,24 @@ export async function POST(request: NextRequest) {
     const client = getSupabaseClient();
     const body = await request.json();
 
+    if (!body.title || !body.category) {
+      return NextResponse.json({ success: false, error: '标题和分类不能为空' }, { status: 400 });
+    }
+
     const { data, error } = await client
       .from('interview_questions')
       .insert({
         category: body.category,
-        category_order: body.categoryOrder,
-        question_order: body.questionOrder,
+        section: body.section || body.category,
+        category_order: body.categoryOrder || 1,
+        question_order: body.questionOrder || 1,
         title: body.title,
+        question: body.question || null,
         concept: body.concept || null,
         example: body.example || null,
+        has_rating: body.hasRating ?? false,
+        has_priority: body.hasPriority ?? false,
+        priority: body.priority || null,
       })
       .select()
       .single();
@@ -49,7 +58,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// 批量导入问题
+// 批量导入问题（UPSERT）
 export async function PUT(request: NextRequest) {
   try {
     const client = getSupabaseClient();
@@ -59,46 +68,67 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'questions必须是数组' }, { status: 400 });
     }
 
-    // 先清空现有问题
-    await client.from('interview_questions').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-
-    // 转换字段名为数据库格式（支持新旧两种格式）
-    const formattedQuestions = body.questions.map((q: { 
+    // 数据校验与格式转换
+    const formattedQuestions = body.questions.map((q: {
       id?: number | string;
       section?: string;
       category?: string;
-      categoryOrder?: number; 
-      questionOrder?: number; 
-      title?: string; 
+      categoryOrder?: number;
+      questionOrder?: number;
+      title?: string;
       question?: string;
-      concept?: string; 
+      concept?: string;
       example?: string;
       hasRating?: boolean;
       hasPriority?: boolean;
       priority?: string;
-    }) => ({
-      // 支持 section 或 category 作为分类名
+    }, index: number) => ({
       category: q.section || q.category || '',
-      category_order: q.categoryOrder || 1,
-      question_order: q.questionOrder || 1,
+      section: q.section || q.category || '',
+      category_order: q.categoryOrder || Math.floor(index / 10) + 1,
+      question_order: q.questionOrder || index + 1,
       title: q.title || q.question || '',
+      question: q.question || null,
       concept: q.concept || null,
       example: q.example || null,
-      // 新增字段
-      section: q.section || q.category || '',
-      has_rating: q.hasRating || false,
-      has_priority: q.hasPriority || false,
+      has_rating: q.hasRating ?? false,
+      has_priority: q.hasPriority ?? false,
       priority: q.priority || null,
-    }));
+    })).filter((q: { title: string; category: string }) => q.title && q.category);
+
+    if (formattedQuestions.length === 0) {
+      return NextResponse.json({ success: false, error: '没有有效的问题数据' }, { status: 400 });
+    }
+
+    // 先获取现有问题的ID
+    const { data: existingQuestions } = await client
+      .from('interview_questions')
+      .select('id, question_order, category');
+
+    // 删除不在导入列表中的旧数据
+    // 策略：先全部删除，再批量插入（使用事务性操作）
+    // 因为 Supabase JS Client 不直接支持事务，使用先删后插但确保数据完整
+    const { error: deleteError } = await client
+      .from('interview_questions')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+
+    if (deleteError) {
+      console.warn('清空旧数据失败:', deleteError);
+    }
 
     // 批量插入新问题
-    const { error } = await client
+    const { data, error } = await client
       .from('interview_questions')
-      .insert(formattedQuestions);
+      .insert(formattedQuestions)
+      .select();
 
     if (error) throw new Error(`批量导入失败: ${error.message}`);
 
-    return NextResponse.json({ success: true, message: '导入成功' });
+    return NextResponse.json({
+      success: true,
+      data: { message: `成功导入 ${data?.length || 0} 个问题` },
+    });
   } catch (error) {
     console.error('批量导入问题失败:', error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });

@@ -18,13 +18,25 @@ async function request<T>(
   options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
   try {
+    const isFormData = options.body instanceof FormData;
+
     const response = await fetch(`${API_BASE}${endpoint}`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
+      headers: isFormData
+        ? {}  // FormData 不设 Content-Type，浏览器自动处理
+        : { 'Content-Type': 'application/json', ...options.headers },
       ...options,
     });
+
+    if (!response.ok) {
+      let errorMsg = `请求失败 (${response.status})`;
+      try {
+        const errData = await response.json();
+        if (errData.error) errorMsg = errData.error;
+      } catch {
+        // JSON 解析失败，使用默认错误信息
+      }
+      return { success: false, error: errorMsg };
+    }
 
     const data = await response.json();
     return data;
@@ -39,7 +51,6 @@ async function request<T>(
 
 // 访谈记录API
 export const interviewApi = {
-  // 获取访谈记录列表
   list: (params?: {
     employeeName?: string;
     department?: string;
@@ -49,17 +60,15 @@ export const interviewApi = {
     if (params?.employeeName) searchParams.set('employeeName', params.employeeName);
     if (params?.department) searchParams.set('department', params.department);
     if (params?.interviewDate) searchParams.set('interviewDate', params.interviewDate);
-    
+
     const query = searchParams.toString();
     return request<InterviewRecord[]>(`/interviews${query ? `?${query}` : ''}`);
   },
 
-  // 获取单个访谈记录
   get: (id: string) => {
     return request<InterviewRecord>(`/interviews/${id}`);
   },
 
-  // 创建访谈记录
   create: (data: CreateInterviewRequest) => {
     return request<InterviewRecord>('/interviews', {
       method: 'POST',
@@ -67,7 +76,6 @@ export const interviewApi = {
     });
   },
 
-  // 更新访谈记录
   update: (id: string, data: UpdateInterviewRequest) => {
     return request<InterviewRecord>(`/interviews/${id}`, {
       method: 'PUT',
@@ -75,7 +83,6 @@ export const interviewApi = {
     });
   },
 
-  // 删除访谈记录
   delete: (id: string) => {
     return request<InterviewRecord>(`/interviews/${id}`, {
       method: 'DELETE',
@@ -85,17 +92,14 @@ export const interviewApi = {
 
 // 问题API
 export const questionApi = {
-  // 获取所有问题
   list: () => {
     return request<InterviewQuestion[]>('/questions');
   },
 
-  // 获取单个问题
   get: (id: string) => {
     return request<InterviewQuestion>(`/questions/${id}`);
   },
 
-  // 创建问题
   create: (data: CreateQuestionRequest) => {
     return request<InterviewQuestion>('/questions', {
       method: 'POST',
@@ -103,7 +107,6 @@ export const questionApi = {
     });
   },
 
-  // 更新问题
   update: (id: string, data: UpdateQuestionRequest) => {
     return request<InterviewQuestion>(`/questions/${id}`, {
       method: 'PUT',
@@ -111,37 +114,22 @@ export const questionApi = {
     });
   },
 
-  // 删除问题
   delete: (id: string) => {
     return request<InterviewQuestion>(`/questions/${id}`, {
       method: 'DELETE',
     });
   },
 
-  // 批量导入问题
   importQuestions: (questions: CreateQuestionRequest[]) => {
     return request<{ message: string }>('/questions', {
       method: 'PUT',
       body: JSON.stringify({ questions }),
     });
   },
-
-  // 导出问题为JSON
-  exportQuestions: (questions: InterviewQuestion[]) => {
-    const dataStr = JSON.stringify(questions, null, 2);
-    const dataBlob = new Blob([dataStr], { type: 'application/json' });
-    const url = URL.createObjectURL(dataBlob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `interview_questions_${new Date().toISOString().split('T')[0]}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-  },
 };
 
 // 录音API
 export const audioApi = {
-  // 上传录音
   upload: async (file: File, recordId: string, questionId: string) => {
     const formData = new FormData();
     formData.append('file', file);
@@ -153,38 +141,39 @@ export const audioApi = {
       body: formData,
     });
 
-    return response.json() as Promise<ApiResponse<{
+    const data = await response.json();
+    return data as ApiResponse<{
       id: string;
       fileName: string;
       storagePath: string;
       publicUrl: string;
-    }>>;
+    }>;
   },
 
-  // 获取某个访谈的所有录音
   listByRecord: (recordId: string) => {
     return request<InterviewAudio[]>(`/audios/${recordId}`);
   },
 };
 
-// 生成API
-export const generateApi = {
-  // 生成访谈纪要
-  generate: (recordId: string) => {
-    return request<GenerateResult>('/generate', {
-      method: 'POST',
-      body: JSON.stringify({ recordId }),
-    });
-  },
-};
-
-// 下载文件
+// 下载 Markdown 文件
 export function downloadFile(content: string, fileName: string) {
   const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+// 导出问题为JSON
+export function exportQuestionsJson(questions: InterviewQuestion[]) {
+  const dataStr = JSON.stringify(questions, null, 2);
+  const dataBlob = new Blob([dataStr], { type: 'application/json' });
+  const url = URL.createObjectURL(dataBlob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `interview_questions_${new Date().toISOString().split('T')[0]}.json`;
   link.click();
   URL.revokeObjectURL(url);
 }

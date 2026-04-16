@@ -18,19 +18,16 @@ export async function GET(
 
     if (error) throw new Error(`查询失败: ${error.message}`);
 
-    // 获取每个录音的公共URL
-    const client2 = getSupabaseClient();
-    const audiosWithUrls = await Promise.all(
-      (data || []).map(async (audio) => {
-        const { data: urlData } = client2.storage
-          .from('interview-audios')
-          .getPublicUrl(audio.storage_path);
-        return {
-          ...audio,
-          publicUrl: urlData.publicUrl,
-        };
-      })
-    );
+    // 获取每个录音的公共URL（复用同一个client实例）
+    const audiosWithUrls = (data || []).map((audio) => {
+      const { data: urlData } = client.storage
+        .from('interview-audios')
+        .getPublicUrl(audio.storage_path);
+      return {
+        ...audio,
+        publicUrl: urlData.publicUrl,
+      };
+    });
 
     return NextResponse.json({ success: true, data: audiosWithUrls });
   } catch (error) {

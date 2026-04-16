@@ -12,6 +12,14 @@ body {
   color: #333;
 }
 
+/* 布局 */
+.app-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
 .app-header {
   background: rgba(255, 255, 255, 0.95);
   padding: 8px 20px;
@@ -44,6 +52,7 @@ body {
   min-height: 0;
 }
 
+/* 左面板 */
 .left-panel {
   width: 280px;
   background: rgba(255, 255, 255, 0.95);
@@ -55,6 +64,7 @@ body {
   flex-shrink: 0;
 }
 
+/* 右面板 */
 .right-panel {
   flex: 1;
   display: flex;
@@ -84,6 +94,7 @@ body {
   min-height: 0;
 }
 
+/* 面板头部 */
 .panel-header {
   padding: 8px 12px;
   background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
@@ -100,6 +111,7 @@ body {
   color: #2c3e50;
 }
 
+/* 标签页 */
 .tabs {
   display: flex;
   border-bottom: 1px solid #e0e0e0;
@@ -142,12 +154,14 @@ body {
   flex-direction: column;
 }
 
+/* 基础信息表单 */
 .basic-info-content {
   padding: 12px;
   overflow-y: auto;
   flex: 1;
 }
 
+/* 表单元素 */
 .form-group {
   margin-bottom: 8px;
 }
@@ -177,6 +191,7 @@ body {
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
+/* 问题列表导航 */
 .question-list {
   flex: 1;
   overflow-y: auto;
@@ -216,6 +231,12 @@ body {
   transform: rotate(-90deg);
 }
 
+.section-count {
+  font-size: 0.72rem;
+  color: #999;
+  font-weight: normal;
+}
+
 .tree-questions {
   padding-left: 20px;
   overflow: hidden;
@@ -235,6 +256,8 @@ body {
   border-left: 3px solid transparent;
   background: #f8f9fa;
   font-size: 0.78rem;
+  display: flex;
+  align-items: center;
 }
 
 .question-nav-item:hover {
@@ -256,12 +279,14 @@ body {
   margin-right: 4px;
 }
 
+/* 开始/结束按钮区 */
 .start-controls {
   padding: 12px;
   border-top: 1px solid #e0e0e0;
   flex-shrink: 0;
 }
 
+/* 按钮样式 */
 .btn {
   padding: 6px 12px;
   border: none;
@@ -324,6 +349,12 @@ body {
   font-size: 0.9rem;
 }
 
+.btn-small {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+}
+
+/* 问题详情 */
 .current-question-info {
   display: flex;
   align-items: center;
@@ -337,6 +368,7 @@ body {
   border-radius: 12px;
   font-size: 0.72rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .recording-controls {
@@ -413,6 +445,7 @@ body {
   min-height: 0;
 }
 
+/* 访谈记录区域 */
 .record-content {
   flex: 1;
   padding: 10px;
@@ -478,7 +511,7 @@ body {
   color: white;
 }
 
-#ratingDesc {
+.rating-desc {
   font-size: 0.72rem;
   color: #666;
   font-style: italic;
@@ -504,6 +537,7 @@ body {
   border-radius: 5px;
   font-size: 0.82rem;
   min-height: 0;
+  font-family: inherit;
 }
 
 .record-content textarea:focus {
@@ -512,6 +546,7 @@ body {
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
+/* 弹窗 */
 .modal {
   position: fixed;
   top: 0;
@@ -525,16 +560,13 @@ body {
   z-index: 1000;
 }
 
-.modal.hidden {
-  display: none;
-}
-
 .modal-content {
   background: white;
   padding: 25px;
   border-radius: 10px;
   text-align: center;
   max-width: 400px;
+  width: 90%;
 }
 
 .modal-content h2 {
@@ -555,6 +587,329 @@ body {
   justify-content: center;
 }
 
+/* 预览弹窗 */
+.preview-modal {
+  max-width: 800px !important;
+  max-height: 80vh;
+  text-align: left;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.preview-content {
+  flex: 1;
+  overflow: auto;
+  margin: 10px 0;
+  padding: 10px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  min-height: 200px;
+  max-height: 60vh;
+}
+
+.preview-content pre {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #333;
+}
+
+/* 录音状态 */
+.recording-active {
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+
+.audio-error-hint {
+  font-size: 0.75rem;
+  color: #dc3545;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+/* 优先级标签 */
+.priority-tag {
+  font-size: 0.65rem;
+  padding: 1px 4px;
+  border-radius: 3px;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+.priority-tag.high {
+  background: #dc3545;
+  color: white;
+}
+
+.priority-tag.medium {
+  background: #ffc107;
+  color: #333;
+}
+
+.priority-tag.low {
+  background: #28a745;
+  color: white;
+}
+
+/* 记录管理页面 */
+.records-main-content {
+  flex: 1;
+  overflow: hidden;
+  padding: 12px;
+  min-height: 0;
+}
+
+.records-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  background: white;
+  border-radius: 16px;
+  padding: 30px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.records-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #eee;
+}
+
+.records-header h1 {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.records-filters {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 150px;
+}
+
+.filter-group label {
+  font-size: 0.75rem;
+  color: #666;
+  font-weight: 500;
+}
+
+.filter-group input {
+  padding: 6px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 0.82rem;
+}
+
+.filter-group input:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.records-list {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.record-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  transition: box-shadow 0.2s;
+}
+
+.record-item:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.record-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.record-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: #2c3e50;
+}
+
+.record-details {
+  font-size: 0.82rem;
+  color: #666;
+  margin-top: 2px;
+}
+
+.record-date {
+  font-size: 0.78rem;
+  color: #888;
+  margin-top: 2px;
+}
+
+.record-status {
+  margin-top: 4px;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.status-completed {
+  background: #d4edda;
+  color: #155724;
+}
+
+.status-progress {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.record-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* 空状态/加载状态 */
+.empty-state,
+.loading-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: #888;
+  font-size: 0.85rem;
+}
+
+.empty-icon {
+  font-size: 48px;
+  margin-bottom: 10px;
+}
+
+.empty-text {
+  color: #888;
+}
+
+/* Markdown预览渲染 */
+.markdown-preview {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: #333;
+}
+
+.markdown-preview h1 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 16px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #667eea;
+  color: #2c3e50;
+}
+
+.markdown-preview h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 14px 0 6px;
+  color: #2c3e50;
+}
+
+.markdown-preview h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 12px 0 4px;
+  color: #34495e;
+}
+
+.markdown-preview p {
+  margin: 6px 0;
+}
+
+.markdown-preview ul,
+.markdown-preview ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.markdown-preview li {
+  margin: 3px 0;
+}
+
+.markdown-preview strong {
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.markdown-preview em {
+  font-style: italic;
+}
+
+.markdown-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 0.8rem;
+}
+
+.markdown-preview th,
+.markdown-preview td {
+  border: 1px solid #ddd;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.markdown-preview th {
+  background: #f5f7fa;
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.markdown-preview tr:nth-child(even) {
+  background: #fafbfc;
+}
+
+.markdown-preview hr {
+  border: none;
+  border-top: 1px solid #e0e0e0;
+  margin: 12px 0;
+}
+
+.markdown-preview blockquote {
+  border-left: 3px solid #667eea;
+  padding-left: 12px;
+  margin: 8px 0;
+  color: #666;
+}
+
+/* 滚动条 */
 ::-webkit-scrollbar {
   width: 5px;
 }
@@ -571,38 +926,4 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #555;
-}
-
-/* 录音状态 */
-.recording-active {
-  animation: pulse 1.5s infinite;
-}
-
-@keyframes pulse {
-  0% { opacity: 1; }
-  50% { opacity: 0.5; }
-  100% { opacity: 1; }
-}
-
-/* 优先级标签 */
-.priority-tag {
-  font-size: 0.65rem;
-  padding: 1px 4px;
-  border-radius: 3px;
-  margin-left: 4px;
-}
-
-.priority-tag.high {
-  background: #dc3545;
-  color: white;
-}
-
-.priority-tag.medium {
-  background: #ffc107;
-  color: #333;
-}
-
-.priority-tag.low {
-  background: #28a745;
-  color: white;
 }

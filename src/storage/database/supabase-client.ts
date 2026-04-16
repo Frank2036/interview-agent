@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { execSync } from 'child_process';
 
+let cachedClient: SupabaseClient | null = null;
 let envLoaded = false;
 
 interface SupabaseCredentials {
@@ -10,6 +10,7 @@ interface SupabaseCredentials {
 
 function loadEnv(): void {
   if (envLoaded || (process.env.COZE_SUPABASE_URL && process.env.COZE_SUPABASE_ANON_KEY)) {
+    envLoaded = true;
     return;
   }
 
@@ -26,6 +27,7 @@ function loadEnv(): void {
       // dotenv not available
     }
 
+    const { execSync } = require('child_process'); // eslint-disable-line @typescript-eslint/no-require-imports
     const pythonCode = `
 import os
 import sys
@@ -93,38 +95,30 @@ function getSupabaseServiceRoleKey(): string | undefined {
 function getSupabaseClient(token?: string): SupabaseClient {
   const { url, anonKey } = getSupabaseCredentials();
 
-  let key: string;
+  // 带 token 的请求创建新实例（用户级别隔离）
   if (token) {
-    key = anonKey;
-  } else {
     const serviceRoleKey = getSupabaseServiceRoleKey();
-    key = serviceRoleKey ?? anonKey;
-  }
-
-  if (token) {
+    const key = serviceRoleKey ?? anonKey;
     return createClient(url, key, {
       global: {
         headers: { Authorization: `Bearer ${token}` },
       },
-      db: {
-        timeout: 60000,
-      },
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
+      db: { timeout: 60000 },
+      auth: { autoRefreshToken: false, persistSession: false },
     });
   }
 
-  return createClient(url, key, {
-    db: {
-      timeout: 60000,
-    },
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  });
+  // 无 token 的服务端请求使用单例
+  if (!cachedClient) {
+    const serviceRoleKey = getSupabaseServiceRoleKey();
+    const key = serviceRoleKey ?? anonKey;
+    cachedClient = createClient(url, key, {
+      db: { timeout: 60000 },
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+  }
+
+  return cachedClient;
 }
 
 export { loadEnv, getSupabaseCredentials, getSupabaseServiceRoleKey, getSupabaseClient };

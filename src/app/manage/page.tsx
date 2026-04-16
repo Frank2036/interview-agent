@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { questionApi } from '@/lib/api';
+import { questionApi, exportQuestionsJson } from '@/lib/api';
 import type { InterviewQuestion } from '@/lib/types';
 
 export default function ManagePage() {
@@ -12,6 +12,20 @@ export default function ManagePage() {
   const [editingQuestion, setEditingQuestion] = useState<InterviewQuestion | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [selectedQuestion, setSelectedQuestion] = useState<InterviewQuestion | null>(null);
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [addType, setAddType] = useState<'category' | 'question'>('question');
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newQuestion, setNewQuestion] = useState({
+    category: '',
+    questionOrder: 1,
+    title: '',
+    question: '',
+    concept: '',
+    example: '',
+    hasRating: true,
+    hasPriority: false,
+    priority: '',
+  });
 
   const loadQuestions = useCallback(async () => {
     setIsLoading(true);
@@ -30,17 +44,18 @@ export default function ManagePage() {
     // 按分类组织问题
     const grouped: Record<string, InterviewQuestion[]> = {};
     questions.forEach((q) => {
-      if (!grouped[q.category]) {
-        grouped[q.category] = [];
+      const cat = q.category || q.section || '未分类';
+      if (!grouped[cat]) {
+        grouped[cat] = [];
       }
-      grouped[q.category].push(q);
+      grouped[cat].push(q);
     });
     // 按分类顺序排序
     const sortedGrouped: Record<string, InterviewQuestion[]> = {};
     Object.keys(grouped)
       .sort((a, b) => {
-        const catA = questions.find(q => q.category === a);
-        const catB = questions.find(q => q.category === b);
+        const catA = questions.find(q => (q.category || q.section) === a);
+        const catB = questions.find(q => (q.category || q.section) === b);
         return (catA?.category_order || 0) - (catB?.category_order || 0);
       })
       .forEach((key) => {
@@ -63,11 +78,16 @@ export default function ManagePage() {
 
     const res = await questionApi.update(editingQuestion.id, {
       category: editingQuestion.category,
+      section: editingQuestion.section || editingQuestion.category,
       categoryOrder: editingQuestion.category_order,
       questionOrder: editingQuestion.question_order,
       title: editingQuestion.title,
+      question: editingQuestion.question || undefined,
       concept: editingQuestion.concept || undefined,
       example: editingQuestion.example || undefined,
+      hasRating: editingQuestion.has_rating,
+      hasPriority: editingQuestion.has_priority,
+      priority: editingQuestion.priority || undefined,
     });
 
     if (res.success) {
@@ -95,7 +115,7 @@ export default function ManagePage() {
   };
 
   const handleExport = () => {
-    questionApi.exportQuestions(questions);
+    exportQuestionsJson(questions);
   };
 
   const handleImport = () => {
@@ -129,6 +149,78 @@ export default function ManagePage() {
     input.click();
   };
 
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) {
+      alert('请输入分类名称');
+      return;
+    }
+
+    const maxOrder = Math.max(0, ...questions.map(q => q.category_order));
+    const res = await questionApi.create({
+      category: newCategoryName.trim(),
+      section: newCategoryName.trim(),
+      categoryOrder: maxOrder + 1,
+      questionOrder: 1,
+      title: '示例问题',
+      question: '请描述...',
+      hasRating: false,
+    });
+
+    if (res.success) {
+      setShowAddDialog(false);
+      setNewCategoryName('');
+      await loadQuestions();
+    } else {
+      alert('创建分类失败: ' + res.error);
+    }
+  };
+
+  const handleAddQuestion = async () => {
+    if (!newQuestion.category || !newQuestion.title.trim()) {
+      alert('请选择分类并填写问题标题');
+      return;
+    }
+
+    const categoryQuestions = questions.filter(q => (q.category || q.section) === newQuestion.category);
+    const maxOrder = categoryQuestions.length > 0
+      ? Math.max(...categoryQuestions.map(q => q.question_order))
+      : 0;
+
+    const categoryItem = questions.find(q => (q.category || q.section) === newQuestion.category);
+
+    const res = await questionApi.create({
+      category: newQuestion.category,
+      section: newQuestion.category,
+      categoryOrder: categoryItem?.category_order || 1,
+      questionOrder: maxOrder + 1,
+      title: newQuestion.title.trim(),
+      question: newQuestion.question.trim() || undefined,
+      concept: newQuestion.concept.trim() || undefined,
+      example: newQuestion.example.trim() || undefined,
+      hasRating: newQuestion.hasRating,
+      hasPriority: newQuestion.hasPriority,
+      priority: newQuestion.hasPriority ? newQuestion.priority || undefined : undefined,
+    });
+
+    if (res.success) {
+      setShowAddDialog(false);
+      setNewQuestion({
+        category: '',
+        questionOrder: 1,
+        title: '',
+        question: '',
+        concept: '',
+        example: '',
+        hasRating: true,
+        hasPriority: false,
+        priority: '',
+      });
+      await loadQuestions();
+    } else {
+      alert('创建问题失败: ' + res.error);
+    }
+  };
+
   const categories = Object.keys(groupedQuestions);
 
   return (
@@ -145,7 +237,7 @@ export default function ManagePage() {
       <div className="manage-main-content">
         <div className="left-panel">
           <div className="panel-header">
-            <h2>📋 问题列表</h2>
+            <h2>问题列表</h2>
           </div>
 
           <div className="tree-container">
@@ -170,6 +262,11 @@ export default function ManagePage() {
                       >
                         <span className="question-number">{question.question_order}.</span>
                         <span className="question-title">{question.title}</span>
+                        {question.has_priority && question.priority && (
+                          <span className={`priority-tag ${question.priority === '高' ? 'high' : question.priority === '中' ? 'medium' : 'low'}`}>
+                            {question.priority}
+                          </span>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -185,6 +282,9 @@ export default function ManagePage() {
             <button className="btn btn-secondary btn-small" onClick={handleImport}>
               导入JSON
             </button>
+            <button className="btn btn-success btn-small" onClick={() => { setAddType('question'); setShowAddDialog(true); }}>
+              添加问题
+            </button>
           </div>
         </div>
 
@@ -193,14 +293,12 @@ export default function ManagePage() {
             <div className="editor-container">
               <div className="form-group">
                 <label>所属分类</label>
-                <select
+                <input
+                  type="text"
                   value={editingQuestion.category}
-                  onChange={(e) => setEditingQuestion({ ...editingQuestion, category: e.target.value })}
-                >
-                  {categories.map((cat) => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
+                  onChange={(e) => setEditingQuestion({ ...editingQuestion, category: e.target.value, section: e.target.value })}
+                  placeholder="输入分类名称"
+                />
               </div>
 
               <div className="form-row">
@@ -230,6 +328,16 @@ export default function ManagePage() {
                   type="text"
                   value={editingQuestion.title}
                   onChange={(e) => setEditingQuestion({ ...editingQuestion, title: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>问题内容</label>
+                <textarea
+                  value={editingQuestion.question || ''}
+                  onChange={(e) => setEditingQuestion({ ...editingQuestion, question: e.target.value })}
+                  rows={2}
+                  placeholder="详细的问题描述"
                 />
               </div>
 
@@ -272,22 +380,24 @@ export default function ManagePage() {
                     <option value="false">否</option>
                   </select>
                 </div>
-                <div className="form-group">
-                  <label>优先级</label>
-                  <select
-                    value={editingQuestion.priority || ''}
-                    onChange={(e) => setEditingQuestion({ ...editingQuestion, priority: e.target.value || undefined })}
-                  >
-                    <option value="">无</option>
-                    <option value="高">高</option>
-                    <option value="中">中</option>
-                    <option value="低">低</option>
-                  </select>
-                </div>
+                {editingQuestion.has_priority && (
+                  <div className="form-group">
+                    <label>优先级</label>
+                    <select
+                      value={editingQuestion.priority || ''}
+                      onChange={(e) => setEditingQuestion({ ...editingQuestion, priority: e.target.value || undefined })}
+                    >
+                      <option value="">无</option>
+                      <option value="高">高</option>
+                      <option value="中">中</option>
+                      <option value="低">低</option>
+                    </select>
+                  </div>
+                )}
               </div>
 
               <div className="editor-buttons">
-                <button 
+                <button
                   className="btn btn-secondary"
                   onClick={() => {
                     setSelectedQuestion(null);
@@ -296,13 +406,13 @@ export default function ManagePage() {
                 >
                   取消
                 </button>
-                <button 
+                <button
                   className="btn btn-success"
                   onClick={handleSaveQuestion}
                 >
                   保存修改
                 </button>
-                <button 
+                <button
                   className="btn btn-danger"
                   onClick={() => handleDeleteQuestion(editingQuestion.id)}
                 >
@@ -318,6 +428,123 @@ export default function ManagePage() {
           )}
         </div>
       </div>
+
+      {/* 添加问题/分类弹窗 */}
+      {showAddDialog && (
+        <div className="modal" onClick={() => setShowAddDialog(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 500 }}>
+            <h2>{addType === 'category' ? '添加分类' : '添加问题'}</h2>
+
+            {addType === 'category' ? (
+              <div className="form-group" style={{ marginTop: 16 }}>
+                <label>分类名称</label>
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="输入新分类名称"
+                />
+              </div>
+            ) : (
+              <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="form-group">
+                  <label>所属分类</label>
+                  <select
+                    value={newQuestion.category}
+                    onChange={(e) => setNewQuestion(prev => ({ ...prev, category: e.target.value }))}
+                  >
+                    <option value="">请选择分类</option>
+                    {categories.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>问题标题</label>
+                  <input
+                    type="text"
+                    value={newQuestion.title}
+                    onChange={(e) => setNewQuestion(prev => ({ ...prev, title: e.target.value }))}
+                    placeholder="输入问题标题"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>问题内容</label>
+                  <textarea
+                    value={newQuestion.question}
+                    onChange={(e) => setNewQuestion(prev => ({ ...prev, question: e.target.value }))}
+                    rows={2}
+                    placeholder="详细的问题描述"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>相关概念</label>
+                  <textarea
+                    value={newQuestion.concept}
+                    onChange={(e) => setNewQuestion(prev => ({ ...prev, concept: e.target.value }))}
+                    rows={2}
+                    placeholder="概念说明"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>回答示例</label>
+                  <textarea
+                    value={newQuestion.example}
+                    onChange={(e) => setNewQuestion(prev => ({ ...prev, example: e.target.value }))}
+                    rows={2}
+                    placeholder="回答示例"
+                  />
+                </div>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>需要评分</label>
+                    <select
+                      value={newQuestion.hasRating ? 'true' : 'false'}
+                      onChange={(e) => setNewQuestion(prev => ({ ...prev, hasRating: e.target.value === 'true' }))}
+                    >
+                      <option value="true">是</option>
+                      <option value="false">否</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label>有优先级</label>
+                    <select
+                      value={newQuestion.hasPriority ? 'true' : 'false'}
+                      onChange={(e) => setNewQuestion(prev => ({ ...prev, hasPriority: e.target.value === 'true' }))}
+                    >
+                      <option value="true">是</option>
+                      <option value="false">否</option>
+                    </select>
+                  </div>
+                  {newQuestion.hasPriority && (
+                    <div className="form-group">
+                      <label>优先级</label>
+                      <select
+                        value={newQuestion.priority}
+                        onChange={(e) => setNewQuestion(prev => ({ ...prev, priority: e.target.value }))}
+                      >
+                        <option value="">无</option>
+                        <option value="高">高</option>
+                        <option value="中">中</option>
+                        <option value="低">低</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="modal-buttons" style={{ marginTop: 16 }}>
+              <button className="btn btn-secondary" onClick={() => setShowAddDialog(false)}>
+                取消
+              </button>
+              <button className="btn btn-primary" onClick={addType === 'category' ? handleAddCategory : handleAddQuestion}>
+                确认添加
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <style jsx>{`
         .manage-main-content {
@@ -435,6 +662,7 @@ export default function ManagePage() {
           display: flex;
           gap: 6px;
           flex-shrink: 0;
+          flex-wrap: wrap;
         }
 
         .right-panel {

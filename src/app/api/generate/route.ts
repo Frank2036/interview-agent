@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
@@ -17,75 +17,44 @@ function getScoreDescription(score: number): string {
   return level ? `${level.level}(${level.description})` : '未知';
 }
 
-// 访谈问题清单（用于LLM分析）
-const QUESTIONS_CONTEXT = `
-## 访谈问题清单
+// 动态构建访谈问题清单
+function buildQuestionsContext(questions: Array<{ category: string; question_order: number; title: string; question?: string; has_priority?: boolean; priority?: string }>): string {
+  let context = '## 访谈问题清单\n\n';
+  const categories: Record<string, typeof questions> = {};
+  
+  questions.forEach(q => {
+    const cat = q.category || '未分类';
+    if (!categories[cat]) categories[cat] = [];
+    categories[cat].push(q);
+  });
 
-### 工作背景与职责
-1. 当前主要职责 - 请描述您当前的主要职责。
-2. 参与过的重点项目（近2年）- 请介绍您近2年参与过的重点项目。
+  Object.entries(categories).forEach(([category, qs]) => {
+    context += `### ${category}\n`;
+    qs.forEach(q => {
+      const priorityTag = q.has_priority && q.priority ? `（优先级：${q.priority}）` : '';
+      context += `${q.question_order}. ${q.title}${priorityTag} - ${q.question || q.title}\n`;
+    });
+    context += '\n';
+  });
 
-### 规划设计咨询能力
-3. 战略规划咨询 - 请介绍您在战略规划咨询方面的经验和能力。
-4. AI导入咨询 - 请介绍您在AI导入咨询方面的经验和能力。
-5. 数据治理咨询 - 请介绍您在数据治理咨询方面的经验和能力。
-6. 基础架构咨询 - 请介绍您在基础架构咨询方面的经验和能力。
-7. 项目全过程咨询 - 请介绍您在项目全过程咨询方面的经验和能力。
-8. 项目监理 - 请介绍您在项目监理方面的经验和能力。
-9. 评估认证 - 请介绍您在评估认证方面的经验和能力。
+  return context;
+}
 
-### 技术能力-基础设施类
-10. 计算与存储设施（优先级：高）
-11. 网络与连接设施（优先级：中）
-12. 安全与治理（优先级：低）
+// SSE helper: encode data
+function sseData(data: object): string {
+  return `data: ${JSON.stringify(data)}\n\n`;
+}
 
-### 技术能力-数据管理类
-13. 数据治理（优先级：高）
-14. 数据资产化（优先级：中）
-15. 数据架构
-16. 数据开发
-17. 数据质量管理
-18. 数据分析
-19. 数据安全
-
-### 技术能力-应用系统类
-20. 应用系统开发（优先级：高）
-21. 业务系统建设（优先级：高）
-22. 数据中台（优先级：中）
-23. 微服务架构
-24. GIS应用
-25. CIM应用
-26. 移动应用
-
-### 技术能力-人工智能类
-27. AI技术基础（优先级：高）
-28. AI行业应用（优先级：中）
-29. AI项目管理
-
-### 技术能力-应用交付类
-30. 需求分析（优先级：高）
-31. 方案设计（优先级：高）
-32. 系统测试
-33. 实施交付（优先级：中）
-34. 运维支持
-35. 持续交付
-
-### 发展意愿与培训需求
-36. 希望强化的能力
-37. 希望拓展的新能力
-38. 培训意愿
-
-### 其他建议
-39. 其他建议
-`;
-
-// 生成访谈纪要
+// 生成访谈纪要 - SSE流式输出
 export async function POST(request: NextRequest) {
   try {
     const { recordId, useAudio } = await request.json();
 
     if (!recordId) {
-      return NextResponse.json({ success: false, error: '缺少recordId参数' }, { status: 400 });
+      return new Response(sseData({ type: 'error', error: '缺少recordId参数' }), {
+        status: 400,
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
     }
 
     const client = getSupabaseClient();
@@ -99,10 +68,13 @@ export async function POST(request: NextRequest) {
 
     if (recordError) throw new Error(`查询访谈记录失败: ${recordError.message}`);
     if (!record) {
-      return NextResponse.json({ success: false, error: '访谈记录不存在' }, { status: 404 });
+      return new Response(sseData({ type: 'error', error: '访谈记录不存在' }), {
+        status: 404,
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
     }
 
-    // 获取所有问题
+    // 获取所有问题（动态从数据库加载）
     const { data: questions, error: questionsError } = await client
       .from('interview_questions')
       .select('*')
@@ -123,13 +95,17 @@ export async function POST(request: NextRequest) {
     const answers = record.answers || {};
     
     // 按分类组织问题和回答
-    const categories: Record<string, { questions: Array<{q: typeof questions[0], answer: typeof answers[string]}> }> = {};
+    interface CategorizedQuestion {
+      q: typeof questions[0];
+      answer: Record<string, unknown>;
+    }
+    const categories: Record<string, { questions: CategorizedQuestion[] }> = {};
     
     questions.forEach((q) => {
       if (!categories[q.category]) {
         categories[q.category] = { questions: [] };
       }
-      const answer = answers[q.id] || {};
+      const answer = (answers[q.id] || {}) as Record<string, unknown>;
       categories[q.category].questions.push({ q, answer });
     });
 
@@ -150,7 +126,7 @@ export async function POST(request: NextRequest) {
     // 按分类汇总评分
     Object.entries(categories).forEach(([category, data]) => {
       const scores = data.questions
-        .map(({ answer }) => answer.rating || answer.score)
+        .map(({ answer }) => (answer.rating || answer.score) as number)
         .filter((s) => s && s > 0);
       
       if (scores.length > 0) {
@@ -168,13 +144,16 @@ export async function POST(request: NextRequest) {
 `;
 
     questions.forEach((q) => {
-      const answer = answers[q.id] || {};
-      const score = answer.rating || answer.score || 0;
+      const answer = (answers[q.id] || {}) as Record<string, unknown>;
+      const score = (answer.rating || answer.score || 0) as number;
       const priorityTag = q.has_priority ? ` [${q.priority || ''}]` : '';
       scoreSection += `| ${q.question_order} | ${q.title}${priorityTag} | ${score > 0 ? score : '-'} | ${score > 0 ? getScoreDescription(score) : '-'} |\n`;
     });
 
-    // 使用LLM生成更专业的访谈纪要
+    // 动态构建问题清单
+    const questionsContext = buildQuestionsContext(questions);
+
+    // 使用LLM生成更专业的访谈纪要（流式）
     const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
     const config = new Config();
     const llmClient = new LLMClient(config, customHeaders);
@@ -184,8 +163,8 @@ export async function POST(request: NextRequest) {
     Object.entries(categories).forEach(([category, data]) => {
       answersSummary += `\n### ${category}\n`;
       data.questions.forEach(({ q, answer }) => {
-        const knowledgeExp = answer.knowledgeExperience || answer.answerText || answer.description || '';
-        const rating = answer.rating || answer.score || 0;
+        const knowledgeExp = (answer.knowledgeExperience || answer.answerText || answer.description || '') as string;
+        const rating = (answer.rating || answer.score || 0) as number;
         if (knowledgeExp || rating > 0) {
           answersSummary += `\n**${q.question_order}. ${q.title}**\n`;
           if (rating > 0) {
@@ -224,7 +203,7 @@ export async function POST(request: NextRequest) {
 
 访谈录音数量：${audios.length}个
 访谈问题清单：
-${QUESTIONS_CONTEXT}
+${questionsContext}
 
 员工访谈回答摘要：
 ${answersSummary}
@@ -242,7 +221,7 @@ ${scoreSection}
 - 访谈日期：${record.interview_date}
 
 访谈问题清单：
-${QUESTIONS_CONTEXT}
+${questionsContext}
 
 员工访谈回答摘要：
 ${answersSummary}
@@ -257,23 +236,59 @@ ${scoreSection}
       { role: 'user', content: userPrompt },
     ];
 
+    // 创建SSE流
+    const encoder = new TextEncoder();
     let generatedSummary = '';
-    
-    try {
-      const stream = llmClient.stream(messages, {
-        model: 'doubao-seed-2-0-lite-260215',
-        temperature: 0.7,
-      });
 
-      for await (const chunk of stream) {
-        if (chunk.content) {
-          generatedSummary += chunk.content.toString();
-        }
-      }
-    } catch (llmError) {
-      console.warn('LLM生成失败，使用原始纪要:', llmError);
-      // 生成简单的原始纪要
-      generatedSummary = `# 员工访谈纪要
+    const stream = new ReadableStream({
+      async start(controller) {
+        try {
+          const llmStream = llmClient.stream(messages, {
+            model: 'doubao-seed-2-0-lite-260215',
+            temperature: 0.7,
+          });
+
+          for await (const chunk of llmStream) {
+            if (chunk.content) {
+              const text = chunk.content.toString();
+              generatedSummary += text;
+              controller.enqueue(encoder.encode(sseData({ type: 'summary_chunk', content: text })));
+            }
+          }
+
+          // 发送打分表
+          controller.enqueue(encoder.encode(sseData({ type: 'score_table', content: scoreSection })));
+
+          // 保存生成的纪要到数据库
+          const { error: updateError } = await client
+            .from('interview_records')
+            .update({
+              summary_md: generatedSummary,
+              score_table_md: scoreSection,
+              status: 'completed',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', recordId);
+
+          if (updateError) {
+            console.error('保存纪要失败:', updateError.message);
+          }
+
+          // 发送完成信号
+          controller.enqueue(encoder.encode(sseData({
+            type: 'complete',
+            summaryMd: generatedSummary,
+            scoreTableMd: scoreSection,
+            fileName: `${record.employee_name}_${record.interview_date}_访谈纪要.md`,
+            scoreFileName: `${record.employee_name}_${record.interview_date}_能力打分表.md`,
+          })));
+
+          controller.close();
+        } catch (llmError) {
+          console.warn('LLM生成失败，使用原始纪要:', llmError);
+          
+          // 降级：生成简单的原始纪要
+          generatedSummary = `# 员工访谈纪要
 
 **员工姓名**: ${record.employee_name}
 **部门**: ${record.department}
@@ -293,32 +308,46 @@ ${answersSummary}
 
 详见下方能力评估打分表。
 `;
-    }
 
-    // 保存生成的纪要到数据库
-    const { error: updateError } = await client
-      .from('interview_records')
-      .update({
-        summary_md: generatedSummary,
-        score_table_md: scoreSection,
-        status: 'completed',
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', recordId);
+          // 保存降级纪要
+          await client
+            .from('interview_records')
+            .update({
+              summary_md: generatedSummary,
+              score_table_md: scoreSection,
+              status: 'completed',
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', recordId);
 
-    if (updateError) throw new Error(`保存纪要失败: ${updateError.message}`);
+          controller.enqueue(encoder.encode(sseData({ type: 'summary_chunk', content: generatedSummary })));
+          controller.enqueue(encoder.encode(sseData({ type: 'score_table', content: scoreSection })));
+          controller.enqueue(encoder.encode(sseData({
+            type: 'complete',
+            summaryMd: generatedSummary,
+            scoreTableMd: scoreSection,
+            fileName: `${record.employee_name}_${record.interview_date}_访谈纪要.md`,
+            scoreFileName: `${record.employee_name}_${record.interview_date}_能力打分表.md`,
+          })));
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        summaryMd: generatedSummary,
-        scoreTableMd: scoreSection,
-        fileName: `${record.employee_name}_${record.interview_date}_访谈纪要.md`,
-        scoreFileName: `${record.employee_name}_${record.interview_date}_能力打分表.md`,
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'Transfer-Encoding': 'chunked',
       },
     });
   } catch (error) {
     console.error('生成访谈纪要失败:', error);
-    return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });
+    return new Response(sseData({ type: 'error', error: (error as Error).message }), {
+      status: 500,
+      headers: { 'Content-Type': 'text/event-stream' },
+    });
   }
 }

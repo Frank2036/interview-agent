@@ -37,13 +37,18 @@ export async function PUT(
     const body = await request.json();
 
     const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    
+
     if (body.category !== undefined) updateData.category = body.category;
+    if (body.section !== undefined) updateData.section = body.section;
     if (body.categoryOrder !== undefined) updateData.category_order = body.categoryOrder;
     if (body.questionOrder !== undefined) updateData.question_order = body.questionOrder;
     if (body.title !== undefined) updateData.title = body.title;
+    if (body.question !== undefined) updateData.question = body.question;
     if (body.concept !== undefined) updateData.concept = body.concept;
     if (body.example !== undefined) updateData.example = body.example;
+    if (body.hasRating !== undefined) updateData.has_rating = body.hasRating;
+    if (body.hasPriority !== undefined) updateData.has_priority = body.hasPriority;
+    if (body.priority !== undefined) updateData.priority = body.priority;
 
     const { data, error } = await client
       .from('interview_questions')

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { interviewApi, downloadFile } from '@/lib/api';
+import { renderMarkdownToHtml } from '@/lib/markdown';
 import type { InterviewRecord } from '@/lib/types';
 
 export default function RecordsPage() {
@@ -88,7 +89,7 @@ export default function RecordsPage() {
       <div className="records-main-content">
         <div className="records-container">
           <div className="records-header">
-            <h1>📚 访谈记录管理</h1>
+            <h1>访谈记录管理</h1>
           </div>
           
           {/* 搜索筛选 */}
@@ -193,15 +194,21 @@ export default function RecordsPage() {
         </div>
       </div>
 
-      {/* 预览弹窗 */}
+      {/* 预览弹窗 - 支持Markdown渲染 */}
       {showPreview && selectedRecord && (
         <div className="modal" onClick={() => setShowPreview(false)}>
           <div className="modal-content preview-modal" onClick={(e) => e.stopPropagation()}>
             <h2>{previewType === 'summary' ? '访谈纪要' : '能力评估打分表'}</h2>
             <div className="preview-content">
-              <pre>
-                {previewType === 'summary' ? selectedRecord.summary_md : selectedRecord.score_table_md}
-              </pre>
+              <div
+                dangerouslySetInnerHTML={{
+                  __html: renderMarkdownToHtml(
+                    previewType === 'summary'
+                      ? selectedRecord.summary_md || ''
+                      : selectedRecord.score_table_md || ''
+                  ),
+                }}
+              />
             </div>
             <div className="modal-buttons">
               <button 
@@ -220,188 +227,6 @@ export default function RecordsPage() {
           </div>
         </div>
       )}
-
-      <style jsx>{`
-        .records-main-content {
-          flex: 1;
-          overflow: hidden;
-          padding: 12px;
-          min-height: 0;
-        }
-
-        .records-container {
-          max-width: 1200px;
-          margin: 0 auto;
-          background: white;
-          border-radius: 16px;
-          padding: 30px;
-          box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-        }
-
-        .records-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 20px;
-          padding-bottom: 20px;
-          border-bottom: 2px solid #f0f0f0;
-        }
-
-        .records-header h1 {
-          margin: 0;
-          color: #333;
-          font-size: 1.3rem;
-        }
-
-        .records-filters {
-          display: flex;
-          gap: 15px;
-          margin-bottom: 20px;
-          flex-wrap: wrap;
-        }
-
-        .filter-group {
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-        }
-
-        .filter-group label {
-          font-size: 0.78rem;
-          color: #666;
-          font-weight: 500;
-        }
-
-        .filter-group input {
-          padding: 6px 10px;
-          border: 1px solid #ddd;
-          border-radius: 6px;
-          font-size: 0.82rem;
-          min-width: 150px;
-        }
-
-        .records-list {
-          display: flex;
-          flex-direction: column;
-          gap: 15px;
-          flex: 1;
-          overflow-y: auto;
-        }
-
-        .record-item {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 20px;
-          background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-          border-radius: 12px;
-          border-left: 5px solid #667eea;
-        }
-
-        .record-info {
-          flex: 1;
-        }
-
-        .record-name {
-          font-weight: 600;
-          color: #333;
-          font-size: 1rem;
-          margin-bottom: 5px;
-        }
-
-        .record-details {
-          color: #666;
-          font-size: 0.85rem;
-          margin-bottom: 3px;
-        }
-
-        .record-date {
-          color: #888;
-          font-size: 0.78rem;
-        }
-
-        .record-status {
-          margin-top: 8px;
-        }
-
-        .status-badge {
-          padding: 3px 10px;
-          border-radius: 12px;
-          font-size: 0.72rem;
-          font-weight: 500;
-        }
-
-        .status-completed {
-          background: #d4edda;
-          color: #155724;
-        }
-
-        .status-progress {
-          background: #fff3cd;
-          color: #856404;
-        }
-
-        .record-actions {
-          display: flex;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-
-        .empty-state {
-          text-align: center;
-          padding: 60px 20px;
-          color: #888;
-        }
-
-        .empty-icon {
-          font-size: 64px;
-          margin-bottom: 15px;
-        }
-
-        .empty-text {
-          font-size: 1rem;
-        }
-
-        .loading-state {
-          text-align: center;
-          padding: 60px 20px;
-          color: #888;
-        }
-
-        .preview-modal {
-          max-width: 800px;
-          width: 90%;
-          max-height: 80vh;
-          display: flex;
-          flex-direction: column;
-        }
-
-        .preview-content {
-          flex: 1;
-          overflow-y: auto;
-          background: #f8f9fa;
-          padding: 15px;
-          border-radius: 8px;
-          margin: 15px 0;
-        }
-
-        .preview-content pre {
-          white-space: pre-wrap;
-          word-wrap: break-word;
-          font-family: inherit;
-          font-size: 0.85rem;
-          line-height: 1.6;
-        }
-
-        .modal-buttons {
-          display: flex;
-          gap: 8px;
-          justify-content: flex-end;
-        }
-      `}</style>
     </div>
   );
 }
