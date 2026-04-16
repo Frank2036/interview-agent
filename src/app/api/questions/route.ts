@@ -62,10 +62,20 @@ export async function PUT(request: NextRequest) {
     // 先清空现有问题
     await client.from('interview_questions').delete().neq('id', '00000000-0000-0000-0000-000000000000');
 
+    // 转换字段名为数据库格式（驼峰转下划线）
+    const formattedQuestions = body.questions.map((q: { category?: string; categoryOrder?: number; questionOrder?: number; title?: string; concept?: string; example?: string }) => ({
+      category: q.category,
+      category_order: q.categoryOrder,
+      question_order: q.questionOrder,
+      title: q.title,
+      concept: q.concept || null,
+      example: q.example || null,
+    }));
+
     // 批量插入新问题
     const { error } = await client
       .from('interview_questions')
-      .insert(body.questions);
+      .insert(formattedQuestions);
 
     if (error) throw new Error(`批量导入失败: ${error.message}`);
 

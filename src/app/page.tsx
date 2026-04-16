@@ -135,6 +135,15 @@ export default function InterviewPage() {
     if (!selectedRecordId) return;
 
     setIsLoading(true);
+    
+    // 确保问题已加载
+    if (questions.length === 0) {
+      const hasQuestions = await loadQuestions();
+      if (!hasQuestions) {
+        await loadDefaultQuestions();
+      }
+    }
+    
     const res = await interviewApi.get(selectedRecordId);
     if (res.success && res.data) {
       setCurrentRecord(res.data);
