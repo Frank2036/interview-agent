@@ -13,6 +13,7 @@ export interface InterviewRecord {
   position: string;
   interview_date: string;
   interviewer?: string;
+  join_date?: string;      // 入职时间
   status: 'in_progress' | 'completed';
   answers?: Record<string, QuestionAnswer>;
   summary_md?: string;
@@ -26,21 +27,28 @@ export interface InterviewRecord {
 export interface InterviewQuestion {
   id: string;
   category: string;
+  section?: string;        // 分类名称（同category）
   category_order: number;
   question_order: number;
   title: string;
-  concept?: string;
-  example?: string;
+  question?: string;       // 问题内容（可替代title）
+  concept?: string;       // 相关概念
+  example?: string;       // 回答示例
+  has_rating?: boolean;    // 是否需要评分
+  has_priority?: boolean;  // 是否有优先级
+  priority?: string;      // 优先级（高/中/低）
   created_at: string;
   updated_at?: string;
 }
 
 // 回答类型
 export interface QuestionAnswer {
-  answerText?: string;
-  score?: number;
-  description?: string;
-  audioFile?: string;
+  knowledgeExperience?: string | null;  // 知识及经验描述
+  rating?: number | null;               // 评分
+  answerText?: string | null;           // 回答文本（兼容）
+  score?: number | null;                // 评分（兼容）
+  description?: string | null;           // 描述（兼容）
+  audioFile?: string | null;            // 录音文件URL
 }
 
 // 录音文件类型

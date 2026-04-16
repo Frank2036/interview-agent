@@ -17,10 +17,72 @@ function getScoreDescription(score: number): string {
   return level ? `${level.level}(${level.description})` : '未知';
 }
 
+// 访谈问题清单（用于LLM分析）
+const QUESTIONS_CONTEXT = `
+## 访谈问题清单
+
+### 工作背景与职责
+1. 当前主要职责 - 请描述您当前的主要职责。
+2. 参与过的重点项目（近2年）- 请介绍您近2年参与过的重点项目。
+
+### 规划设计咨询能力
+3. 战略规划咨询 - 请介绍您在战略规划咨询方面的经验和能力。
+4. AI导入咨询 - 请介绍您在AI导入咨询方面的经验和能力。
+5. 数据治理咨询 - 请介绍您在数据治理咨询方面的经验和能力。
+6. 基础架构咨询 - 请介绍您在基础架构咨询方面的经验和能力。
+7. 项目全过程咨询 - 请介绍您在项目全过程咨询方面的经验和能力。
+8. 项目监理 - 请介绍您在项目监理方面的经验和能力。
+9. 评估认证 - 请介绍您在评估认证方面的经验和能力。
+
+### 技术能力-基础设施类
+10. 计算与存储设施（优先级：高）
+11. 网络与连接设施（优先级：中）
+12. 安全与治理（优先级：低）
+
+### 技术能力-数据管理类
+13. 数据治理（优先级：高）
+14. 数据资产化（优先级：中）
+15. 数据架构
+16. 数据开发
+17. 数据质量管理
+18. 数据分析
+19. 数据安全
+
+### 技术能力-应用系统类
+20. 应用系统开发（优先级：高）
+21. 业务系统建设（优先级：高）
+22. 数据中台（优先级：中）
+23. 微服务架构
+24. GIS应用
+25. CIM应用
+26. 移动应用
+
+### 技术能力-人工智能类
+27. AI技术基础（优先级：高）
+28. AI行业应用（优先级：中）
+29. AI项目管理
+
+### 技术能力-应用交付类
+30. 需求分析（优先级：高）
+31. 方案设计（优先级：高）
+32. 系统测试
+33. 实施交付（优先级：中）
+34. 运维支持
+35. 持续交付
+
+### 发展意愿与培训需求
+36. 希望强化的能力
+37. 希望拓展的新能力
+38. 培训意愿
+
+### 其他建议
+39. 其他建议
+`;
+
 // 生成访谈纪要
 export async function POST(request: NextRequest) {
   try {
-    const { recordId } = await request.json();
+    const { recordId, useAudio } = await request.json();
 
     if (!recordId) {
       return NextResponse.json({ success: false, error: '缺少recordId参数' }, { status: 400 });
@@ -49,8 +111,8 @@ export async function POST(request: NextRequest) {
 
     if (questionsError) throw new Error(`查询问题失败: ${questionsError.message}`);
 
-    // 获取录音列表（预留用于未来扩展）
-    const { error: audiosError } = await client
+    // 获取录音列表
+    const { data: audios, error: audiosError } = await client
       .from('interview_audios')
       .select('*')
       .eq('record_id', recordId);
@@ -59,16 +121,7 @@ export async function POST(request: NextRequest) {
 
     // 构建访谈数据摘要
     const answers = record.answers || {};
-    let interviewSummary = `# 员工访谈纪要\n\n`;
-    interviewSummary += `**员工姓名**: ${record.employee_name}\n`;
-    interviewSummary += `**部门**: ${record.department}\n`;
-    interviewSummary += `**职位**: ${record.position}\n`;
-    interviewSummary += `**访谈日期**: ${record.interview_date}\n`;
-    if (record.interviewer) {
-      interviewSummary += `**访谈人**: ${record.interviewer}\n`;
-    }
-    interviewSummary += `\n---\n\n`;
-
+    
     // 按分类组织问题和回答
     const categories: Record<string, { questions: Array<{q: typeof questions[0], answer: typeof answers[string]}> }> = {};
     
@@ -80,48 +133,24 @@ export async function POST(request: NextRequest) {
       categories[q.category].questions.push({ q, answer });
     });
 
-    // 构建访谈内容
-    let contentSection = '## 访谈内容\n\n';
-    
-    Object.entries(categories).forEach(([category, data]) => {
-      contentSection += `### ${category}\n\n`;
-      data.questions.forEach(({ q, answer }) => {
-        contentSection += `#### ${q.question_order}. ${q.title}\n\n`;
-        if (q.concept) {
-          contentSection += `**相关概念**: ${q.concept}\n\n`;
-        }
-        if (answer.answerText) {
-          contentSection += `**回答**: ${answer.answerText}\n\n`;
-        }
-        if (answer.score && answer.score > 0) {
-          contentSection += `**评分**: ${answer.score}分 - ${getScoreDescription(answer.score)}\n\n`;
-        }
-        if (answer.description) {
-          contentSection += `**知识及经验描述**: ${answer.description}\n\n`;
-        }
-        if (answer.audioFile) {
-          contentSection += `**录音文件**: ${answer.audioFile}\n\n`;
-        }
-        contentSection += `---\n\n`;
-      });
-    });
-
-    interviewSummary += contentSection;
-
     // 构建能力评估表格
-    let scoreSection = '# 员工能力评估打分表\n\n';
-    scoreSection += `**员工姓名**: ${record.employee_name}\n`;
-    scoreSection += `**部门**: ${record.department}\n`;
-    scoreSection += `**职位**: ${record.position}\n`;
-    scoreSection += `**访谈日期**: ${record.interview_date}\n\n`;
-    scoreSection += '## 能力评分汇总\n\n';
-    scoreSection += '| 能力维度 | 评分 | 等级说明 |\n';
-    scoreSection += '|---------|------|----------|\n';
+    let scoreSection = `# 员工能力评估打分表
+
+**员工姓名**: ${record.employee_name}
+**部门**: ${record.department}
+**职位**: ${record.position}
+**访谈日期**: ${record.interview_date}
+
+## 能力评分汇总
+
+| 能力维度 | 评分 | 等级说明 |
+|---------|------|----------|
+`;
 
     // 按分类汇总评分
     Object.entries(categories).forEach(([category, data]) => {
       const scores = data.questions
-        .map(({ answer }) => answer.score)
+        .map(({ answer }) => answer.rating || answer.score)
         .filter((s) => s && s > 0);
       
       if (scores.length > 0) {
@@ -131,20 +160,43 @@ export async function POST(request: NextRequest) {
       }
     });
 
-    scoreSection += '\n## 详细评分\n\n';
-    scoreSection += '| 序号 | 问题 | 评分 | 等级 |\n';
-    scoreSection += '|------|------|------|------|\n';
+    scoreSection += `
+## 详细评分
+
+| 序号 | 问题 | 评分 | 等级 |
+|------|------|------|------|
+`;
 
     questions.forEach((q) => {
       const answer = answers[q.id] || {};
-      const score = answer.score || 0;
-      scoreSection += `| ${q.question_order} | ${q.title} | ${score > 0 ? score : '-'} | ${score > 0 ? getScoreDescription(score) : '-'} |\n`;
+      const score = answer.rating || answer.score || 0;
+      const priorityTag = q.has_priority ? ` [${q.priority || ''}]` : '';
+      scoreSection += `| ${q.question_order} | ${q.title}${priorityTag} | ${score > 0 ? score : '-'} | ${score > 0 ? getScoreDescription(score) : '-'} |\n`;
     });
 
     // 使用LLM生成更专业的访谈纪要
     const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
     const config = new Config();
     const llmClient = new LLMClient(config, customHeaders);
+
+    // 构建回答摘要
+    let answersSummary = '';
+    Object.entries(categories).forEach(([category, data]) => {
+      answersSummary += `\n### ${category}\n`;
+      data.questions.forEach(({ q, answer }) => {
+        const knowledgeExp = answer.knowledgeExperience || answer.answerText || answer.description || '';
+        const rating = answer.rating || answer.score || 0;
+        if (knowledgeExp || rating > 0) {
+          answersSummary += `\n**${q.question_order}. ${q.title}**\n`;
+          if (rating > 0) {
+            answersSummary += `- 评分: ${rating}分 - ${getScoreDescription(rating)}\n`;
+          }
+          if (knowledgeExp) {
+            answersSummary += `- 描述: ${knowledgeExp}\n`;
+          }
+        }
+      });
+    });
 
     const systemPrompt = `你是一位专业的企业人才评估顾问，负责根据员工访谈记录生成专业的访谈纪要。请严格按照以下要求：
 
@@ -161,7 +213,8 @@ export async function POST(request: NextRequest) {
 
 请直接输出Markdown格式的访谈纪要，不要包含任何解释性文字。`;
 
-    const userPrompt = `请根据以下员工访谈记录生成专业的访谈纪要：
+    const userPrompt = useAudio && audios && audios.length > 0
+      ? `请根据以下员工访谈录音和记录分析，生成专业的访谈纪要。
 
 员工信息：
 - 姓名：${record.employee_name}
@@ -169,8 +222,30 @@ export async function POST(request: NextRequest) {
 - 职位：${record.position}
 - 访谈日期：${record.interview_date}
 
-访谈内容：
-${contentSection}
+访谈录音数量：${audios.length}个
+访谈问题清单：
+${QUESTIONS_CONTEXT}
+
+员工访谈回答摘要：
+${answersSummary}
+
+评分汇总：
+${scoreSection}
+
+请基于以上信息，生成一份完整的访谈纪要。如果录音包含更多细节信息，请结合录音内容进行综合分析。`
+      : `请根据以下员工访谈记录生成专业的访谈纪要：
+
+员工信息：
+- 姓名：${record.employee_name}
+- 部门：${record.department}
+- 职位：${record.position}
+- 访谈日期：${record.interview_date}
+
+访谈问题清单：
+${QUESTIONS_CONTEXT}
+
+员工访谈回答摘要：
+${answersSummary}
 
 评分汇总：
 ${scoreSection}
@@ -197,7 +272,27 @@ ${scoreSection}
       }
     } catch (llmError) {
       console.warn('LLM生成失败，使用原始纪要:', llmError);
-      generatedSummary = interviewSummary;
+      // 生成简单的原始纪要
+      generatedSummary = `# 员工访谈纪要
+
+**员工姓名**: ${record.employee_name}
+**部门**: ${record.department}
+**职位**: ${record.position}
+**访谈日期**: ${record.interview_date}
+${record.interviewer ? `**访谈人**: ${record.interviewer}` : ''}
+
+---
+
+## 访谈内容
+
+${answersSummary}
+
+---
+
+## 能力评估
+
+详见下方能力评估打分表。
+`;
     }
 
     // 保存生成的纪要到数据库

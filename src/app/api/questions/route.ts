@@ -62,14 +62,33 @@ export async function PUT(request: NextRequest) {
     // 先清空现有问题
     await client.from('interview_questions').delete().neq('id', '00000000-0000-0000-0000-000000000000');
 
-    // 转换字段名为数据库格式（驼峰转下划线）
-    const formattedQuestions = body.questions.map((q: { category?: string; categoryOrder?: number; questionOrder?: number; title?: string; concept?: string; example?: string }) => ({
-      category: q.category,
-      category_order: q.categoryOrder,
-      question_order: q.questionOrder,
-      title: q.title,
+    // 转换字段名为数据库格式（支持新旧两种格式）
+    const formattedQuestions = body.questions.map((q: { 
+      id?: number | string;
+      section?: string;
+      category?: string;
+      categoryOrder?: number; 
+      questionOrder?: number; 
+      title?: string; 
+      question?: string;
+      concept?: string; 
+      example?: string;
+      hasRating?: boolean;
+      hasPriority?: boolean;
+      priority?: string;
+    }) => ({
+      // 支持 section 或 category 作为分类名
+      category: q.section || q.category || '',
+      category_order: q.categoryOrder || 1,
+      question_order: q.questionOrder || 1,
+      title: q.title || q.question || '',
       concept: q.concept || null,
       example: q.example || null,
+      // 新增字段
+      section: q.section || q.category || '',
+      has_rating: q.hasRating || false,
+      has_priority: q.hasPriority || false,
+      priority: q.priority || null,
     }));
 
     // 批量插入新问题
