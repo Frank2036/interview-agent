@@ -2,9 +2,9 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { interviewApi, downloadFile } from '@/lib/api';
+import { interviewApi, audioApi, downloadFile } from '@/lib/api';
 import { renderMarkdownToHtml } from '@/lib/markdown';
-import type { InterviewRecord } from '@/lib/types';
+import type { InterviewRecord, InterviewAudio } from '@/lib/types';
 
 export default function RecordsPage() {
   const [records, setRecords] = useState<InterviewRecord[]>([]);
@@ -13,6 +13,12 @@ export default function RecordsPage() {
   const [selectedRecord, setSelectedRecord] = useState<InterviewRecord | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [previewType, setPreviewType] = useState<'summary' | 'score'>('summary');
+
+  // 录音相关状态
+  const [recordAudios, setRecordAudios] = useState<Record<string, InterviewAudio[]>>({});
+  const [expandedRecord, setExpandedRecord] = useState<string | null>(null);
+  const [loadingAudios, setLoadingAudios] = useState<string | null>(null);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
 
   // 搜索筛选
   const [searchEmployee, setSearchEmployee] = useState('');
@@ -54,6 +60,7 @@ export default function RecordsPage() {
     if (res.success) {
       await loadRecords();
       setSelectedRecord(null);
+      setExpandedRecord(null);
     } else {
       alert('删除失败: ' + res.error);
     }
@@ -72,6 +79,69 @@ export default function RecordsPage() {
       downloadFile(record.score_table_md, `${record.employee_name}_${record.interview_date}_能力打分表.md`);
     } else {
       alert('该文件尚未生成，请先完成访谈并生成纪要');
+    }
+  };
+
+  // 展开/折叠录音列表
+  const handleToggleAudios = async (recordId: string) => {
+    if (expandedRecord === recordId) {
+      setExpandedRecord(null);
+      return;
+    }
+    setExpandedRecord(recordId);
+
+    // 如果还没加载过录音，则加载
+    if (!recordAudios[recordId]) {
+      setLoadingAudios(recordId);
+      try {
+        const res = await audioApi.listByRecord(recordId);
+        if (res.success && res.data) {
+          setRecordAudios(prev => ({ ...prev, [recordId]: res.data! }));
+        } else {
+          setRecordAudios(prev => ({ ...prev, [recordId]: [] }));
+        }
+      } catch {
+        setRecordAudios(prev => ({ ...prev, [recordId]: [] }));
+      } finally {
+        setLoadingAudios(null);
+      }
+    }
+  };
+
+  // 播放/暂停录音
+  const handlePlayAudio = (audio: InterviewAudio) => {
+    if (playingAudioId === audio.id) {
+      setPlayingAudioId(null);
+      return;
+    }
+    setPlayingAudioId(audio.id);
+
+    const audioEl = document.getElementById(`audio-player-${audio.id}`) as HTMLAudioElement;
+    if (audioEl) {
+      // 先暂停其他正在播放的
+      document.querySelectorAll('audio').forEach(el => {
+        el.pause();
+        el.currentTime = 0;
+      });
+      audioEl.play().catch(() => {});
+      audioEl.onended = () => setPlayingAudioId(null);
+    }
+  };
+
+  // 下载录音文件
+  const handleDownloadAudio = async (audio: InterviewAudio) => {
+    if (!audio.publicUrl) return;
+    try {
+      const response = await fetch(audio.publicUrl);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = audio.file_name || '录音.webm';
+      link.click();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch {
+      alert('下载录音失败，请重试');
     }
   };
 
@@ -148,38 +218,44 @@ export default function RecordsPage() {
                     </div>
                   </div>
                   <div className="record-actions">
-                    {record.summary_md && (
-                      <>
-                        <button 
-                          className="btn btn-success btn-small"
-                          onClick={() => handlePreview(record, 'summary')}
-                        >
-                          查看纪要
-                        </button>
-                        <button 
-                          className="btn btn-success btn-small"
-                          onClick={() => handleDownload(record, 'summary')}
-                        >
-                          下载纪要
-                        </button>
-                      </>
-                    )}
-                    {record.score_table_md && (
-                      <>
-                        <button 
-                          className="btn btn-primary btn-small"
-                          onClick={() => handlePreview(record, 'score')}
-                        >
-                          查看打分表
-                        </button>
-                        <button 
-                          className="btn btn-primary btn-small"
-                          onClick={() => handleDownload(record, 'score')}
-                        >
-                          下载打分表
-                        </button>
-                      </>
-                    )}
+                    <button
+                      className="btn btn-success btn-small"
+                      onClick={() => handlePreview(record, 'summary')}
+                      disabled={!record.summary_md}
+                      title={!record.summary_md ? '纪要尚未生成' : '查看访谈纪要'}
+                    >
+                      查看纪要
+                    </button>
+                    <button
+                      className="btn btn-success btn-small"
+                      onClick={() => handleDownload(record, 'summary')}
+                      disabled={!record.summary_md}
+                      title={!record.summary_md ? '纪要尚未生成' : '下载访谈纪要'}
+                    >
+                      下载纪要
+                    </button>
+                    <button
+                      className="btn btn-primary btn-small"
+                      onClick={() => handlePreview(record, 'score')}
+                      disabled={!record.score_table_md}
+                      title={!record.score_table_md ? '打分表尚未生成' : '查看能力打分表'}
+                    >
+                      查看打分表
+                    </button>
+                    <button
+                      className="btn btn-primary btn-small"
+                      onClick={() => handleDownload(record, 'score')}
+                      disabled={!record.score_table_md}
+                      title={!record.score_table_md ? '打分表尚未生成' : '下载能力打分表'}
+                    >
+                      下载打分表
+                    </button>
+                    <button
+                      className={`btn btn-audio btn-small ${expandedRecord === record.id ? 'active' : ''}`}
+                      onClick={() => handleToggleAudios(record.id)}
+                    >
+                      {expandedRecord === record.id ? '收起录音' : '录音'}
+                    </button>
                     <button 
                       className="btn btn-danger btn-small"
                       onClick={() => handleDelete(record.id)}
@@ -187,6 +263,52 @@ export default function RecordsPage() {
                       删除
                     </button>
                   </div>
+
+                  {/* 录音列表展开区域 */}
+                  {expandedRecord === record.id && (
+                    <div className="audios-panel">
+                      {loadingAudios === record.id ? (
+                        <div className="audios-loading">加载录音中...</div>
+                      ) : (recordAudios[record.id] || []).length === 0 ? (
+                        <div className="audios-empty">暂无录音文件</div>
+                      ) : (
+                        <div className="audios-list">
+                          {(recordAudios[record.id] || []).map((audio) => (
+                            <div key={audio.id} className="audio-item">
+                              <div className="audio-info">
+                                <span className="audio-icon">
+                                  {playingAudioId === audio.id ? '⏸' : '▶'}
+                                </span>
+                                <span className="audio-name">
+                                  {audio.interview_questions?.title || audio.file_name}
+                                </span>
+                                <span className="audio-time">
+                                  {new Date(audio.created_at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                              </div>
+                              <div className="audio-actions">
+                                <button
+                                  className="btn btn-small btn-play"
+                                  onClick={() => handlePlayAudio(audio)}
+                                >
+                                  {playingAudioId === audio.id ? '暂停' : '播放'}
+                                </button>
+                                <button
+                                  className="btn btn-small btn-download-audio"
+                                  onClick={() => handleDownloadAudio(audio)}
+                                >
+                                  下载
+                                </button>
+                              </div>
+                              {audio.publicUrl && (
+                                <audio id={`audio-player-${audio.id}`} src={audio.publicUrl} preload="metadata" />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))
             )}

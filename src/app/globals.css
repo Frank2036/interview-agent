@@ -743,6 +743,7 @@ body {
   border-radius: 8px;
   margin-bottom: 8px;
   transition: box-shadow 0.2s;
+  flex-wrap: wrap;
 }
 
 .record-item:hover {
@@ -799,6 +800,114 @@ body {
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
+}
+
+.record-actions .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* 录音按钮 */
+.btn-audio {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  color: white;
+  border: none;
+}
+
+.btn-audio:hover:not(:disabled) {
+  box-shadow: 0 4px 12px rgba(240, 147, 251, 0.4);
+  transform: translateY(-1px);
+}
+
+.btn-audio.active {
+  background: linear-gradient(135deg, #f5576c 0%, #f093fb 100%);
+}
+
+/* 录音面板 */
+.audios-panel {
+  grid-column: 1 / -1;
+  background: #f8f9fc;
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid #e8ecf1;
+}
+
+.audios-loading,
+.audios-empty {
+  text-align: center;
+  padding: 16px;
+  color: #999;
+  font-size: 0.82rem;
+}
+
+.audios-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audio-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #eef0f5;
+}
+
+.audio-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.audio-icon {
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.audio-name {
+  font-size: 0.8rem;
+  color: #444;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.audio-time {
+  font-size: 0.72rem;
+  color: #aaa;
+  flex-shrink: 0;
+}
+
+.audio-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.btn-play {
+  background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+  color: #333;
+}
+
+.btn-play:hover {
+  box-shadow: 0 2px 8px rgba(67, 233, 123, 0.4);
+}
+
+.btn-download-audio {
+  background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);
+  color: #333;
+}
+
+.btn-download-audio:hover {
+  box-shadow: 0 2px 8px rgba(161, 140, 209, 0.4);
 }
 
 /* 空状态/加载状态 */
