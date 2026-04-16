@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { interviewApi, downloadFile, formatDateTime } from '@/lib/api';
+import { interviewApi, downloadFile } from '@/lib/api';
 import type { InterviewRecord } from '@/lib/types';
 
 export default function RecordsPage() {
@@ -71,197 +71,336 @@ export default function RecordsPage() {
   };
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-6">访谈记录管理</h1>
-
-      {/* 搜索筛选 */}
-      <div className="bg-white rounded-lg shadow p-4 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">员工姓名</label>
-            <input
-              type="text"
-              value={searchEmployee}
-              onChange={(e) => setSearchEmployee(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-              placeholder="搜索员工姓名"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">部门</label>
-            <input
-              type="text"
-              value={searchDepartment}
-              onChange={(e) => setSearchDepartment(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-              placeholder="搜索部门"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">访谈日期</label>
-            <input
-              type="date"
-              value={searchDate}
-              onChange={(e) => setSearchDate(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <div className="flex items-end">
-            <button
-              onClick={() => {
-                setSearchEmployee('');
-                setSearchDepartment('');
-                setSearchDate('');
-              }}
-              className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-            >
-              重置筛选
-            </button>
-          </div>
+    <div className="app-container">
+      <header className="app-header">
+        <h1>访谈记录管理</h1>
+        <div className="header-controls">
+          <button 
+            className="btn btn-secondary"
+            onClick={() => window.location.href = '/'}
+          >
+            返回主页面
+          </button>
         </div>
-      </div>
+      </header>
 
-      {/* 记录列表 */}
-      <div className="bg-white rounded-lg shadow">
-        {isLoading ? (
-          <div className="p-8 text-center text-gray-500">加载中...</div>
-        ) : filteredRecords.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">
-            {records.length === 0 ? '暂无访谈记录' : '未找到匹配的记录'}
+      <div className="records-main-content">
+        <div className="records-container">
+          <div className="records-header">
+            <h1>📚 访谈记录管理</h1>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    员工姓名
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    部门
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    职位
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    访谈日期
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    状态
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    创建时间
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    操作
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {filteredRecords.map((record) => (
-                  <tr key={record.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="font-medium text-gray-900">{record.employee_name}</div>
-                      {record.interviewer && (
-                        <div className="text-xs text-gray-500">访谈人: {record.interviewer}</div>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                      {record.department}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                      {record.position}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                      {record.interview_date}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`px-2 py-1 text-xs rounded-full ${
-                          record.status === 'completed'
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-yellow-100 text-yellow-800'
-                        }`}
-                      >
+          
+          {/* 搜索筛选 */}
+          <div className="records-filters">
+            <div className="filter-group">
+              <label>员工姓名</label>
+              <input
+                type="text"
+                value={searchEmployee}
+                onChange={(e) => setSearchEmployee(e.target.value)}
+                placeholder="搜索员工姓名"
+              />
+            </div>
+            <div className="filter-group">
+              <label>部门</label>
+              <input
+                type="text"
+                value={searchDepartment}
+                onChange={(e) => setSearchDepartment(e.target.value)}
+                placeholder="搜索部门"
+              />
+            </div>
+            <div className="filter-group">
+              <label>访谈日期</label>
+              <input
+                type="date"
+                value={searchDate}
+                onChange={(e) => setSearchDate(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="records-list">
+            {isLoading ? (
+              <div className="loading-state">加载中...</div>
+            ) : filteredRecords.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-icon">📋</div>
+                <div className="empty-text">暂无访谈记录</div>
+              </div>
+            ) : (
+              filteredRecords.map((record) => (
+                <div key={record.id} className="record-item">
+                  <div className="record-info">
+                    <div className="record-name">{record.employee_name}</div>
+                    <div className="record-details">
+                      {record.department} - {record.position}
+                    </div>
+                    <div className="record-date">
+                      访谈日期: {record.interview_date}
+                    </div>
+                    <div className="record-status">
+                      <span className={`status-badge ${record.status === 'completed' ? 'status-completed' : 'status-progress'}`}>
                         {record.status === 'completed' ? '已完成' : '进行中'}
                       </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {formatDateTime(record.created_at)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
-                      <div className="flex justify-end gap-2">
-                        {record.status === 'completed' && (
-                          <>
-                            <button
-                              onClick={() => handlePreview(record, 'summary')}
-                              className="text-blue-600 hover:text-blue-800"
-                            >
-                              预览纪要
-                            </button>
-                            <button
-                              onClick={() => handlePreview(record, 'score')}
-                              className="text-green-600 hover:text-green-800"
-                            >
-                              预览评分
-                            </button>
-                            <button
-                              onClick={() => handleDownload(record, 'summary')}
-                              className="text-purple-600 hover:text-purple-800"
-                            >
-                              下载纪要
-                            </button>
-                          </>
-                        )}
-                        <button
-                          onClick={() => handleDelete(record.id)}
-                          className="text-red-600 hover:text-red-800"
+                    </div>
+                  </div>
+                  <div className="record-actions">
+                    {record.summary_md && (
+                      <>
+                        <button 
+                          className="btn btn-success btn-small"
+                          onClick={() => handlePreview(record, 'summary')}
                         >
-                          删除
+                          查看纪要
                         </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        <button 
+                          className="btn btn-success btn-small"
+                          onClick={() => handleDownload(record, 'summary')}
+                        >
+                          下载纪要
+                        </button>
+                      </>
+                    )}
+                    {record.score_table_md && (
+                      <>
+                        <button 
+                          className="btn btn-primary btn-small"
+                          onClick={() => handlePreview(record, 'score')}
+                        >
+                          查看打分表
+                        </button>
+                        <button 
+                          className="btn btn-primary btn-small"
+                          onClick={() => handleDownload(record, 'score')}
+                        >
+                          下载打分表
+                        </button>
+                      </>
+                    )}
+                    <button 
+                      className="btn btn-danger btn-small"
+                      onClick={() => handleDelete(record.id)}
+                    >
+                      删除
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* 预览弹窗 */}
       {showPreview && selectedRecord && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] flex flex-col">
-            <div className="p-4 border-b flex justify-between items-center">
-              <h2 className="text-xl font-semibold">
-                {previewType === 'summary' ? '访谈纪要' : '能力评估打分表'}
-              </h2>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => handleDownload(selectedRecord, previewType)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                >
-                  下载文件
-                </button>
-                <button
-                  onClick={() => setShowPreview(false)}
-                  className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
-                >
-                  关闭
-                </button>
-              </div>
-            </div>
-            <div className="flex-1 overflow-auto p-6">
-              <pre className="whitespace-pre-wrap text-sm font-mono">
-                {previewType === 'summary'
-                  ? selectedRecord.summary_md || '暂无访谈纪要'
-                  : selectedRecord.score_table_md || '暂无能力评估'}
+        <div className="modal" onClick={() => setShowPreview(false)}>
+          <div className="modal-content preview-modal" onClick={(e) => e.stopPropagation()}>
+            <h2>{previewType === 'summary' ? '访谈纪要' : '能力评估打分表'}</h2>
+            <div className="preview-content">
+              <pre>
+                {previewType === 'summary' ? selectedRecord.summary_md : selectedRecord.score_table_md}
               </pre>
+            </div>
+            <div className="modal-buttons">
+              <button 
+                className="btn btn-secondary"
+                onClick={() => setShowPreview(false)}
+              >
+                关闭
+              </button>
+              <button 
+                className="btn btn-primary"
+                onClick={() => handleDownload(selectedRecord, previewType)}
+              >
+                下载
+              </button>
             </div>
           </div>
         </div>
       )}
+
+      <style jsx>{`
+        .records-main-content {
+          flex: 1;
+          overflow: hidden;
+          padding: 12px;
+          min-height: 0;
+        }
+
+        .records-container {
+          max-width: 1200px;
+          margin: 0 auto;
+          background: white;
+          border-radius: 16px;
+          padding: 30px;
+          box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+          height: 100%;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .records-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 20px;
+          padding-bottom: 20px;
+          border-bottom: 2px solid #f0f0f0;
+        }
+
+        .records-header h1 {
+          margin: 0;
+          color: #333;
+          font-size: 1.3rem;
+        }
+
+        .records-filters {
+          display: flex;
+          gap: 15px;
+          margin-bottom: 20px;
+          flex-wrap: wrap;
+        }
+
+        .filter-group {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .filter-group label {
+          font-size: 0.78rem;
+          color: #666;
+          font-weight: 500;
+        }
+
+        .filter-group input {
+          padding: 6px 10px;
+          border: 1px solid #ddd;
+          border-radius: 6px;
+          font-size: 0.82rem;
+          min-width: 150px;
+        }
+
+        .records-list {
+          display: flex;
+          flex-direction: column;
+          gap: 15px;
+          flex: 1;
+          overflow-y: auto;
+        }
+
+        .record-item {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 20px;
+          background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+          border-radius: 12px;
+          border-left: 5px solid #667eea;
+        }
+
+        .record-info {
+          flex: 1;
+        }
+
+        .record-name {
+          font-weight: 600;
+          color: #333;
+          font-size: 1rem;
+          margin-bottom: 5px;
+        }
+
+        .record-details {
+          color: #666;
+          font-size: 0.85rem;
+          margin-bottom: 3px;
+        }
+
+        .record-date {
+          color: #888;
+          font-size: 0.78rem;
+        }
+
+        .record-status {
+          margin-top: 8px;
+        }
+
+        .status-badge {
+          padding: 3px 10px;
+          border-radius: 12px;
+          font-size: 0.72rem;
+          font-weight: 500;
+        }
+
+        .status-completed {
+          background: #d4edda;
+          color: #155724;
+        }
+
+        .status-progress {
+          background: #fff3cd;
+          color: #856404;
+        }
+
+        .record-actions {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .empty-state {
+          text-align: center;
+          padding: 60px 20px;
+          color: #888;
+        }
+
+        .empty-icon {
+          font-size: 64px;
+          margin-bottom: 15px;
+        }
+
+        .empty-text {
+          font-size: 1rem;
+        }
+
+        .loading-state {
+          text-align: center;
+          padding: 60px 20px;
+          color: #888;
+        }
+
+        .preview-modal {
+          max-width: 800px;
+          width: 90%;
+          max-height: 80vh;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .preview-content {
+          flex: 1;
+          overflow-y: auto;
+          background: #f8f9fa;
+          padding: 15px;
+          border-radius: 8px;
+          margin: 15px 0;
+        }
+
+        .preview-content pre {
+          white-space: pre-wrap;
+          word-wrap: break-word;
+          font-family: inherit;
+          font-size: 0.85rem;
+          line-height: 1.6;
+        }
+
+        .modal-buttons {
+          display: flex;
+          gap: 8px;
+          justify-content: flex-end;
+        }
+      `}</style>
     </div>
   );
 }

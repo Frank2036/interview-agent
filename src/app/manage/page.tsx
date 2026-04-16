@@ -9,17 +9,8 @@ export default function ManagePage() {
   const [groupedQuestions, setGroupedQuestions] = useState<Record<string, InterviewQuestion[]>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [editingQuestion, setEditingQuestion] = useState<InterviewQuestion | null>(null);
-  const [isAddingCategory, setIsAddingCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const [showAddQuestion, setShowAddQuestion] = useState(false);
-  const [newQuestion, setNewQuestion] = useState({
-    category: '',
-    categoryOrder: 1,
-    questionOrder: 1,
-    title: '',
-    concept: '',
-    example: '',
-  });
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [selectedQuestion, setSelectedQuestion] = useState<InterviewQuestion | null>(null);
 
   const loadQuestions = useCallback(async () => {
     setIsLoading(true);
@@ -57,65 +48,16 @@ export default function ManagePage() {
     setGroupedQuestions(sortedGrouped);
   }, [questions]);
 
-  const handleAddCategory = async () => {
-    if (!newCategoryName.trim()) {
-      alert('请输入分类名称');
-      return;
-    }
-
-    const maxOrder = Math.max(
-      0,
-      ...questions
-        .filter((q) => q.category === newCategoryName.trim())
-        .map((q) => q.category_order)
-    );
-
-    const categoryOrder = maxOrder || Math.max(0, ...questions.map((q) => q.category_order)) + 1;
-
-    // 创建第一个问题来创建分类
-    const firstQuestion = {
-      category: newCategoryName.trim(),
-      categoryOrder,
-      questionOrder: 1,
-      title: `关于${newCategoryName.trim()}的第一个问题`,
-      concept: '',
-      example: '',
-    };
-
-    const res = await questionApi.create(firstQuestion);
-    if (res.success) {
-      await loadQuestions();
-      setNewCategoryName('');
-      setIsAddingCategory(false);
-    } else {
-      alert('添加分类失败: ' + res.error);
-    }
+  const toggleSection = (section: string) => {
+    setCollapsedSections(prev => ({ ...prev, [section]: !prev[section] }));
   };
 
-  const handleAddQuestion = async () => {
-    if (!newQuestion.category || !newQuestion.title.trim()) {
-      alert('请填写完整信息');
-      return;
-    }
-
-    const res = await questionApi.create(newQuestion);
-    if (res.success) {
-      await loadQuestions();
-      setShowAddQuestion(false);
-      setNewQuestion({
-        category: '',
-        categoryOrder: 1,
-        questionOrder: 1,
-        title: '',
-        concept: '',
-        example: '',
-      });
-    } else {
-      alert('添加问题失败: ' + res.error);
-    }
+  const handleSelectQuestion = (question: InterviewQuestion) => {
+    setSelectedQuestion(question);
+    setEditingQuestion({ ...question });
   };
 
-  const handleUpdateQuestion = async () => {
+  const handleSaveQuestion = async () => {
     if (!editingQuestion) return;
 
     const res = await questionApi.update(editingQuestion.id, {
@@ -129,6 +71,7 @@ export default function ManagePage() {
 
     if (res.success) {
       await loadQuestions();
+      setSelectedQuestion(null);
       setEditingQuestion(null);
     } else {
       alert('更新问题失败: ' + res.error);
@@ -141,6 +84,10 @@ export default function ManagePage() {
     const res = await questionApi.delete(id);
     if (res.success) {
       await loadQuestions();
+      if (selectedQuestion?.id === id) {
+        setSelectedQuestion(null);
+        setEditingQuestion(null);
+      }
     } else {
       alert('删除失败: ' + res.error);
     }
@@ -184,367 +131,404 @@ export default function ManagePage() {
   const categories = Object.keys(groupedQuestions);
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">问题管理</h1>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setIsAddingCategory(true)}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+    <div className="app-container">
+      <header className="app-header">
+        <h1>问题管理</h1>
+        <div className="header-controls">
+          <button 
+            className="btn btn-secondary"
+            onClick={() => window.location.href = '/'}
           >
-            添加分类
-          </button>
-          <button
-            onClick={() => {
-              setNewQuestion((prev) => ({
-                ...prev,
-                category: categories[0] || '',
-                categoryOrder: questions.filter(q => q.category === categories[0]).length + 1,
-              }));
-              setShowAddQuestion(true);
-            }}
-            disabled={categories.length === 0}
-            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
-          >
-            添加问题
-          </button>
-          <button
-            onClick={handleExport}
-            className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-          >
-            导出JSON
-          </button>
-          <button
-            onClick={handleImport}
-            className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-          >
-            导入JSON
+            返回主页面
           </button>
         </div>
-      </div>
+      </header>
 
-      {isLoading ? (
-        <div className="p-8 text-center text-gray-500">加载中...</div>
-      ) : categories.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500">
-          暂无问题数据，点击&quot;添加分类&quot;开始
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {categories.map((category) => (
-            <div key={category} className="bg-white rounded-lg shadow">
-              <div className="p-4 border-b bg-gray-50">
-                <h2 className="text-lg font-semibold">{category}</h2>
-                <p className="text-sm text-gray-500">
-                  共 {groupedQuestions[category].length} 道问题
-                </p>
-              </div>
-              <div className="divide-y">
-                {groupedQuestions[category].map((question) => (
-                  <div
-                    key={question.id}
-                    className="p-4 hover:bg-gray-50 transition-colors"
-                  >
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
-                          <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">
-                            第{question.question_order}题
-                          </span>
-                        </div>
-                        <h3 className="font-medium text-gray-900 mb-2">
-                          {question.title}
-                        </h3>
-                        {question.concept && (
-                          <p className="text-sm text-gray-600 mb-1">
-                            <span className="font-medium">相关概念:</span> {question.concept}
-                          </p>
-                        )}
-                        {question.example && (
-                          <p className="text-sm text-gray-500">
-                            <span className="font-medium">回答示例:</span> {question.example}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex gap-2 ml-4">
-                        <button
-                          onClick={() => setEditingQuestion(question)}
-                          className="px-3 py-1 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 text-sm"
-                        >
-                          编辑
-                        </button>
-                        <button
-                          onClick={() => handleDeleteQuestion(question.id)}
-                          className="px-3 py-1 bg-red-100 text-red-700 rounded hover:bg-red-200 text-sm"
-                        >
-                          删除
-                        </button>
-                      </div>
-                    </div>
+      <div className="manage-main-content">
+        <div className="left-panel">
+          <div className="panel-header">
+            <h2>📋 问题列表</h2>
+          </div>
+
+          <div className="tree-container">
+            {isLoading ? (
+              <div className="loading-state">加载中...</div>
+            ) : categories.length === 0 ? (
+              <div className="empty-state">暂无问题数据</div>
+            ) : (
+              categories.map((section) => (
+                <div key={section} className={`tree-section ${collapsedSections[section] ? 'collapsed' : ''}`}>
+                  <div className="tree-section-header" onClick={() => toggleSection(section)}>
+                    <span className="tree-section-icon">▼</span>
+                    <span>{section}</span>
+                    <span className="section-count">({groupedQuestions[section].length})</span>
                   </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+                  <div className="tree-questions">
+                    {groupedQuestions[section].map((question) => (
+                      <div
+                        key={question.id}
+                        className={`question-item ${selectedQuestion?.id === question.id ? 'active' : ''}`}
+                        onClick={() => handleSelectQuestion(question)}
+                      >
+                        <span className="question-number">{question.question_order}.</span>
+                        <span className="question-title">{question.title}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
 
-      {/* 添加分类弹窗 */}
-      {isAddingCategory && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h2 className="text-xl font-semibold mb-4">添加分类</h2>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                分类名称
-              </label>
-              <input
-                type="text"
-                value={newCategoryName}
-                onChange={(e) => setNewCategoryName(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-                placeholder="请输入分类名称"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => {
-                  setIsAddingCategory(false);
-                  setNewCategoryName('');
-                }}
-                className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
-              >
-                取消
-              </button>
-              <button
-                onClick={handleAddCategory}
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-              >
-                确认添加
-              </button>
-            </div>
+          <div className="tree-footer">
+            <button className="btn btn-primary btn-small" onClick={handleExport}>
+              导出JSON
+            </button>
+            <button className="btn btn-secondary btn-small" onClick={handleImport}>
+              导入JSON
+            </button>
           </div>
         </div>
-      )}
 
-      {/* 添加问题弹窗 */}
-      {showAddQuestion && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-semibold mb-4">添加问题</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  所属分类
-                </label>
+        <div className="right-panel">
+          {editingQuestion ? (
+            <div className="editor-container">
+              <div className="form-group">
+                <label>所属分类</label>
                 <select
-                  value={newQuestion.category}
-                  onChange={(e) => setNewQuestion((prev) => ({ ...prev, category: e.target.value }))}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                  value={editingQuestion.category}
+                  onChange={(e) => setEditingQuestion({ ...editingQuestion, category: e.target.value })}
                 >
-                  <option value="">请选择分类</option>
                   {categories.map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    分类顺序
-                  </label>
-                  <input
-                    type="number"
-                    value={newQuestion.categoryOrder}
-                    onChange={(e) => setNewQuestion((prev) => ({ 
-                      ...prev, 
-                      categoryOrder: parseInt(e.target.value) || 1 
-                    }))}
-                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-                    min="1"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    题目序号
-                  </label>
-                  <input
-                    type="number"
-                    value={newQuestion.questionOrder}
-                    onChange={(e) => setNewQuestion((prev) => ({ 
-                      ...prev, 
-                      questionOrder: parseInt(e.target.value) || 1 
-                    }))}
-                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-                    min="1"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  问题标题 <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={newQuestion.title}
-                  onChange={(e) => setNewQuestion((prev) => ({ ...prev, title: e.target.value }))}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="请输入问题标题"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  相关概念
-                </label>
-                <textarea
-                  value={newQuestion.concept}
-                  onChange={(e) => setNewQuestion((prev) => ({ ...prev, concept: e.target.value }))}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-                  rows={2}
-                  placeholder="请输入相关概念说明"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  回答示例
-                </label>
-                <textarea
-                  value={newQuestion.example}
-                  onChange={(e) => setNewQuestion((prev) => ({ ...prev, example: e.target.value }))}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-                  rows={2}
-                  placeholder="请输入回答示例"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 mt-6">
-              <button
-                onClick={() => {
-                  setShowAddQuestion(false);
-                  setNewQuestion({
-                    category: '',
-                    categoryOrder: 1,
-                    questionOrder: 1,
-                    title: '',
-                    concept: '',
-                    example: '',
-                  });
-                }}
-                className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
-              >
-                取消
-              </button>
-              <button
-                onClick={handleAddQuestion}
-                className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
-              >
-                添加问题
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* 编辑问题弹窗 */}
-      {editingQuestion && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-semibold mb-4">编辑问题</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  所属分类
-                </label>
-                <input
-                  type="text"
-                  value={editingQuestion.category}
-                  onChange={(e) => setEditingQuestion((prev) => prev ? { ...prev, category: e.target.value } : null)}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    分类顺序
-                  </label>
+              <div className="form-row">
+                <div className="form-group">
+                  <label>分类顺序</label>
                   <input
                     type="number"
                     value={editingQuestion.category_order}
-                    onChange={(e) => setEditingQuestion((prev) => prev ? { 
-                      ...prev, 
-                      category_order: parseInt(e.target.value) || 1 
-                    } : null)}
-                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                    onChange={(e) => setEditingQuestion({ ...editingQuestion, category_order: parseInt(e.target.value) || 1 })}
                     min="1"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    题目序号
-                  </label>
+                <div className="form-group">
+                  <label>题目序号</label>
                   <input
                     type="number"
                     value={editingQuestion.question_order}
-                    onChange={(e) => setEditingQuestion((prev) => prev ? { 
-                      ...prev, 
-                      question_order: parseInt(e.target.value) || 1 
-                    } : null)}
-                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                    onChange={(e) => setEditingQuestion({ ...editingQuestion, question_order: parseInt(e.target.value) || 1 })}
                     min="1"
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  问题标题 <span className="text-red-500">*</span>
-                </label>
+
+              <div className="form-group">
+                <label>问题标题</label>
                 <input
                   type="text"
                   value={editingQuestion.title}
-                  onChange={(e) => setEditingQuestion((prev) => prev ? { ...prev, title: e.target.value } : null)}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+                  onChange={(e) => setEditingQuestion({ ...editingQuestion, title: e.target.value })}
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  相关概念
-                </label>
+
+              <div className="form-group">
+                <label>相关概念</label>
                 <textarea
                   value={editingQuestion.concept || ''}
-                  onChange={(e) => setEditingQuestion((prev) => prev ? { ...prev, concept: e.target.value } : null)}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-                  rows={2}
+                  onChange={(e) => setEditingQuestion({ ...editingQuestion, concept: e.target.value })}
+                  rows={3}
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  回答示例
-                </label>
+
+              <div className="form-group">
+                <label>回答示例</label>
                 <textarea
                   value={editingQuestion.example || ''}
-                  onChange={(e) => setEditingQuestion((prev) => prev ? { ...prev, example: e.target.value } : null)}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
-                  rows={2}
+                  onChange={(e) => setEditingQuestion({ ...editingQuestion, example: e.target.value })}
+                  rows={3}
                 />
               </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>需要评分</label>
+                  <select
+                    value={editingQuestion.has_rating ? 'true' : 'false'}
+                    onChange={(e) => setEditingQuestion({ ...editingQuestion, has_rating: e.target.value === 'true' })}
+                  >
+                    <option value="true">是</option>
+                    <option value="false">否</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>有优先级</label>
+                  <select
+                    value={editingQuestion.has_priority ? 'true' : 'false'}
+                    onChange={(e) => setEditingQuestion({ ...editingQuestion, has_priority: e.target.value === 'true' })}
+                  >
+                    <option value="true">是</option>
+                    <option value="false">否</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>优先级</label>
+                  <select
+                    value={editingQuestion.priority || ''}
+                    onChange={(e) => setEditingQuestion({ ...editingQuestion, priority: e.target.value || undefined })}
+                  >
+                    <option value="">无</option>
+                    <option value="高">高</option>
+                    <option value="中">中</option>
+                    <option value="低">低</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="editor-buttons">
+                <button 
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setSelectedQuestion(null);
+                    setEditingQuestion(null);
+                  }}
+                >
+                  取消
+                </button>
+                <button 
+                  className="btn btn-success"
+                  onClick={handleSaveQuestion}
+                >
+                  保存修改
+                </button>
+                <button 
+                  className="btn btn-danger"
+                  onClick={() => handleDeleteQuestion(editingQuestion.id)}
+                >
+                  删除问题
+                </button>
+              </div>
             </div>
-            <div className="flex justify-end gap-2 mt-6">
-              <button
-                onClick={() => setEditingQuestion(null)}
-                className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
-              >
-                取消
-              </button>
-              <button
-                onClick={handleUpdateQuestion}
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-              >
-                保存修改
-              </button>
+          ) : (
+            <div className="empty-editor">
+              <div className="empty-icon">📝</div>
+              <p>请从左侧选择一个问题进行编辑</p>
             </div>
-          </div>
+          )}
         </div>
-      )}
+      </div>
+
+      <style jsx>{`
+        .manage-main-content {
+          display: flex;
+          flex: 1;
+          overflow: hidden;
+          background: white;
+          margin: 0 12px 12px;
+          border-radius: 0 0 8px 8px;
+          min-height: 0;
+        }
+
+        .left-panel {
+          width: 280px;
+          border-right: 1px solid #e0e0e0;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          flex-shrink: 0;
+        }
+
+        .tree-container {
+          flex: 1;
+          overflow-y: auto;
+          padding: 8px;
+          min-height: 0;
+        }
+
+        .tree-section {
+          margin-bottom: 4px;
+        }
+
+        .tree-section-header {
+          padding: 6px 8px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 0.82rem;
+          font-weight: 600;
+          color: #667eea;
+          border-radius: 4px;
+          transition: background 0.2s;
+        }
+
+        .tree-section-header:hover {
+          background: #f0f0f0;
+        }
+
+        .tree-section-icon {
+          font-size: 0.65rem;
+          width: 12px;
+          text-align: center;
+          transition: transform 0.2s;
+        }
+
+        .tree-section.collapsed .tree-section-icon {
+          transform: rotate(-90deg);
+        }
+
+        .section-count {
+          font-size: 0.72rem;
+          color: #999;
+          font-weight: normal;
+        }
+
+        .tree-questions {
+          padding-left: 16px;
+          overflow: hidden;
+          transition: max-height 0.3s ease-out;
+        }
+
+        .tree-section.collapsed .tree-questions {
+          max-height: 0;
+        }
+
+        .question-item {
+          padding: 5px 8px;
+          margin-bottom: 2px;
+          border-radius: 4px;
+          cursor: pointer;
+          transition: all 0.2s;
+          border-left: 2px solid transparent;
+          background: #f8f9fa;
+          font-size: 0.78rem;
+          display: flex;
+          align-items: center;
+          gap: 4px;
+        }
+
+        .question-item:hover {
+          background: #e9ecef;
+        }
+
+        .question-item.active {
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          color: white;
+          border-left-color: #764ba2;
+        }
+
+        .question-number {
+          font-weight: 600;
+          flex-shrink: 0;
+        }
+
+        .question-title {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .tree-footer {
+          padding: 8px;
+          border-top: 1px solid #e0e0e0;
+          display: flex;
+          gap: 6px;
+          flex-shrink: 0;
+        }
+
+        .right-panel {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          min-width: 0;
+        }
+
+        .editor-container {
+          flex: 1;
+          padding: 12px;
+          overflow-y: auto;
+          min-height: 0;
+        }
+
+        .form-group {
+          margin-bottom: 10px;
+        }
+
+        .form-group label {
+          display: block;
+          margin-bottom: 3px;
+          font-size: 0.78rem;
+          font-weight: 500;
+          color: #555;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+          width: 100%;
+          padding: 6px 10px;
+          border: 1px solid #ddd;
+          border-radius: 4px;
+          font-size: 0.82rem;
+          font-family: inherit;
+        }
+
+        .form-group textarea {
+          resize: vertical;
+          min-height: 60px;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+          outline: none;
+          border-color: #667eea;
+          box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-row {
+          display: flex;
+          gap: 10px;
+        }
+
+        .form-row .form-group {
+          flex: 1;
+        }
+
+        .editor-buttons {
+          display: flex;
+          gap: 8px;
+          margin-top: 20px;
+          padding-top: 15px;
+          border-top: 1px solid #e0e0e0;
+        }
+
+        .empty-editor {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          color: #888;
+        }
+
+        .empty-editor .empty-icon {
+          font-size: 48px;
+          margin-bottom: 15px;
+        }
+
+        .empty-state,
+        .loading-state {
+          text-align: center;
+          padding: 40px 20px;
+          color: #888;
+          font-size: 0.85rem;
+        }
+      `}</style>
     </div>
   );
 }

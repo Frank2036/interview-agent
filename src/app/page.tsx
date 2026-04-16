@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { interviewApi, questionApi, audioApi } from '@/lib/api';
-import type { InterviewRecord, InterviewQuestion } from '@/lib/types';
+import { useState, useRef } from 'react';
+import { interviewApi, audioApi } from '@/lib/api';
+import type { InterviewRecord } from '@/lib/types';
 
 // 评分标准
 const ratingDescriptions: Record<number, string> = {
@@ -13,7 +13,7 @@ const ratingDescriptions: Record<number, string> = {
   5: "能独立主导复杂项目，具备丰富的行业沉淀，可输出方法论并赋能团队，过往交付成果被客户高度认可。"
 };
 
-// 完整49题数据（第一版）
+// 完整39题数据（第一版）
 const defaultQuestions = [
   { id: 1, section: "工作背景与职责", title: "当前主要职责", question: "请描述您当前的主要职责。", concept: "主要职责是指您在工作岗位上承担的核心任务和责任范围，包括日常工作内容、负责的项目、管理的资源等。", example: "例如：负责数据治理项目的咨询工作，包括项目规划、方案设计、客户沟通等；参与智慧城市规划项目，负责行业调研和报告撰写。", hasRating: false },
   { id: 2, section: "工作背景与职责", title: "参与过的重点项目（近2年）", question: "请介绍您近2年参与过的重点项目，包括项目名称、您的角色、参与时间和主要贡献。", concept: "重点项目是指对您能力提升或职业发展有重要影响的项目，可以包括项目规模、复杂度、创新性等方面。", example: "例如：铁科院DCMM项目（2024-2025），担任咨询顾问，负责数据治理规划和DCMM评估相关工作；天津津南十四五智慧城市规划项目（2021-2022），担任咨询顾问，负责智慧城市建设规划。", hasRating: false },
@@ -29,27 +29,27 @@ const defaultQuestions = [
   { id: 12, section: "技术能力-基础设施类", title: "安全与治理", question: "请介绍您在安全与治理方面的经验和能力。", concept: "安全与治理包括网络安全、数据安全、身份认证、访问控制、安全审计等技术和管理措施。", example: "例如：了解数据安全、数据脱敏的概念；了解网络安全的基本措施。", hasRating: true, hasPriority: true, priority: "低" },
   { id: 13, section: "技术能力-数据管理类", title: "数据治理", question: "请介绍您在数据治理方面的经验和能力。", concept: "数据治理是指对数据全生命周期进行管理，包括数据采集、存储、处理、共享、使用、销毁等环节的管理和控制。", example: "例如：了解数据治理的基本框架；参与过数据治理相关的项目。", hasRating: true, hasPriority: true, priority: "高" },
   { id: 14, section: "技术能力-数据管理类", title: "数据资产化", question: "请介绍您在数据资产化方面的经验和能力。", concept: "数据资产化是指将数据转化为可量化、可交易、可增值的资产，包括数据资产评估、数据资产运营、数据资产变现等。", example: "例如：了解数据资产的概念和价值评估方法；参与过数据资产目录建设工作。", hasRating: true, hasPriority: true, priority: "中" },
-  { id: 15, section: "技术能力-数据管理类", title: "数据架构", question: "请介绍您在数据架构方面的经验和能力。", concept: "数据架构是指对数据模型、数据存储、数据处理、数据流通等进行整体规划和设计。", example: "例如：了解数据仓库、数据湖等数据存储架构；了解ETL、数据集成等数据处理方法。", hasRating: true, hasPriority: false },
-  { id: 16, section: "技术能力-数据管理类", title: "数据开发", question: "请介绍您在数据开发方面的经验和能力。", concept: "数据开发是指使用编程语言和工具进行数据处理、分析和可视化的活动，包括SQL、Python、数据可视化工具等。", example: "例如：熟练使用SQL进行数据查询和分析；了解Python数据处理库（Pandas、NumPy等）。", hasRating: true, hasPriority: false },
-  { id: 17, section: "技术能力-数据管理类", title: "数据质量管理", question: "请介绍您在数据质量管理方面的经验和能力。", concept: "数据质量管理是指对数据质量进行评估、监控和改进的活动，包括数据质量规则、数据质量指标、数据质量报告等。", example: "例如：了解数据质量评估的方法和指标；参与过数据质量改进项目。", hasRating: true, hasPriority: false },
-  { id: 18, section: "技术能力-数据管理类", title: "数据分析", question: "请介绍您在数据分析方面的经验和能力。", concept: "数据分析是指使用统计方法和工具对数据进行分析，发现规律、提取价值、支持决策。", example: "例如：掌握描述性统计方法；了解数据分析报告的撰写方法。", hasRating: true, hasPriority: false },
-  { id: 19, section: "技术能力-数据管理类", title: "数据安全", question: "请介绍您在数据安全方面的经验和能力。", concept: "数据安全是指保护数据的机密性、完整性和可用性，防止数据泄露、篡改、丢失等安全事件。", example: "例如：了解数据加密、访问控制等数据安全技术；了解数据脱敏、隐私保护等方法。", hasRating: true, hasPriority: false },
+  { id: 15, section: "技术能力-数据管理类", title: "数据架构", question: "请介绍您在数据架构方面的经验和能力。", concept: "数据架构是指对数据模型、数据存储、数据处理、数据流通等进行整体规划和设计。", example: "例如：了解数据仓库、数据湖等数据存储架构；了解ETL、数据集成等数据处理方法。", hasRating: true },
+  { id: 16, section: "技术能力-数据管理类", title: "数据开发", question: "请介绍您在数据开发方面的经验和能力。", concept: "数据开发是指使用编程语言和工具进行数据处理、分析和可视化的活动，包括SQL、Python、数据可视化工具等。", example: "例如：熟练使用SQL进行数据查询和分析；了解Python数据处理库（Pandas、NumPy等）。", hasRating: true },
+  { id: 17, section: "技术能力-数据管理类", title: "数据质量管理", question: "请介绍您在数据质量管理方面的经验和能力。", concept: "数据质量管理是指对数据质量进行评估、监控和改进的活动，包括数据质量规则、数据质量指标、数据质量报告等。", example: "例如：了解数据质量评估的方法和指标；参与过数据质量改进项目。", hasRating: true },
+  { id: 18, section: "技术能力-数据管理类", title: "数据分析", question: "请介绍您在数据分析方面的经验和能力。", concept: "数据分析是指使用统计方法和工具对数据进行分析，发现规律、提取价值、支持决策。", example: "例如：掌握描述性统计方法；了解数据分析报告的撰写方法。", hasRating: true },
+  { id: 19, section: "技术能力-数据管理类", title: "数据安全", question: "请介绍您在数据安全方面的经验和能力。", concept: "数据安全是指保护数据的机密性、完整性和可用性，防止数据泄露、篡改、丢失等安全事件。", example: "例如：了解数据加密、访问控制等数据安全技术；了解数据脱敏、隐私保护等方法。", hasRating: true },
   { id: 20, section: "技术能力-应用系统类", title: "应用系统开发", question: "请介绍您在应用系统开发方面的经验和能力。", concept: "应用系统开发是指设计、开发和维护软件应用系统的活动，包括需求分析、系统设计、编码、测试、上线等环节。", example: "例如：了解软件开发的基本流程；参与过应用系统的开发和维护工作。", hasRating: true, hasPriority: true, priority: "高" },
   { id: 21, section: "技术能力-应用系统类", title: "业务系统建设", question: "请介绍您在业务系统建设方面的经验和能力。", concept: "业务系统建设是指为企业或组织构建支撑其业务运营的信息系统，包括ERP、CRM、OA等业务系统。", example: "例如：了解业务系统的基本功能和架构；参与过业务系统的需求分析和实施工作。", hasRating: true, hasPriority: true, priority: "高" },
   { id: 22, section: "技术能力-应用系统类", title: "数据中台", question: "请介绍您在数据中台方面的经验和能力。", concept: "数据中台是指构建统一的数据服务平台，实现数据的统一采集、存储、加工、服务和共享。", example: "例如：了解数据中台的概念和架构；参与过数据中台项目的规划和实施。", hasRating: true, hasPriority: true, priority: "中" },
-  { id: 23, section: "技术能力-应用系统类", title: "微服务架构", question: "请介绍您在微服务架构方面的经验和能力。", concept: "微服务架构是一种软件架构风格，将应用程序拆分为一组小型、自治的服务，每个服务独立开发、部署和扩展。", example: "例如：了解微服务的基本概念和特点；了解容器化、服务治理等相关技术。", hasRating: true, hasPriority: false },
-  { id: 24, section: "技术能力-应用系统类", title: "GIS应用", question: "请介绍您在GIS应用方面的经验和能力。", concept: "GIS（地理信息系统）应用是指利用地理信息技术处理、分析和展示空间数据，支持规划、管理和决策。", example: "例如：了解GIS的基本概念和应用场景；参与过智慧城市相关的GIS应用项目。", hasRating: true, hasPriority: false },
-  { id: 25, section: "技术能力-应用系统类", title: "CIM应用", question: "请介绍您在CIM应用方面的经验和能力。", concept: "CIM（城市信息模型）是指对城市全要素进行数字化表达，构建城市数字孪生，支持城市规划、建设和管理。", example: "例如：了解CIM的基本概念和价值；参与过CIM平台项目的规划和实施。", hasRating: true, hasPriority: false },
-  { id: 26, section: "技术能力-应用系统类", title: "移动应用", question: "请介绍您在移动应用方面的经验和能力。", concept: "移动应用是指面向移动设备（如智能手机、平板电脑）的软件应用程序开发。", example: "例如：了解移动应用开发的基本流程；了解移动应用的技术架构。", hasRating: true, hasPriority: false },
-  { id: 27, section: "技术能力-人工智能类", title: "AI技术基础", question: "请介绍您在AI技术基础方面的经验和能力。", concept: "AI技术基础包括机器学习、深度学习、自然语言处理、计算机视觉等人工智能核心技术。", example: "例如：了解机器学习的基本概念和常用算法；了解深度学习的原理和应用场景。", hasRating: true, hasPriority: true, priority: "高" },
+  { id: 23, section: "技术能力-应用系统类", title: "微服务架构", question: "请介绍您在微服务架构方面的经验和能力。", concept: "微服务架构是一种软件架构风格，将应用程序拆分为一组小型、自治的服务，每个服务独立开发、部署和扩展。", example: "例如：了解微服务的基本概念和特点；了解容器化、服务治理等相关技术。", hasRating: true },
+  { id: 24, section: "技术能力-应用系统类", title: "GIS应用", question: "请介绍您在GIS应用方面的经验和能力。", concept: "GIS（地理信息系统）应用是指利用地理信息技术处理、分析和展示空间数据，支持规划、管理和决策。", example: "例如：了解GIS的基本概念和应用场景；参与过智慧城市相关的GIS应用项目。", hasRating: true },
+  { id: 25, section: "技术能力-应用系统类", title: "CIM应用", question: "请介绍您在CIM应用方面的经验和能力。", concept: "CIM（城市信息模型）是指对城市全要素进行数字化表达，构建城市数字孪生，支持城市规划、建设和管理。", example: "例如：了解CIM的基本概念和价值；参与过CIM平台项目的规划和实施。", hasRating: true },
+  { id: 26, section: "技术能力-应用系统类", title: "移动应用", question: "请介绍您在移动应用方面的经验和能力。", concept: "移动应用是指面向移动设备（如智能手机、平板电脑）的软件应用程序开发。", example: "例如：了解移动应用开发的基本流程；了解移动应用的技术架构。", hasRating: true },
+  { id: 27, section: "技术能力-人工智能类", title: "AI技术基础", question: "请介绍您在AI技术基础方面的经验和能力。", concept: "AI技术基础包括机器学习、深度学习，自然语言处理、计算机视觉等人工智能核心技术。", example: "例如：了解机器学习的基本概念和常用算法；了解深度学习的原理和应用场景。", hasRating: true, hasPriority: true, priority: "高" },
   { id: 28, section: "技术能力-人工智能类", title: "AI行业应用", question: "请介绍您在AI行业应用方面的经验和能力。", concept: "AI行业应用是指将人工智能技术应用于特定行业，解决行业痛点，创造商业价值。", example: "例如：了解AI在各行业的应用场景；参与过AI行业解决方案的咨询工作。", hasRating: true, hasPriority: true, priority: "中" },
-  { id: 29, section: "技术能力-人工智能类", title: "AI项目管理", question: "请介绍您在AI项目管理方面的经验和能力。", concept: "AI项目管理是指对AI项目进行规划、组织、协调和控制，确保项目按时、按质、按量完成。", example: "例如：了解AI项目的特点和难点；有AI项目管理相关经验。", hasRating: true, hasPriority: false },
+  { id: 29, section: "技术能力-人工智能类", title: "AI项目管理", question: "请介绍您在AI项目管理方面的经验和能力。", concept: "AI项目管理是指对AI项目进行规划、组织、协调和控制，确保项目按时、按质、按量完成。", example: "例如：了解AI项目的特点和难点；有AI项目管理相关经验。", hasRating: true },
   { id: 30, section: "技术能力-应用交付类", title: "需求分析", question: "请介绍您在需求分析方面的经验和能力。", concept: "需求分析是指对用户需求进行调研、分析、归纳和定义，形成明确的需求规格说明书。", example: "例如：掌握需求调研的方法和技巧；能够独立完成需求分析报告的撰写。", hasRating: true, hasPriority: true, priority: "高" },
   { id: 31, section: "技术能力-应用交付类", title: "方案设计", question: "请介绍您在方案设计方面的经验和能力。", concept: "方案设计是指根据需求规格说明书，进行系统或解决方案的总体设计和详细设计。", example: "例如：掌握方案设计的方法和工具；能够独立完成技术方案或解决方案的撰写。", hasRating: true, hasPriority: true, priority: "高" },
-  { id: 32, section: "技术能力-应用交付类", title: "系统测试", question: "请介绍您在系统测试方面的经验和能力。", concept: "系统测试是指对软件系统进行功能、性能、安全等方面的测试，验证系统是否满足需求。", example: "例如：了解软件测试的基本方法；参与过系统测试相关工作。", hasRating: true, hasPriority: false },
+  { id: 32, section: "技术能力-应用交付类", title: "系统测试", question: "请介绍您在系统测试方面的经验和能力。", concept: "系统测试是指对软件系统进行功能、性能、安全等方面的测试，验证系统是否满足需求。", example: "例如：了解软件测试的基本方法；参与过系统测试相关工作。", hasRating: true },
   { id: 33, section: "技术能力-应用交付类", title: "实施交付", question: "请介绍您在实施交付方面的经验和能力。", concept: "实施交付是指将系统或解决方案部署到用户环境，并进行调试、培训和移交。", example: "例如：了解项目实施的基本流程和方法；有项目实施相关经验。", hasRating: true, hasPriority: true, priority: "中" },
-  { id: 34, section: "技术能力-应用交付类", title: "运维支持", question: "请介绍您在运维支持方面的经验和能力。", concept: "运维支持是指对已上线的系统进行监控、维护、故障处理和持续优化。", example: "例如：了解系统运维的基本方法；参与过系统运维相关工作。", hasRating: true, hasPriority: false },
-  { id: 35, section: "技术能力-应用交付类", title: "持续交付", question: "请介绍您在持续交付方面的经验和能力。", concept: "持续交付是指通过自动化工具和流程，实现软件代码的频繁构建、测试和部署的实践，包括CI/CD、DevOps等。", example: "例如：了解持续交付、DevOps的概念；对敏捷开发有一定认识。", hasRating: true, hasPriority: false },
+  { id: 34, section: "技术能力-应用交付类", title: "运维支持", question: "请介绍您在运维支持方面的经验和能力。", concept: "运维支持是指对已上线的系统进行监控、维护、故障处理和持续优化。", example: "例如：了解系统运维的基本方法；参与过系统运维相关工作。", hasRating: true },
+  { id: 35, section: "技术能力-应用交付类", title: "持续交付", question: "请介绍您在持续交付方面的经验和能力。", concept: "持续交付是指通过自动化工具和流程，实现软件代码的频繁构建、测试和部署的实践，包括CI/CD、DevOps等。", example: "例如：了解持续交付、DevOps的概念；对敏捷开发有一定认识。", hasRating: true },
   { id: 36, section: "发展意愿与培训需求", title: "希望强化的能力", question: "请介绍您希望强化的能力。", concept: "希望强化的能力是指您目前已经具备一定基础，但希望进一步提升和深化的能力领域。", example: "例如：希望深入了解完整的数据资产目录实施方法论；希望系统学习数据盘点清洗的方法和工具。", hasRating: false },
   { id: 37, section: "发展意愿与培训需求", title: "希望拓展的新能力", question: "请介绍您希望拓展的新能力。", concept: "希望拓展的新能力是指您目前接触较少或没有接触，但希望学习和掌握的新的能力领域。", example: "例如：希望了解AI项目实施方法；希望了解大模型在企业级的应用场景。", hasRating: false },
   { id: 38, section: "发展意愿与培训需求", title: "培训意愿", question: "请说明您的培训意愿（强烈/一般/无）。", concept: "培训意愿是指您参加培训的积极性和主动性，可以分为强烈、一般、无三个等级。", example: "例如：强烈希望参加培训；一般，有合适的培训可以参加；暂时没有培训需求。", hasRating: false },
@@ -78,13 +78,14 @@ export default function InterviewPage() {
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [isGenerating, setIsGenerating] = useState(false);
   const [showCompleteModal, setShowCompleteModal] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioBlobRef = useRef<Blob | null>(null);
 
-  // 问题列表（使用本地数据）
+  // 问题列表
   const questions = defaultQuestions;
   const currentQuestion = questions[currentQuestionIndex];
   
@@ -106,14 +107,33 @@ export default function InterviewPage() {
     setCollapsedSections(prev => ({ ...prev, [section]: !prev[section] }));
   };
 
+  // 点击分类标题切换到该分类第一题
+  const handleSectionClick = (section: string) => {
+    const sectionQuestions = groupedQuestions[section];
+    if (sectionQuestions && sectionQuestions.length > 0) {
+      const firstQuestion = sectionQuestions[0];
+      const globalIndex = questions.findIndex(q => q.id === firstQuestion.id);
+      if (globalIndex >= 0) {
+        setCurrentQuestionIndex(globalIndex);
+        setActiveTab('questions');
+      }
+    }
+  };
+
   const handleStartInterview = async () => {
     if (!formData.employeeName || !formData.department || !formData.position) {
       alert('请填写员工姓名、部门、职位信息');
       return;
     }
 
-    // 开始录音
-    await startRecording();
+    // 尝试开始录音
+    setAudioError(null);
+    const recordingStarted = await startRecording();
+    
+    if (!recordingStarted) {
+      // 录音失败，但不阻止访谈继续
+      setAudioError('无法访问麦克风，录音功能已禁用，但访谈仍可继续进行');
+    }
 
     setIsInterviewStarted(true);
     setCurrentQuestionIndex(0);
@@ -134,13 +154,14 @@ export default function InterviewPage() {
   };
 
   const handleEndInterview = async () => {
-    // 停止录音
-    await stopRecording();
+    if (isRecording) {
+      await stopRecording();
+    }
     setIsInterviewStarted(false);
     setShowCompleteModal(true);
   };
 
-  const startRecording = async () => {
+  const startRecording = async (): Promise<boolean> => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mediaRecorder = new MediaRecorder(stream);
@@ -165,13 +186,15 @@ export default function InterviewPage() {
       timerRef.current = setInterval(() => {
         setRecordingTime(prev => prev + 1);
       }, 1000);
+      
+      return true;
     } catch (error) {
       console.error('启动录音失败:', error);
-      alert('无法访问麦克风，请检查权限设置');
+      return false;
     }
   };
 
-  const stopRecording = () => {
+  const stopRecording = (): Promise<void> => {
     return new Promise<void>((resolve) => {
       if (mediaRecorderRef.current && isRecording) {
         mediaRecorderRef.current.onstop = () => {
@@ -219,15 +242,10 @@ export default function InterviewPage() {
   };
 
   const saveCurrentAnswer = async () => {
-    if (!currentRecord || !audioBlobRef.current) return;
+    if (!currentRecord) return;
 
     const answer = answers[currentQuestion.id];
-    const fileName = `${formData.employeeName}_${formData.interviewDate}_${currentQuestion.id}.webm`;
-    const file = new File([audioBlobRef.current], fileName, { type: 'audio/webm' });
-
-    // 上传录音
-    await audioApi.upload(file, currentRecord.id, String(currentQuestion.id));
-
+    
     // 更新访谈记录
     await interviewApi.update(currentRecord.id, {
       answers: {
@@ -256,8 +274,8 @@ export default function InterviewPage() {
 
     setIsGenerating(true);
 
-    // 上传完整录音
-    if (audioBlobRef.current) {
+    // 上传完整录音（如果有）
+    if (audioBlobRef.current && audioBlobRef.current.size > 0) {
       const fileName = `${formData.employeeName}_${formData.interviewDate}_完整录音.webm`;
       const file = new File([audioBlobRef.current], fileName, { type: 'audio/webm' });
       await audioApi.upload(file, currentRecord.id, 'complete');
@@ -272,7 +290,7 @@ export default function InterviewPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
         recordId: currentRecord.id,
-        useAudio: true
+        useAudio: !!audioBlobRef.current
       }),
     });
 
@@ -286,6 +304,7 @@ export default function InterviewPage() {
       setAnswers({});
       setCurrentQuestionIndex(0);
       setFormData(INITIAL_FORM);
+      setAudioError(null);
     } else {
       alert('生成失败: ' + result.error);
     }
@@ -366,12 +385,12 @@ export default function InterviewPage() {
                 <div className="question-list">
                   {sections.map(section => (
                     <div key={section} className={`tree-section ${collapsedSections[section] ? 'collapsed' : ''}`}>
-                      <div className="tree-section-header" onClick={() => toggleSection(section)}>
+                      <div className="tree-section-header" onClick={() => { toggleSection(section); handleSectionClick(section); }}>
                         <span className="tree-section-icon">▼</span>
                         <span>{section}</span>
                       </div>
                       <div className="tree-questions">
-                        {groupedQuestions[section].map((q, idx) => {
+                        {groupedQuestions[section].map((q) => {
                           const globalIndex = questions.findIndex(item => item.id === q.id);
                           const isCompleted = answers[q.id]?.knowledgeExperience || answers[q.id]?.rating;
                           return (
@@ -385,12 +404,7 @@ export default function InterviewPage() {
                             >
                               <span className="nav-number">{q.id}.</span>
                               {q.title}
-                              {q.hasPriority && (
-                                <span className={`priority-tag ${q.priority === '高' ? 'high' : q.priority === '中' ? 'medium' : 'low'}`}>
-                                  {q.priority}
-                                </span>
-                              )}
-                              {isCompleted && <span style={{ marginLeft: 4 }}>✓</span>}
+                              {isCompleted && <span style={{ marginLeft: 4, color: '#4caf50' }}>✓</span>}
                             </div>
                           );
                         })}
@@ -402,6 +416,9 @@ export default function InterviewPage() {
             )}
 
             <div className="start-controls">
+              {audioError && (
+                <div className="audio-error-hint">{audioError}</div>
+              )}
               <button 
                 id="endBtn" 
                 className="btn btn-danger btn-large"
@@ -422,8 +439,7 @@ export default function InterviewPage() {
                 <div className="recording-controls">
                   <span 
                     id="recordBtn" 
-                    className={`btn btn-danger ${isRecording ? 'recording-active' : ''}`}
-                    style={{ cursor: 'default' }}
+                    className={`btn ${isRecording ? 'btn-danger recording-active' : 'btn-secondary'}`}
                   >
                     {isRecording ? '🎙️ 录音中' : '🎙️ 录音'}
                   </span>
@@ -482,7 +498,7 @@ export default function InterviewPage() {
                     <h4>能力评分</h4>
                     <div className="rating-options" id="ratingOptions">
                       {[1, 2, 3, 4, 5].map(rating => (
-                        <label key={rating} className="rating-option">
+                        <label key={rating} className={`rating-option ${answers[currentQuestion.id]?.rating === rating ? 'selected' : ''}`}>
                           <input
                             type="radio"
                             name="rating"
@@ -494,7 +510,7 @@ export default function InterviewPage() {
                         </label>
                       ))}
                     </div>
-                    <p id="ratingDesc">
+                    <p id="ratingDesc" className="rating-desc">
                       {answers[currentQuestion.id]?.rating
                         ? ratingDescriptions[answers[currentQuestion.id]!.rating!]
                         : '请选择评分'}
@@ -623,20 +639,15 @@ export default function InterviewPage() {
               <div className="question-list">
                 {sections.map(section => (
                   <div key={section} className={`tree-section ${collapsedSections[section] ? 'collapsed' : ''}`}>
-                    <div className="tree-section-header" onClick={() => toggleSection(section)}>
+                    <div className="tree-section-header" onClick={() => { toggleSection(section); handleSectionClick(section); }}>
                       <span className="tree-section-icon">▼</span>
                       <span>{section}</span>
                     </div>
                     <div className="tree-questions">
-                      {groupedQuestions[section].map(q => (
+                      {groupedQuestions[section].map((q) => (
                         <div key={q.id} className="question-nav-item">
                           <span className="nav-number">{q.id}.</span>
                           {q.title}
-                          {q.hasPriority && (
-                            <span className={`priority-tag ${q.priority === '高' ? 'high' : q.priority === '中' ? 'medium' : 'low'}`}>
-                              {q.priority}
-                            </span>
-                          )}
                         </div>
                       ))}
                     </div>
@@ -661,11 +672,11 @@ export default function InterviewPage() {
           <div className="top-section">
             <div className="panel-header">
               <div className="current-question-info">
-                <span className="question-badge">问题 1/49</span>
+                <span className="question-badge">问题 1/39</span>
                 <h2>当前主要职责</h2>
               </div>
               <div className="recording-controls">
-                <button id="recordBtn" className="btn btn-danger" disabled>
+                <button id="recordBtn" className="btn btn-secondary" disabled>
                   🎙️ 开始录音
                 </button>
                 <span id="recordingTime" className="recording-time">00:00</span>
