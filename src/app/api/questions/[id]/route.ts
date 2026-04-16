@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
+// UUID 格式校验
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// 字段最大长度
+const MAX_TITLE_LENGTH = 256;
+const MAX_CATEGORY_LENGTH = 128;
+const MAX_TEXT_LENGTH = 10000;
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -38,17 +46,15 @@ export async function PUT(
 
     const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() };
 
-    if (body.category !== undefined) updateData.category = body.category;
-    if (body.section !== undefined) updateData.section = body.section;
-    if (body.categoryOrder !== undefined) updateData.category_order = body.categoryOrder;
-    if (body.questionOrder !== undefined) updateData.question_order = body.questionOrder;
-    if (body.title !== undefined) updateData.title = body.title;
-    if (body.question !== undefined) updateData.question = body.question;
-    if (body.concept !== undefined) updateData.concept = body.concept;
-    if (body.example !== undefined) updateData.example = body.example;
-    if (body.hasRating !== undefined) updateData.has_rating = body.hasRating;
-    if (body.hasPriority !== undefined) updateData.has_priority = body.hasPriority;
-    if (body.priority !== undefined) updateData.priority = body.priority;
+    if (body.category !== undefined) updateData.category = String(body.category).trim().substring(0, MAX_CATEGORY_LENGTH);
+    if (body.section !== undefined) updateData.section = String(body.section).trim().substring(0, MAX_CATEGORY_LENGTH);
+    if (body.categoryOrder !== undefined) updateData.category_order = Number(body.categoryOrder) || 1;
+    if (body.questionOrder !== undefined) updateData.question_order = Number(body.questionOrder) || 1;
+    if (body.title !== undefined) updateData.title = String(body.title).trim().substring(0, MAX_TITLE_LENGTH);
+    if (body.question !== undefined) updateData.question = body.question ? String(body.question).substring(0, MAX_TEXT_LENGTH) : null;
+    if (body.concept !== undefined) updateData.concept = body.concept ? String(body.concept).substring(0, MAX_TEXT_LENGTH) : null;
+    if (body.example !== undefined) updateData.example = body.example ? String(body.example).substring(0, MAX_TEXT_LENGTH) : null;
+    if (body.hasRating !== undefined) updateData.has_rating = Boolean(body.hasRating);
 
     const { data, error } = await client
       .from('interview_questions')
@@ -72,6 +78,11 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
+
+    if (!UUID_REGEX.test(id)) {
+      return NextResponse.json({ success: false, error: '非法的问题ID' }, { status: 400 });
+    }
+
     const client = getSupabaseClient();
 
     const { data, error } = await client

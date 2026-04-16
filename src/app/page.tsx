@@ -480,7 +480,7 @@ export default function InterviewPage() {
               <div className="info-row">
                 <div className="concept-box">
                   <h4>相关概念</h4>
-                  <p>系统将引导您逐题完成39道能力评估问题的访谈记录。</p>
+                  <p>系统将引导您逐题完成能力评估问题的访谈记录。</p>
                 </div>
                 <div className="example-box">
                   <h4>回答示例</h4>

@@ -1,6 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
+// 文件大小限制: 100MB
+const MAX_FILE_SIZE = 100 * 1024 * 1024;
+
+// 允许的音频 MIME 类型
+const ALLOWED_AUDIO_TYPES = [
+  'audio/webm',
+  'audio/ogg',
+  'audio/mp4',
+  'audio/mpeg',
+  'audio/wav',
+  'audio/x-wav',
+];
+
+// UUID 格式校验
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // 上传录音文件
 export async function POST(request: NextRequest) {
   try {
@@ -15,10 +31,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '缺少必要参数' }, { status: 400 });
     }
 
+    // 校验 recordId 格式
+    if (!UUID_REGEX.test(recordId)) {
+      return NextResponse.json({ success: false, error: '非法的记录ID' }, { status: 400 });
+    }
+
+    // 校验 questionId 格式（'complete' 是特殊值）
+    if (questionId !== 'complete' && !UUID_REGEX.test(questionId)) {
+      return NextResponse.json({ success: false, error: '非法的问题ID' }, { status: 400 });
+    }
+
+    // 文件大小校验
+    if (file.size > MAX_FILE_SIZE) {
+      return NextResponse.json({ success: false, error: '文件大小超过100MB限制' }, { status: 400 });
+    }
+
+    // 文件类型校验（宽松：允许空类型或常见音频类型）
+    if (file.type && !ALLOWED_AUDIO_TYPES.includes(file.type) && !file.type.startsWith('audio/')) {
+      return NextResponse.json({ success: false, error: '不支持的音频格式' }, { status: 400 });
+    }
+
     // 生成唯一文件名
     const fileExt = file.name.split('.').pop() || 'webm';
     const timestamp = Date.now();
-    const fileName = `${recordId}_${questionId}_${timestamp}.${fileExt}`;
+    const safeExt = fileExt.replace(/[^a-zA-Z0-9]/g, '').substring(0, 8);
+    const fileName = `${recordId}_${questionId}_${timestamp}.${safeExt}`;
     const storagePath = `audios/${recordId}/${fileName}`;
 
     // 读取文件为ArrayBuffer

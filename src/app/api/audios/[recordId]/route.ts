@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
+// UUID 格式校验
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // 获取某个访谈的所有录音
 export async function GET(
   request: NextRequest,
@@ -8,6 +11,11 @@ export async function GET(
 ) {
   try {
     const { recordId } = await params;
+
+    if (!UUID_REGEX.test(recordId)) {
+      return NextResponse.json({ success: false, error: '非法的记录ID' }, { status: 400 });
+    }
+
     const client = getSupabaseClient();
 
     const { data, error } = await client

@@ -106,8 +106,6 @@ export interface CreateQuestionRequest {
   concept?: string;
   example?: string;
   hasRating?: boolean;
-  hasPriority?: boolean;
-  priority?: string;
 }
 
 // 更新问题的请求参数
@@ -121,8 +119,6 @@ export interface UpdateQuestionRequest {
   concept?: string;
   example?: string;
   hasRating?: boolean;
-  hasPriority?: boolean;
-  priority?: string;
 }
 
 // 评分标准描述

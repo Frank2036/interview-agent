@@ -22,6 +22,34 @@ export function useRecording(): UseRecordingReturn {
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  // 用于 resolve stop() 返回的 Promise
+  const stopResolveRef = useRef<((blob: Blob | null) => void) | null>(null);
+
+  // 释放麦克风和清理计时器
+  const cleanupStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  // MediaRecorder.onstop 的统一处理
+  const handleRecorderStop = useCallback(() => {
+    const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+    setAudioBlob(blob);
+    setIsRecording(false);
+    cleanupStream();
+
+    // 如果 stop() 正在等待，resolve 它
+    if (stopResolveRef.current) {
+      stopResolveRef.current(blob);
+      stopResolveRef.current = null;
+    }
+  }, [cleanupStream]);
 
   const start = useCallback(async (): Promise<boolean> => {
     try {
@@ -38,15 +66,8 @@ export function useRecording(): UseRecordingReturn {
         }
       };
 
-      mediaRecorder.onstop = () => {
-        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        setAudioBlob(blob);
-        // 释放麦克风
-        if (streamRef.current) {
-          streamRef.current.getTracks().forEach(track => track.stop());
-          streamRef.current = null;
-        }
-      };
+      // 统一使用 onstop 回调
+      mediaRecorder.onstop = handleRecorderStop;
 
       mediaRecorder.start();
       setIsRecording(true);
@@ -63,32 +84,20 @@ export function useRecording(): UseRecordingReturn {
       setAudioError('无法访问麦克风，录音功能已禁用，但访谈仍可继续进行');
       return false;
     }
-  }, []);
+  }, [handleRecorderStop]);
 
   const stop = useCallback((): Promise<Blob | null> => {
     return new Promise<Blob | null>((resolve) => {
-      if (mediaRecorderRef.current && isRecording) {
-        mediaRecorderRef.current.onstop = () => {
-          const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-          setAudioBlob(blob);
-          setIsRecording(false);
-          if (timerRef.current) {
-            clearInterval(timerRef.current);
-            timerRef.current = null;
-          }
-          // 释放麦克风
-          if (streamRef.current) {
-            streamRef.current.getTracks().forEach(track => track.stop());
-            streamRef.current = null;
-          }
-          resolve(blob);
-        };
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+        // 注册 resolve，等 onstop 回调时调用
+        stopResolveRef.current = resolve;
         mediaRecorderRef.current.stop();
       } else {
+        // 不在录音状态，直接返回当前 blob
         resolve(audioBlob);
       }
     });
-  }, [isRecording, audioBlob]);
+  }, [audioBlob]);
 
   const formatTime = useCallback((seconds: number) => {
     const mins = Math.floor(seconds / 60);

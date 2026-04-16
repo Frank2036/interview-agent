@@ -1,19 +1,36 @@
 /**
  * 简单的Markdown到HTML渲染器
  * 用于访谈纪要和能力打分表的预览
+ * 
+ * 安全策略：先转义所有HTML特殊字符，再应用Markdown转换
+ * 表格内仅允许<strong>/<em>标签，禁止其他HTML注入
  */
 
 interface MarkdownRenderOptions {
   className?: string;
 }
 
+// 安全地转义HTML特殊字符
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// 表格单元格内安全的粗体/斜体替换（已转义的 &lt; 等不会被误匹配）
+function safeInlineFormat(cell: string): string {
+  return cell
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>');
+}
+
 export function renderMarkdownToHtml(md: string, options?: MarkdownRenderOptions): string {
   if (!md) return '';
 
-  let html = md;
-
-  // 转义HTML特殊字符（保留Markdown语法）
-  html = html.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let html = escapeHtml(md);
 
   // 表格处理（必须在其他处理之前）
   html = renderTables(html);
@@ -72,17 +89,14 @@ function renderTables(text: string): string {
 
     let table = '<table><thead><tr>';
     headerCells.forEach(cell => {
-      table += `<th>${cell}</th>`;
+      table += `<th>${safeInlineFormat(cell)}</th>`;
     });
     table += '</tr></thead><tbody>';
 
     rows.forEach(row => {
       table += '<tr>';
       row.forEach(cell => {
-        // 处理单元格内的粗体和斜体
-        let content = cell.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-        content = content.replace(/\*(.+?)\*/g, '<em>$1</em>');
-        table += `<td>${content}</td>`;
+        table += `<td>${safeInlineFormat(cell)}</td>`;
       });
       table += '</tr>';
     });

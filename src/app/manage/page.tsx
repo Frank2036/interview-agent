@@ -23,7 +23,6 @@ export default function ManagePage() {
     concept: '',
     example: '',
     hasRating: true,
-    hasPriority: false,
   });
 
   const loadQuestions = useCallback(async () => {
@@ -85,7 +84,6 @@ export default function ManagePage() {
       concept: editingQuestion.concept || undefined,
       example: editingQuestion.example || undefined,
       hasRating: editingQuestion.has_rating,
-      hasPriority: editingQuestion.has_priority,
     });
 
     if (res.success) {
@@ -196,7 +194,6 @@ export default function ManagePage() {
       concept: newQuestion.concept.trim() || undefined,
       example: newQuestion.example.trim() || undefined,
       hasRating: newQuestion.hasRating,
-      hasPriority: newQuestion.hasPriority,
     });
 
     if (res.success) {
@@ -209,7 +206,6 @@ export default function ManagePage() {
         concept: '',
         example: '',
         hasRating: true,
-        hasPriority: false,
       });
       await loadQuestions();
     } else {

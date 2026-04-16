@@ -49,8 +49,17 @@ export async function POST(request: NextRequest) {
   try {
     const { recordId, useAudio } = await request.json();
 
-    if (!recordId) {
+    if (!recordId || typeof recordId !== 'string') {
       return new Response(sseData({ type: 'error', error: '缺少recordId参数' }), {
+        status: 400,
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
+    }
+
+    // UUID 格式校验
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_REGEX.test(recordId)) {
+      return new Response(sseData({ type: 'error', error: '非法的记录ID' }), {
         status: 400,
         headers: { 'Content-Type': 'text/event-stream' },
       });

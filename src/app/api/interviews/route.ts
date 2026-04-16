@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
+// 搜索关键词最大长度
+const MAX_SEARCH_LENGTH = 128;
+
 export async function GET(request: NextRequest) {
   try {
     const client = getSupabaseClient();
@@ -8,17 +11,13 @@ export async function GET(request: NextRequest) {
     const employeeName = searchParams.get('employeeName');
     const department = searchParams.get('department');
     const interviewDate = searchParams.get('interviewDate');
-    const detail = searchParams.get('detail');
 
-    // 列表查询返回所有字段（含 summary_md/score_table_md 用于判断按钮状态），详情查询返回全部
-    const selectFields = '*';
+    let query = client.from('interview_records').select('*').order('created_at', { ascending: false });
 
-    let query = client.from('interview_records').select(selectFields).order('created_at', { ascending: false });
-
-    if (employeeName) {
+    if (employeeName && employeeName.length <= MAX_SEARCH_LENGTH) {
       query = query.ilike('employee_name', `%${employeeName}%`);
     }
-    if (department) {
+    if (department && department.length <= MAX_SEARCH_LENGTH) {
       query = query.ilike('department', `%${department}%`);
     }
     if (interviewDate) {
@@ -51,15 +50,35 @@ export async function POST(request: NextRequest) {
     const client = getSupabaseClient();
     const body = await request.json();
 
+    // 输入校验
+    if (!body.employeeName || typeof body.employeeName !== 'string' || body.employeeName.trim().length === 0) {
+      return NextResponse.json({ success: false, error: '员工姓名不能为空' }, { status: 400 });
+    }
+    if (!body.department || typeof body.department !== 'string' || body.department.trim().length === 0) {
+      return NextResponse.json({ success: false, error: '部门不能为空' }, { status: 400 });
+    }
+    if (!body.position || typeof body.position !== 'string' || body.position.trim().length === 0) {
+      return NextResponse.json({ success: false, error: '职位不能为空' }, { status: 400 });
+    }
+    if (!body.interviewDate || typeof body.interviewDate !== 'string') {
+      return NextResponse.json({ success: false, error: '访谈日期不能为空' }, { status: 400 });
+    }
+
+    // 字段长度限制
+    const MAX_NAME_LENGTH = 128;
+    if (body.employeeName.length > MAX_NAME_LENGTH || body.department.length > MAX_NAME_LENGTH || body.position.length > MAX_NAME_LENGTH) {
+      return NextResponse.json({ success: false, error: '字段长度超出限制' }, { status: 400 });
+    }
+
     const { data, error } = await client
       .from('interview_records')
       .insert({
-        employee_name: body.employeeName,
-        department: body.department,
-        position: body.position,
+        employee_name: body.employeeName.trim(),
+        department: body.department.trim(),
+        position: body.position.trim(),
         interview_date: body.interviewDate,
-        interviewer: body.interviewer || null,
-        status: body.status || 'in_progress',
+        interviewer: typeof body.interviewer === 'string' ? body.interviewer.trim() || null : null,
+        status: 'in_progress',
       })
       .select()
       .single();

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
+// UUID 格式校验
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -38,12 +41,20 @@ export async function PUT(
 
     const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() };
     
-    if (body.employeeName !== undefined) updateData.employee_name = body.employeeName;
-    if (body.department !== undefined) updateData.department = body.department;
-    if (body.position !== undefined) updateData.position = body.position;
-    if (body.interviewDate !== undefined) updateData.interview_date = body.interviewDate;
-    if (body.interviewer !== undefined) updateData.interviewer = body.interviewer;
-    if (body.status !== undefined) updateData.status = body.status;
+    if (body.employeeName !== undefined) updateData.employee_name = String(body.employeeName).trim();
+    if (body.department !== undefined) updateData.department = String(body.department).trim();
+    if (body.position !== undefined) updateData.position = String(body.position).trim();
+    if (body.interviewDate !== undefined) updateData.interview_date = String(body.interviewDate);
+    if (body.interviewer !== undefined) updateData.interviewer = body.interviewer ? String(body.interviewer).trim() : null;
+    if (body.status !== undefined) {
+      // 只允许合法的状态值
+      const validStatuses = ['in_progress', 'completed'];
+      const status = String(body.status);
+      if (!validStatuses.includes(status)) {
+        return NextResponse.json({ success: false, error: '非法状态值' }, { status: 400 });
+      }
+      updateData.status = status;
+    }
     if (body.answers !== undefined) updateData.answers = body.answers;
     if (body.summaryMd !== undefined) updateData.summary_md = body.summaryMd;
     if (body.scoreTableMd !== undefined) updateData.score_table_md = body.scoreTableMd;
@@ -71,9 +82,47 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
+
+    // 校验 ID 格式
+    if (!UUID_REGEX.test(id)) {
+      return NextResponse.json({ success: false, error: '非法的记录ID' }, { status: 400 });
+    }
+
     const client = getSupabaseClient();
 
-    // 先删除关联的录音文件记录
+    // 先获取关联的录音文件路径（用于删除Storage中的文件）
+    const { data: audios } = await client
+      .from('interview_audios')
+      .select('storage_path')
+      .eq('record_id', id);
+
+    // 获取记录本身的完整录音路径
+    const { data: record } = await client
+      .from('interview_records')
+      .select('audio_zip_path')
+      .eq('id', id)
+      .maybeSingle();
+
+    // 删除Storage中的录音文件（静默失败，不影响主流程）
+    const storagePaths: string[] = [];
+    if (audios?.length) {
+      storagePaths.push(...audios.map(a => a.storage_path).filter(Boolean));
+    }
+    if (record?.audio_zip_path) {
+      storagePaths.push(record.audio_zip_path);
+    }
+
+    if (storagePaths.length > 0) {
+      const { error: storageError } = await client.storage
+        .from('interview-audios')
+        .remove(storagePaths);
+
+      if (storageError) {
+        console.warn('删除Storage录音文件失败:', storageError.message);
+      }
+    }
+
+    // 删除关联的录音记录（级联删除应该已处理，但显式执行更安全）
     const { error: deleteAudioError } = await client
       .from('interview_audios')
       .delete()
