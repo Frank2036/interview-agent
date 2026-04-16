@@ -10,9 +10,7 @@ DEPLOY_RUN_PORT="${DEPLOY_RUN_PORT:-$PORT}"
 start_service() {
     cd "${COZE_WORKSPACE_PATH}"
     echo "Ensuring Storage Bucket exists..."
-    npx coze-coding-ai supabase bucket create interview-audios --public 2>/dev/null || true
-    echo "Seeding initial data..."
-    node scripts/seed-questions.js || true
+    npx coze-coding-ai supabase bucket create interview-audios --public 2>/dev/null || echo "Bucket creation skipped (may already exist or tool unavailable)"
     echo "Starting HTTP service on port ${DEPLOY_RUN_PORT} for deploy..."
     PORT=${DEPLOY_RUN_PORT} node dist/server.js
 }
