@@ -122,7 +122,6 @@ export default function InterviewPage() {
     if (recording.isRecording) {
       await recording.stop();
     }
-    setIsInterviewStarted(false);
     setShowCompleteModal(true);
   };
 
@@ -282,115 +281,109 @@ export default function InterviewPage() {
 
   const handleCloseModal = () => {
     setShowCompleteModal(false);
+    // 关闭弹窗时重置回开始页面
+    setIsInterviewStarted(false);
+    setCurrentRecord(null);
+    setAnswers({});
+    setCurrentQuestionIndex(0);
+    setFormData(INITIAL_FORM);
   };
 
   // 渲染访谈页面
-  if (isInterviewStarted) {
-    return (
-      <div className="app-container">
-        <header className="app-header">
-          <h1>员工访谈调研辅助工具</h1>
-          <div className="header-controls">
-            <span style={{ fontSize: '0.85rem', color: '#666' }}>
-              {formData.employeeName} - {formData.position}
-            </span>
-          </div>
-        </header>
-
-        <div className="main-content">
-          <aside className="left-panel">
-            <div className="panel-header">
-              <h2>调研问卷</h2>
-            </div>
-
-            <div className="tabs">
-              <button
-                className={`tab-btn ${activeTab === 'basic' ? 'active' : ''}`}
-                onClick={() => setActiveTab('basic')}
-              >
-                基础信息
-              </button>
-              <button
-                className={`tab-btn ${activeTab === 'questions' ? 'active' : ''}`}
-                onClick={() => setActiveTab('questions')}
-              >
-                调研问题
-              </button>
-            </div>
-
-            {activeTab === 'basic' && (
-              <BasicInfoForm formData={formData} disabled />
-            )}
-
-            {activeTab === 'questions' && (
-              <QuestionNav
-                questions={questions}
-                groupedQuestions={groupedQuestions}
-                sections={sections}
-                currentQuestionIndex={currentQuestionIndex}
-                answers={answers}
-                collapsedSections={collapsedSections}
-                onToggleSection={toggleSection}
-                onSectionClick={handleSectionClick}
-                onQuestionSelect={handleQuestionSelect}
-              />
-            )}
-
-            <div className="start-controls">
-              {recording.audioError && (
-                <div className="audio-error-hint">{recording.audioError}</div>
-              )}
-              <button
-                className="btn btn-danger btn-large"
-                onClick={handleEndInterview}
-              >
-                结束调研
-              </button>
-            </div>
-          </aside>
-
-          <main className="right-panel">
-            {currentQuestion ? (
-              <QuestionDetail
-                question={currentQuestion}
-                questionIndex={currentQuestionIndex}
-                totalQuestions={questions.length}
-                answer={answers[currentQuestion.id] || { knowledgeExperience: '', rating: null }}
-                isRecording={recording.isRecording}
-                recordingTime={recording.recordingTime}
-                formatTime={recording.formatTime}
-                onRatingChange={handleRatingChange}
-                onKnowledgeChange={handleKnowledgeChange}
-                onPrevious={handlePrevious}
-                onNext={handleNext}
-                hasPrevious={currentQuestionIndex > 0}
-                hasNext={currentQuestionIndex < questions.length - 1}
-              />
-            ) : (
-              <div className="right-panel">
-                <div className="top-section" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <p style={{ color: '#888' }}>
-                    {isLoadingQuestions ? '加载问题中...' : '暂无问题数据，请先在管理页面添加问题'}
-                  </p>
-                </div>
-              </div>
-            )}
-          </main>
+  const interviewView = isInterviewStarted ? (
+    <>
+      <header className="app-header">
+        <h1>员工访谈调研辅助工具</h1>
+        <div className="header-controls">
+          <span style={{ fontSize: '0.85rem', color: '#666' }}>
+            {formData.employeeName} - {formData.position}
+          </span>
         </div>
+      </header>
 
-        <CompleteModal
-          show={showCompleteModal}
-          isGenerating={isGenerating}
-          onGenerate={handleGenerateSummary}
-          onClose={handleCloseModal}
-        />
+      <div className="main-content">
+        <aside className="left-panel">
+          <div className="panel-header">
+            <h2>调研问卷</h2>
+          </div>
+
+          <div className="tabs">
+            <button
+              className={`tab-btn ${activeTab === 'basic' ? 'active' : ''}`}
+              onClick={() => setActiveTab('basic')}
+            >
+              基础信息
+            </button>
+            <button
+              className={`tab-btn ${activeTab === 'questions' ? 'active' : ''}`}
+              onClick={() => setActiveTab('questions')}
+            >
+              调研问题
+            </button>
+          </div>
+
+          {activeTab === 'basic' && (
+            <BasicInfoForm formData={formData} disabled />
+          )}
+
+          {activeTab === 'questions' && (
+            <QuestionNav
+              questions={questions}
+              groupedQuestions={groupedQuestions}
+              sections={sections}
+              currentQuestionIndex={currentQuestionIndex}
+              answers={answers}
+              collapsedSections={collapsedSections}
+              onToggleSection={toggleSection}
+              onSectionClick={handleSectionClick}
+              onQuestionSelect={handleQuestionSelect}
+            />
+          )}
+
+          <div className="start-controls">
+            {recording.audioError && (
+              <div className="audio-error-hint">{recording.audioError}</div>
+            )}
+            <button
+              className="btn btn-danger btn-large"
+              onClick={handleEndInterview}
+            >
+              结束调研
+            </button>
+          </div>
+        </aside>
+
+        <main className="right-panel">
+          {currentQuestion ? (
+            <QuestionDetail
+              question={currentQuestion}
+              questionIndex={currentQuestionIndex}
+              totalQuestions={questions.length}
+              answer={answers[currentQuestion.id] || { knowledgeExperience: '', rating: null }}
+              isRecording={recording.isRecording}
+              recordingTime={recording.recordingTime}
+              formatTime={recording.formatTime}
+              onRatingChange={handleRatingChange}
+              onKnowledgeChange={handleKnowledgeChange}
+              onPrevious={handlePrevious}
+              onNext={handleNext}
+              hasPrevious={currentQuestionIndex > 0}
+              hasNext={currentQuestionIndex < questions.length - 1}
+            />
+          ) : (
+            <div className="right-panel">
+              <div className="top-section" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <p style={{ color: '#888' }}>
+                  {isLoadingQuestions ? '加载问题中...' : '暂无问题数据，请先在管理页面添加问题'}
+                </p>
+              </div>
+            </div>
+          )}
+        </main>
       </div>
-    );
-  }
-
-  // 渲染开始页面
-  return (
-    <div className="app-container">
+    </>
+  ) : (
+    <>
       <header className="app-header">
         <h1>员工访谈调研辅助工具</h1>
         <div className="header-controls">
@@ -514,6 +507,18 @@ export default function InterviewPage() {
           </div>
         </main>
       </div>
+    </>
+  );
+
+  return (
+    <div className="app-container">
+      {interviewView}
+      <CompleteModal
+        show={showCompleteModal}
+        isGenerating={isGenerating}
+        onGenerate={handleGenerateSummary}
+        onClose={handleCloseModal}
+      />
     </div>
   );
 }
