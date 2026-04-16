@@ -320,11 +320,8 @@ export default function InterviewPage() {
     return (
       <div className="app-container">
         <header className="app-header">
-          <h1>员工访谈调研辅助工具</h1>
-          <div className="header-controls">
-            <span style={{ fontSize: '0.85rem', color: '#666' }}>
-              {formData.employeeName} - {formData.position}
-            </span>
+          <div style={{ fontSize: '0.85rem', color: '#666' }}>
+            {formData.employeeName} - {formData.position}
           </div>
         </header>
 
@@ -565,19 +562,18 @@ export default function InterviewPage() {
   return (
     <div className="app-container">
       <header className="app-header">
-        <h1>🎯 员工访谈调研辅助工具</h1>
         <div className="header-controls">
           <button 
-            className="btn btn-secondary"
+            className="btn btn-secondary btn-small"
             onClick={() => window.location.href = '/records'}
           >
-            📋 管理记录
+            📋
           </button>
           <button 
-            className="btn btn-secondary"
+            className="btn btn-secondary btn-small"
             onClick={() => window.location.href = '/manage'}
           >
-            ⚙️ 管理问题
+            ⚙️
           </button>
         </div>
       </header>
