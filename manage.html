@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>问题管理 - 员工访谈调研辅助工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+            padding: 12px;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 24px);
+        }
+
+        .app-header {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 8px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px 8px 0 0;
+            flex-shrink: 0;
+        }
+
+        .app-header h1 {
+            font-size: 1rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 6px;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            background: white;
+            border-radius: 0 0 8px 8px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            min-height: 0;
+        }
+
+        .left-panel {
+            width: 280px;
+            border-right: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .panel-header {
+            padding: 8px 12px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .panel-header h2 {
+            font-size: 0.85rem;
+            color: #2c3e50;
+        }
+
+        .tree-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+            min-height: 0;
+        }
+
+        .tree-section {
+            margin-bottom: 4px;
+        }
+
+        .tree-section-header {
+            padding: 4px 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #667eea;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+
+        .tree-section-header:hover {
+            background: #f0f0f0;
+        }
+
+        .tree-section-icon {
+            font-size: 0.6rem;
+            width: 10px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .tree-section.collapsed .tree-section-icon {
+            transform: rotate(-90deg);
+        }
+
+        .tree-questions {
+            padding-left: 14px;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+
+        .tree-section.collapsed .tree-questions {
+            max-height: 0;
+        }
+
+        .question-item {
+            padding: 4px 6px;
+            margin-bottom: 2px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 2px solid transparent;
+            background: #f8f9fa;
+            font-size: 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .question-item:hover {
+            background: #e9ecef;
+        }
+
+        .question-item.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-left-color: #764ba2;
+        }
+
+        .question-item-title {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .question-item-input {
+            flex: 1;
+            border: 1px solid #667eea;
+            border-radius: 3px;
+            padding: 2px 4px;
+            font-size: 0.75rem;
+            outline: none;
+            background: white;
+            color: #333;
+        }
+
+        .question-item-actions {
+            display: flex;
+            gap: 2px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .question-item:hover .question-item-actions {
+            opacity: 1;
+        }
+
+        .icon-btn {
+            width: 18px;
+            height: 18px;
+            border: none;
+            border-radius: 3px;
+            background: transparent;
+            cursor: pointer;
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .icon-btn:hover {
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        .question-item.active .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .tree-footer {
+            padding: 8px;
+            border-top: 1px solid #e0e0e0;
+            flex-shrink: 0;
+        }
+
+        .btn {
+            padding: 5px 10px;
+            border: none;
+            border-radius: 4px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #5a6268;
+        }
+
+        .btn-success {
+            background: #11998e;
+            color: white;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background: #0d8075;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: #c82333;
+        }
+
+        .btn-small {
+            padding: 3px 8px;
+            font-size: 0.72rem;
+        }
+
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        .editor-container {
+            flex: 1;
+            padding: 12px;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        .form-group {
+            margin-bottom: 10px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 3px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: #555;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 5px 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.78rem;
+            font-family: inherit;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .editor-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .success-message {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            background: #11998e;
+            color: white;
+            padding: 8px 14px;
+            border-radius: 4px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            z-index: 1001;
+            animation: slideIn 0.3s ease;
+            font-size: 0.8rem;
+        }
+
+        .success-message.hidden {
+            display: none;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal.hidden {
+            display: none;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 10px;
+            color: #2c3e50;
+            font-size: 1rem;
+        }
+
+        .modal-content p {
+            margin-bottom: 15px;
+            color: #666;
+            font-size: 0.85rem;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <h1>⚙️ 问题管理</h1>
+            <div class="header-controls">
+                <button class="btn btn-secondary" onclick="backToMain()">
+                    🏠 返回
+                </button>
+                <button class="btn btn-success" onclick="exportData()">
+                    💾 导出
+                </button>
+                <button class="btn btn-primary" onclick="importData()">
+                    📂 导入
+                </button>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <aside class="left-panel">
+                <div class="panel-header">
+                    <h2>📋 问题目录</h2>
+                </div>
+
+                <div class="tree-container" id="treeContainer">
+                </div>
+
+                <div class="tree-footer">
+                    <button class="btn btn-primary btn-small" onclick="addSection()">
+                        ➕ 新增章节
+                    </button>
+                </div>
+            </aside>
+
+            <main class="right-panel">
+                <div class="panel-header">
+                    <h2>✏️ 编辑问题</h2>
+                </div>
+
+                <div class="editor-container">
+                    <div class="form-group">
+                        <label>章节</label>
+                        <select id="editSection">
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>问题标题</label>
+                        <input type="text" id="editTitle" placeholder="请输入问题标题">
+                    </div>
+
+                    <div class="form-group">
+                        <label>问题内容</label>
+                        <textarea id="editQuestion" placeholder="请输入问题内容"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>相关概念解释</label>
+                        <textarea id="editConcept" placeholder="请输入相关概念解释"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>回答示例</label>
+                        <textarea id="editExample" placeholder="请输入回答示例"></textarea>
+                    </div>
+
+                    <div class="editor-buttons">
+                        <button class="btn btn-success" onclick="saveQuestion()">
+                            💾 保存
+                        </button>
+                        <button class="btn btn-primary" onclick="addQuestion()">
+                            ➕ 新增问题
+                        </button>
+                        <button class="btn btn-danger" onclick="deleteQuestion()">
+                            🗑️ 删除问题
+                        </button>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="modal hidden">
+        <div class="modal-content">
+            <h2 id="modalTitle">确认</h2>
+            <p id="modalMessage">确定要执行此操作吗？</p>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+                <button class="btn btn-danger" id="modalConfirmBtn">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="inputModal" class="modal hidden">
+        <div class="modal-content">
+            <h2 id="inputModalTitle">输入</h2>
+            <div class="form-group">
+                <input type="text" id="inputModalInput" placeholder="请输入...">
+            </div>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" onclick="closeInputModal()">取消</button>
+                <button class="btn btn-primary" id="inputModalConfirmBtn">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="successMessage" class="success-message hidden">
+        ✓ 操作成功！
+    </div>
+
+    <input type="file" id="fileInput" accept=".json" style="display: none;">
+
+    <script src="data.js"></script>
+    <script>
+        let currentQuestions = [];
+        let currentSectionIndex = 0;
+        let currentQuestionIndex = 0;
+        let sections = [];
+        let modalCallback = null;
+        let inputModalCallback = null;
+        let editingQuestionIndex = null;
+
+        function init() {
+            loadData();
+            renderTree();
+            renderSections();
+            loadQuestion(0);
+            
+            document.getElementById('fileInput').addEventListener('change', handleFileImport);
+        }
+
+        function loadData() {
+            const saved = localStorage.getItem('interviewQuestions');
+            if (saved) {
+                try {
+                    currentQuestions = JSON.parse(saved);
+                } catch (e) {
+                    currentQuestions = [...interviewQuestions];
+                }
+            } else {
+                currentQuestions = [...interviewQuestions];
+            }
+            
+            sections = [...new Set(currentQuestions.map(q => q.section))];
+        }
+
+        function saveData() {
+            localStorage.setItem('interviewQuestions', JSON.stringify(currentQuestions));
+        }
+
+        function renderTree() {
+            const container = document.getElementById('treeContainer');
+            container.innerHTML = '';
+            
+            sections.forEach((section, sIndex) => {
+                const sectionDiv = document.createElement('div');
+                sectionDiv.className = 'tree-section';
+                sectionDiv.id = `section-${sIndex}`;
+
+                const sectionHeader = document.createElement('div');
+                sectionHeader.className = 'tree-section-header';
+                sectionHeader.innerHTML = `
+                    <span class="tree-section-icon">▼</span>
+                    <span>${section}</span>
+                `;
+                sectionHeader.onclick = () => toggleSection(sIndex);
+
+                const questionsContainer = document.createElement('div');
+                questionsContainer.className = 'tree-questions';
+                questionsContainer.id = `questions-${sIndex}`;
+
+                const sectionQuestions = currentQuestions.filter(q => q.section === section);
+                sectionQuestions.forEach((question, qIdx) => {
+                    const globalIndex = currentQuestions.findIndex(q => q === question);
+                    const item = document.createElement('div');
+                    item.className = 'question-item' + (globalIndex === currentQuestionIndex ? ' active' : '');
+                    item.dataset.index = globalIndex;
+                    item.innerHTML = `
+                        <span class="question-item-title">${question.title}</span>
+                        <div class="question-item-actions">
+                            <button class="icon-btn" onclick="event.stopPropagation(); startRename(${globalIndex})" title="重命名">✏️</button>
+                            <button class="icon-btn" onclick="event.stopPropagation(); confirmDeleteQuestion(${globalIndex})" title="删除">🗑️</button>
+                            <button class="icon-btn" onclick="event.stopPropagation(); addQuestionAfter(${globalIndex})" title="在此后新增">➕</button>
+                        </div>
+                    `;
+                    item.onclick = () => loadQuestion(globalIndex);
+                    questionsContainer.appendChild(item);
+                });
+
+                sectionDiv.appendChild(sectionHeader);
+                sectionDiv.appendChild(questionsContainer);
+                container.appendChild(sectionDiv);
+            });
+        }
+
+        function renderSections() {
+            const sectionSelect = document.getElementById('editSection');
+            sectionSelect.innerHTML = '';
+            sections.forEach(section => {
+                const option = document.createElement('option');
+                option.value = section;
+                option.textContent = section;
+                sectionSelect.appendChild(option);
+            });
+        }
+
+        function toggleSection(sIndex) {
+            const sectionDiv = document.getElementById(`section-${sIndex}`);
+            if (sectionDiv) {
+                sectionDiv.classList.toggle('collapsed');
+            }
+        }
+
+        function loadQuestion(index) {
+            if (index < 0 || index >= currentQuestions.length) return;
+            
+            currentQuestionIndex = index;
+            const question = currentQuestions[index];
+            
+            document.getElementById('editSection').value = question.section;
+            document.getElementById('editTitle').value = question.title || '';
+            document.getElementById('editQuestion').value = question.question || '';
+            document.getElementById('editConcept').value = question.concept || '';
+            document.getElementById('editExample').value = question.example || '';
+            
+            renderTree();
+        }
+
+        function startRename(index) {
+            editingQuestionIndex = index;
+            const question = currentQuestions[index];
+            const items = document.querySelectorAll('.question-item');
+            items.forEach(item => {
+                if (parseInt(item.dataset.index) === index) {
+                    const titleSpan = item.querySelector('.question-item-title');
+                    const currentTitle = question.title;
+                    titleSpan.innerHTML = `<input type="text" class="question-item-input" value="${currentTitle}" id="renameInput">`;
+                    const input = document.getElementById('renameInput');
+                    input.focus();
+                    input.select();
+                    input.onblur = () => finishRename();
+                    input.onkeydown = (e) => {
+                        if (e.key === 'Enter') {
+                            finishRename();
+                        } else if (e.key === 'Escape') {
+                            renderTree();
+                            editingQuestionIndex = null;
+                        }
+                    };
+                }
+            });
+        }
+
+        function finishRename() {
+            if (editingQuestionIndex === null) return;
+            const input = document.getElementById('renameInput');
+            if (input) {
+                const newTitle = input.value.trim();
+                if (newTitle) {
+                    currentQuestions[editingQuestionIndex].title = newTitle;
+                    saveData();
+                }
+            }
+            renderTree();
+            editingQuestionIndex = null;
+        }
+
+        function saveQuestion() {
+            const question = {
+                id: currentQuestions[currentQuestionIndex]?.id || Date.now(),
+                section: document.getElementById('editSection').value,
+                title: document.getElementById('editTitle').value,
+                question: document.getElementById('editQuestion').value,
+                concept: document.getElementById('editConcept').value,
+                example: document.getElementById('editExample').value,
+                hasRating: currentQuestions[currentQuestionIndex]?.hasRating !== undefined ? currentQuestions[currentQuestionIndex].hasRating : true,
+                hasPriority: currentQuestions[currentQuestionIndex]?.hasPriority || false,
+                priority: currentQuestions[currentQuestionIndex]?.priority || ''
+            };
+            
+            currentQuestions[currentQuestionIndex] = question;
+            saveData();
+            showSuccess('问题已保存！');
+            renderTree();
+        }
+
+        function addQuestion() {
+            const section = document.getElementById('editSection').value;
+            const newQuestion = {
+                id: Date.now(),
+                section: section,
+                title: '新问题',
+                question: '',
+                concept: '',
+                example: '',
+                hasRating: true,
+                hasPriority: false,
+                priority: ''
+            };
+            
+            currentQuestions.push(newQuestion);
+            saveData();
+            
+            sections = [...new Set(currentQuestions.map(q => q.section))];
+            renderSections();
+            renderTree();
+            loadQuestion(currentQuestions.length - 1);
+            showSuccess('新问题已添加！');
+        }
+
+        function addQuestionAfter(index) {
+            const section = currentQuestions[index].section;
+            const newQuestion = {
+                id: Date.now(),
+                section: section,
+                title: '新问题',
+                question: '',
+                concept: '',
+                example: '',
+                hasRating: true,
+                hasPriority: false,
+                priority: ''
+            };
+            
+            currentQuestions.splice(index + 1, 0, newQuestion);
+            saveData();
+            renderTree();
+            loadQuestion(index + 1);
+            showSuccess('新问题已添加！');
+        }
+
+        function confirmDeleteQuestion(index) {
+            showModal('删除问题', '确定要删除这个问题吗？', () => {
+                deleteQuestionByIndex(index);
+            });
+        }
+
+        function deleteQuestion() {
+            confirmDeleteQuestion(currentQuestionIndex);
+        }
+
+        function deleteQuestionByIndex(index) {
+            currentQuestions.splice(index, 1);
+            saveData();
+            
+            sections = [...new Set(currentQuestions.map(q => q.section))];
+            renderSections();
+            renderTree();
+            
+            if (currentQuestionIndex >= currentQuestions.length) {
+                currentQuestionIndex = Math.max(0, currentQuestions.length - 1);
+            }
+            
+            if (currentQuestions.length > 0) {
+                loadQuestion(currentQuestionIndex);
+            } else {
+                document.getElementById('editTitle').value = '';
+                document.getElementById('editQuestion').value = '';
+                document.getElementById('editConcept').value = '';
+                document.getElementById('editExample').value = '';
+            }
+            
+            showSuccess('问题已删除！');
+        }
+
+        function addSection() {
+            showInputModal('新增章节', '请输入章节名称：', (name) => {
+                if (name && name.trim()) {
+                    const newSection = name.trim();
+                    if (!sections.includes(newSection)) {
+                        sections.push(newSection);
+                        renderSections();
+                        document.getElementById('editSection').value = newSection;
+                        showSuccess('章节已添加！');
+                    } else {
+                        alert('该章节已存在！');
+                    }
+                }
+            });
+        }
+
+        function showModal(title, message, onConfirm) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            modalCallback = onConfirm;
+            document.getElementById('confirmModal').classList.remove('hidden');
+            
+            document.getElementById('modalConfirmBtn').onclick = () => {
+                closeModal();
+                if (modalCallback) modalCallback();
+            };
+        }
+
+        function closeModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            modalCallback = null;
+        }
+
+        function showInputModal(title, placeholder, onConfirm) {
+            document.getElementById('inputModalTitle').textContent = title;
+            document.getElementById('inputModalInput').placeholder = placeholder;
+            document.getElementById('inputModalInput').value = '';
+            inputModalCallback = onConfirm;
+            document.getElementById('inputModal').classList.remove('hidden');
+            document.getElementById('inputModalInput').focus();
+            
+            document.getElementById('inputModalConfirmBtn').onclick = () => {
+                const value = document.getElementById('inputModalInput').value;
+                closeInputModal();
+                if (inputModalCallback) inputModalCallback(value);
+            };
+        }
+
+        function closeInputModal() {
+            document.getElementById('inputModal').classList.add('hidden');
+            inputModalCallback = null;
+        }
+
+        function showSuccess(message) {
+            const el = document.getElementById('successMessage');
+            el.textContent = '✓ ' + message;
+            el.classList.remove('hidden');
+            setTimeout(() => {
+                el.classList.add('hidden');
+            }, 2000);
+        }
+
+        function backToMain() {
+            window.close();
+            window.location.href = 'index.html';
+        }
+
+        function exportData() {
+            const dataStr = JSON.stringify(currentQuestions, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `访谈问题_${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showSuccess('数据已导出！');
+        }
+
+        function importData() {
+            document.getElementById('fileInput').click();
+        }
+
+        function handleFileImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported) && imported.length > 0) {
+                        currentQuestions = imported;
+                        sections = [...new Set(currentQuestions.map(q => q.section))];
+                        saveData();
+                        renderSections();
+                        renderTree();
+                        loadQuestion(0);
+                        showSuccess('数据已导入！');
+                    } else {
+                        alert('导入数据格式不正确！');
+                    }
+                } catch (err) {
+                    alert('导入失败：' + err.message);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+                closeInputModal();
+            }
+        });
+
+        init();
+    </script>
+</body>
+</html>
