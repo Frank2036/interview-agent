@@ -1,92 +1,65 @@
-# 员工访谈调研辅助工具
+# 项目上下文
 
-## 项目概述
+### 版本技术栈
 
-基于员工访谈纪要模板开发的调研辅助应用，帮助高效开展员工访谈工作。
+- **Framework**: Next.js 16 (App Router)
+- **Core**: React 19
+- **Language**: TypeScript 5
+- **UI 组件**: shadcn/ui (基于 Radix UI)
+- **Styling**: Tailwind CSS 4
 
-## 功能特点
-
-### 主页面 (index.html)
-- **左侧面板 - 调研问卷**
-  - 基础信息填写：访谈日期、员工姓名、部门、职位等
-  - 问题列表导航：按章节显示所有问题（49道题目）
-  - 开始调研按钮
-
-- **录音功能**
-  - 点击开始录音按钮启动麦克风
-  - 实时显示录音时长
-  - 停止录音后自动下载音频文件
-  - 支持逐题录音记录
-
-- **右侧面板 - 问题详情**
-  - 当前问题显示
-  - 相关概念解释
-  - 回答示例
-  - 能力评分（1-5分）
-  - 知识及经验描述
-  - AI生成描述功能
-
-### 记录管理页面 (records.html)
-- 查看历史访谈记录
-- 导出访谈纪要（Markdown格式）
-- 导出员工能力评估打分表
-- 删除记录
-
-### 问题管理页面 (manage.html)
-- 查看和编辑问题列表
-- 新增/编辑/删除问题
-- 重命名问题标题
-- 导出问题数据为JSON
-- 导入问题数据
-
-## 问题分类（共49题）
-
-1. 工作背景与职责（2题）
-2. 规划设计咨询能力（7题）
-3. 技术能力-基础设施类（3题）
-4. 技术能力-数据管理类（5题）
-5. 技术能力-人工智能类（4题）
-6. 技术能力-应用系统类（9题）
-7. 技术能力-行业方案类（5题）
-8. 技术能力-定制开发类（3题）
-9. 技术能力-信创方案类（4题）
-10. 运营运维服务能力（3题）
-11. 发展意愿与培训需求（3题）
-12. 其他建议（1题）
-
-## 评分标准
-
-| 等级 | 分值 | 定义 |
-|------|------|------|
-| 专家级 | 5 | 能独立主导复杂项目，具备丰富的行业沉淀，可输出方法论并赋能团队 |
-| 熟练级 | 4 | 精通对应技术能力项，能独立负责核心模块交付，可指导初级员工 |
-| 应用级 | 3 | 熟练掌握对应技术能力项，能独立完成常规任务 |
-| 了解级 | 2 | 了解对应技术能力项的基础操作，能在指导下完成简单任务 |
-| 未知 | 1 | 对应技术能力项仅有基础认知，需要全程指导 |
-
-## 技术栈
-
-- HTML5
-- CSS3
-- JavaScript (原生)
-- LocalStorage 数据持久化
-
-## 文件结构
+## 目录结构
 
 ```
-├── index.html      # 主页面
-├── records.html    # 记录管理页面
-├── manage.html     # 问题管理页面
-├── style.css       # 样式文件
-├── app.js          # 应用逻辑
-├── data.js         # 问题数据
-└── .coze           # 项目配置
+├── public/                 # 静态资源
+├── scripts/                # 构建与启动脚本
+│   ├── build.sh            # 构建脚本
+│   ├── dev.sh              # 开发环境启动脚本
+│   ├── prepare.sh          # 预处理脚本
+│   └── start.sh            # 生产环境启动脚本
+├── src/
+│   ├── app/                # 页面路由与布局
+│   ├── components/ui/      # Shadcn UI 组件库
+│   ├── hooks/              # 自定义 Hooks
+│   ├── lib/                # 工具库
+│   │   └── utils.ts        # 通用工具函数 (cn)
+│   └── server.ts           # 自定义服务端入口
+├── next.config.ts          # Next.js 配置
+├── package.json            # 项目依赖管理
+└── tsconfig.json           # TypeScript 配置
 ```
 
-## 使用说明
+- 项目文件（如 app 目录、pages 目录、components 等）默认初始化到 `src/` 目录下。
 
-1. 打开 index.html 即可使用主应用
-2. 填写员工基础信息
-3. 点击"开始调研"进入访谈模式
-4. 逐题进行访谈记录
-5. 完成调研后可在记录管理页面导出文档
+## 包管理规范
+
+**仅允许使用 pnpm** 作为包管理器，**严禁使用 npm 或 yarn**。
+**常用命令**：
+- 安装依赖：`pnpm add <package>`
+- 安装开发依赖：`pnpm add -D <package>`
+- 安装所有依赖：`pnpm install`
+- 移除依赖：`pnpm remove <package>`
+
+## 开发规范
+
+### 编码规范
+
+- 默认按 TypeScript `strict` 心智写代码；优先复用当前作用域已声明的变量、函数、类型和导入，禁止引用未声明标识符或拼错变量名。
+- 禁止隐式 `any` 和 `as any`；函数参数、返回值、解构项、事件对象、`catch` 错误在使用前应有明确类型或先完成类型收窄，并清理未使用的变量和导入。
+
+### next.config 配置规范
+
+- 配置的路径不要写死绝对路径，必须使用 path.resolve(__dirname, ...)、import.meta.dirname 或 process.cwd() 动态拼接。
+
+### Hydration 问题防范
+
+1. 严禁在 JSX 渲染逻辑中直接使用 typeof window、Date.now()、Math.random() 等动态数据。**必须使用 'use client' 并配合 useEffect + useState 确保动态内容仅在客户端挂载后渲染**；同时严禁非法 HTML 嵌套（如 <p> 嵌套 <div>）。
+2. **禁止使用 head 标签**，优先使用 metadata，详见文档：https://nextjs.org/docs/app/api-reference/functions/generate-metadata
+   1. 三方 CSS、字体等资源可在 `globals.css` 中顶部通过 `@import` 引入或使用 next/font
+   2. preload, preconnect, dns-prefetch 通过 ReactDOM 的 preload、preconnect、dns-prefetch 方法引入
+   3. json-ld 可阅读 https://nextjs.org/docs/app/guides/json-ld
+
+## UI 设计与组件规范 (UI & Styling Standards)
+
+- 模板默认预装核心组件库 `shadcn/ui`，位于`src/components/ui/`目录下
+- Next.js 项目**必须默认**采用 shadcn/ui 组件、风格和规范，**除非用户指定用其他的组件和规范。**
