@@ -251,7 +251,7 @@ ${scoreSection}
       async start(controller) {
         try {
           const llmStream = llmClient.stream(messages, {
-            model: 'doubao-seed-2-0-lite-260215',
+            model: 'doubao-seed-2-0-250615',
             temperature: 0.7,
           });
 
