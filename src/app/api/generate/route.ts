@@ -1,6 +1,50 @@
 import { NextRequest } from 'next/server';
 import { LLMClient, ASRClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import { writeFile, readFile, unlink } from 'fs/promises';
+import { join } from 'path';
+
+const execFileAsync = promisify(execFile);
+
+/**
+ * 将 WebM 音频转换为 MP3 格式（ASR 不支持 WebM，仅支持 WAV/MP3/OGG OPUS/M4A）
+ * 如果输入已经是支持的格式，则直接返回原 Buffer
+ */
+async function convertToSupportedAudio(inputBuffer: Buffer, inputFormat: string): Promise<{ buffer: Buffer; format: string }> {
+  // ASR 支持的格式: WAV, MP3, OGG OPUS, M4A
+  const supportedFormats = ['wav', 'mp3', 'ogg', 'm4a', 'mpeg'];
+  const normalizedFormat = inputFormat.toLowerCase().replace(/^audio\//, '');
+
+  if (supportedFormats.some(f => normalizedFormat.includes(f))) {
+    return { buffer: inputBuffer, format: normalizedFormat.includes('mp3') || normalizedFormat.includes('mpeg') ? 'mp3' : normalizedFormat };
+  }
+
+  // 需要转换（WebM 等格式）→ 使用 ffmpeg 转 MP3
+  const tmpDir = '/tmp';
+  const tmpId = `asr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const inputPath = join(tmpDir, `${tmpId}_input.webm`);
+  const outputPath = join(tmpDir, `${tmpId}_output.mp3`);
+
+  try {
+    await writeFile(inputPath, inputBuffer);
+    await execFileAsync('ffmpeg', ['-i', inputPath, '-vn', '-ar', '16000', '-ac', '1', '-b:a', '128k', '-y', outputPath], {
+      timeout: 120000, // 2分钟超时
+    });
+    const outputBuffer = await readFile(outputPath);
+    console.log(`[ASR] 音频转换完成: ${normalizedFormat} → mp3, 大小=${inputBuffer.length}→${outputBuffer.length}`);
+    return { buffer: outputBuffer, format: 'mp3' };
+  } catch (convError) {
+    console.error(`[ASR] 音频格式转换失败:`, convError instanceof Error ? convError.message : convError);
+    // 转换失败，返回原始数据让 ASR 尝试处理
+    return { buffer: inputBuffer, format: normalizedFormat };
+  } finally {
+    // 清理临时文件
+    await unlink(inputPath).catch(() => {});
+    await unlink(outputPath).catch(() => {});
+  }
+}
 
 // 评分标准定义
 const SCORE_LEVELS = [
@@ -197,25 +241,14 @@ export async function POST(request: NextRequest) {
     const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
     const config = new Config();
 
-    // 收集所有可用的录音 URL（完整录音 + 逐题录音）
-    // 注意：必须使用 createSignedUrl 生成带签名的 URL，因为 ASR 服务需要能公开访问
-    const audioUrls: Array<{ url: string; label: string }> = [];
+    // 收集所有可用的录音（完整录音 + 逐题录音）
+    // 策略：下载录音文件 → 如果是 WebM 则转为 MP3 → 用 base64 发送给 ASR
+    // 原因：ASR 不支持 WebM 格式，仅支持 WAV/MP3/OGG OPUS/M4A
+    const audioEntries: Array<{ storagePath: string; label: string; format: string }> = [];
 
     // 1. 完整录音
     if (record.audio_zip_path) {
-      try {
-        const { data: signData, error: signError } = await client.storage
-          .from('interview-audios')
-          .createSignedUrl(record.audio_zip_path, 3600); // 1小时有效期
-        if (signError) {
-          console.error(`[ASR] 生成完整录音签名URL失败:`, signError.message);
-        } else if (signData?.signedUrl) {
-          audioUrls.push({ url: signData.signedUrl, label: '完整访谈录音' });
-          console.log(`[ASR] 完整录音签名URL已生成, 长度=${signData.signedUrl.length}`);
-        }
-      } catch (e) {
-        console.error(`[ASR] 生成完整录音签名URL异常:`, e);
-      }
+      audioEntries.push({ storagePath: record.audio_zip_path, label: '完整访谈录音', format: record.audio_zip_path.split('.').pop() || 'webm' });
     } else {
       console.log(`[ASR] 无完整录音路径(audio_zip_path为空)`);
     }
@@ -224,49 +257,62 @@ export async function POST(request: NextRequest) {
     if (audios && audios.length > 0) {
       console.log(`[ASR] 找到${audios.length}条逐题录音`);
       for (const audio of audios as Array<{ storage_path: string; question_id: string }>) {
-        try {
-          const { data: signData, error: signError } = await client.storage
-            .from('interview-audios')
-            .createSignedUrl(audio.storage_path, 3600);
-          if (signError) {
-            console.error(`[ASR] 生成逐题录音签名URL失败 [${audio.question_id}]:`, signError.message);
-            continue;
-          }
-          if (signData?.signedUrl) {
-            const matchedQuestion = questions.find((q: { id: string }) => q.id === audio.question_id);
-            const label = matchedQuestion ? `问题${matchedQuestion.question_order}.${matchedQuestion.title}` : '录音';
-            audioUrls.push({ url: signData.signedUrl, label });
-          }
-        } catch (e) {
-          console.error(`[ASR] 生成逐题录音签名URL异常:`, e);
-        }
+        const matchedQuestion = questions.find((q: { id: string }) => q.id === audio.question_id);
+        const label = matchedQuestion ? `问题${matchedQuestion.question_order}.${matchedQuestion.title}` : '录音';
+        const format = audio.storage_path.split('.').pop() || 'webm';
+        audioEntries.push({ storagePath: audio.storage_path, label, format });
       }
     } else {
       console.log(`[ASR] 无逐题录音`);
     }
 
-    console.log(`[ASR] 共收集${audioUrls.length}个可转写的录音URL`);
+    console.log(`[ASR] 共收集${audioEntries.length}条待转写录音`);
 
-    // 逐个调用 ASR 转写
-    if (audioUrls.length > 0) {
+    // 逐个下载、转换、调用 ASR 转写
+    if (audioEntries.length > 0) {
       const asrClient = new ASRClient(config, customHeaders);
       const transcriptionParts: string[] = [];
 
-      for (const audio of audioUrls) {
+      for (const entry of audioEntries) {
         try {
-          console.log(`[ASR] 开始转写: ${audio.label}`);
+          console.log(`[ASR] 开始处理: ${entry.label}, 格式=${entry.format}`);
+
+          // 下载录音文件
+          const { data: fileData, error: downloadError } = await client.storage
+            .from('interview-audios')
+            .download(entry.storagePath);
+
+          if (downloadError || !fileData) {
+            console.error(`[ASR] 下载录音失败 [${entry.label}]:`, downloadError?.message);
+            continue;
+          }
+
+          // 将 Blob 转为 Buffer
+          const arrayBuffer = await (fileData as Blob).arrayBuffer();
+          let audioBuffer: Buffer = Buffer.from(arrayBuffer);
+          console.log(`[ASR] 下载完成: ${entry.label}, 大小=${audioBuffer.length}字节`);
+
+          // 格式转换（WebM → MP3）
+          const converted = await convertToSupportedAudio(audioBuffer, entry.format);
+          audioBuffer = converted.buffer;
+
+          // 用 base64 方式发送给 ASR
+          const base64Data = audioBuffer.toString('base64');
+          console.log(`[ASR] 开始转写: ${entry.label}, base64长度=${base64Data.length}`);
+
           const result = await asrClient.recognize({
             uid: recordId,
-            url: audio.url,
+            base64Data,
           });
-          console.log(`[ASR] 转写完成: ${audio.label}, text长度=${result.text?.length || 0}, duration=${result.duration || 'N/A'}`);
+
+          console.log(`[ASR] 转写完成: ${entry.label}, text长度=${result.text?.length || 0}, duration=${result.duration || 'N/A'}`);
           if (result.text?.trim()) {
-            transcriptionParts.push(`【${audio.label}】\n${result.text.trim()}`);
+            transcriptionParts.push(`【${entry.label}】\n${result.text.trim()}`);
           } else {
-            console.warn(`[ASR] 转写结果为空: ${audio.label}`);
+            console.warn(`[ASR] 转写结果为空: ${entry.label}`);
           }
         } catch (asrError) {
-          console.error(`[ASR] 转写失败 [${audio.label}]:`, asrError instanceof Error ? asrError.message : asrError);
+          console.error(`[ASR] 转写失败 [${entry.label}]:`, asrError instanceof Error ? asrError.message : asrError);
           // 转写失败不影响后续流程，跳过该段
         }
       }
@@ -328,12 +374,35 @@ ${scoreSection}
       { role: 'user', content: userPrompt },
     ];
 
-    // 创建SSE流
+    // 创建SSE流 — 所有数据准备（ASR转写、prompt构建）已在流外完成
     const encoder = new TextEncoder();
     let generatedSummary = '';
+    let controllerClosed = false;
 
     const stream = new ReadableStream({
       async start(controller) {
+        // 安全封装 enqueue，防止 controller 已关闭时报错
+        const safeEnqueue = (data: Uint8Array) => {
+          if (!controllerClosed) {
+            try {
+              controller.enqueue(data);
+            } catch {
+              controllerClosed = true;
+            }
+          }
+        };
+
+        const safeClose = () => {
+          if (!controllerClosed) {
+            try {
+              controller.close();
+            } catch {
+              // already closed
+            }
+            controllerClosed = true;
+          }
+        };
+
         try {
           const llmStream = llmClient.stream(messages, {
             model: 'doubao-seed-2-0-pro-260215',
@@ -344,18 +413,21 @@ ${scoreSection}
             if (chunk.content) {
               const text = chunk.content.toString();
               generatedSummary += text;
-              controller.enqueue(encoder.encode(sseData({ type: 'summary_chunk', content: text })));
+              safeEnqueue(encoder.encode(sseData({ type: 'summary_chunk', content: text })));
             }
+            // 如果客户端已断开，提前退出
+            if (controllerClosed) break;
           }
 
           // 发送打分表
-          controller.enqueue(encoder.encode(sseData({ type: 'score_table', content: scoreSection })));
+          safeEnqueue(encoder.encode(sseData({ type: 'score_table', content: scoreSection })));
 
           // 保存生成的纪要到数据库
+          const finalSummary = generatedSummary || answersSummary;
           const { error: updateError } = await client
             .from('interview_records')
             .update({
-              summary_md: generatedSummary,
+              summary_md: finalSummary,
               score_table_md: scoreSection,
               status: 'completed',
               updated_at: new Date().toISOString(),
@@ -363,24 +435,24 @@ ${scoreSection}
             .eq('id', recordId);
 
           if (updateError) {
-            console.error('保存纪要失败:', updateError.message);
+            console.error('[Generate] 保存纪要失败:', updateError.message);
           }
 
           // 发送完成信号
-          controller.enqueue(encoder.encode(sseData({
+          safeEnqueue(encoder.encode(sseData({
             type: 'complete',
-            summaryMd: generatedSummary,
+            summaryMd: finalSummary,
             scoreTableMd: scoreSection,
             fileName: `${record.employee_name}_${record.interview_date}_访谈纪要.md`,
             scoreFileName: `${record.employee_name}_${record.interview_date}_能力打分表.md`,
           })));
 
-          controller.close();
+          safeClose();
         } catch (llmError) {
-          console.warn('LLM生成失败，使用原始纪要:', llmError);
-          
-          // 降级：生成简单的原始纪要
-          generatedSummary = `# 员工访谈纪要
+          console.error('[Generate] LLM生成失败:', llmError instanceof Error ? llmError.message : llmError);
+
+          // 降级：用已收集的内容 + 手动回答生成纪要
+          generatedSummary = generatedSummary || `# 员工访谈纪要
 
 **员工姓名**: ${record.employee_name}
 **部门**: ${record.department}
@@ -393,6 +465,7 @@ ${record.interviewer ? `**访谈人**: ${record.interviewer}` : ''}
 ## 访谈内容
 
 ${answersSummary}
+${audioTranscription ? `\n---\n## 录音转写内容\n\n${audioTranscription}\n` : ''}
 
 ---
 
@@ -412,9 +485,9 @@ ${answersSummary}
             })
             .eq('id', recordId);
 
-          controller.enqueue(encoder.encode(sseData({ type: 'summary_chunk', content: generatedSummary })));
-          controller.enqueue(encoder.encode(sseData({ type: 'score_table', content: scoreSection })));
-          controller.enqueue(encoder.encode(sseData({
+          safeEnqueue(encoder.encode(sseData({ type: 'summary_chunk', content: generatedSummary })));
+          safeEnqueue(encoder.encode(sseData({ type: 'score_table', content: scoreSection })));
+          safeEnqueue(encoder.encode(sseData({
             type: 'complete',
             summaryMd: generatedSummary,
             scoreTableMd: scoreSection,
@@ -422,7 +495,7 @@ ${answersSummary}
             scoreFileName: `${record.employee_name}_${record.interview_date}_能力打分表.md`,
           })));
 
-          controller.close();
+          safeClose();
         }
       },
     });
