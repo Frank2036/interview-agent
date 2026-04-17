@@ -39,11 +39,16 @@ export async function POST(request: NextRequest) {
     clearFailedAttempts(ip);
     const token = await generateAuthToken();
 
+    // 判断是否通过 HTTPS 访问（代理环境中 NODE_ENV 可能是 development，但实际是 HTTPS）
+    const isSecure = request.headers.get('x-forwarded-proto') === 'https'
+      || request.nextUrl.protocol === 'https:'
+      || process.env.NODE_ENV === 'production';
+
     const response = NextResponse.json({ success: true });
     response.cookies.set('app-auth-token', token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      secure: isSecure,
+      sameSite: isSecure ? 'none' : 'lax',
       path: '/',
       maxAge: 60 * 60 * 24 * 7, // 7 天
     });
