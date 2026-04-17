@@ -107,35 +107,6 @@
 ### 三、运营运维服务 (3项)
 - 运维服务、数据授权运营、持续交付
 
-## 认证系统
-
-系统采用简单密码认证机制，用户访问时需输入密码才能使用。
-
-### 认证方式
-- **单密码模式**：所有用户共享一个访问密码，无需用户名
-- **密码配置**：通过环境变量 `APP_PASSWORD` 设置，默认值 `admin123`
-- **Token 签名**：登录成功后生成 HMAC-SHA256 签名的 token，存入 `app-auth-token` cookie（httpOnly, 7天有效期）
-
-### 防暴力破解
-- 同一 IP 连续 5 次密码错误后锁定 15 分钟
-- 锁定期间返回 HTTP 429 + 剩余锁定时间提示
-- 登录成功后自动清除失败计数
-- 密码比较使用恒定时间算法防时序攻击
-
-### 路由守卫
-- `middleware.ts` 拦截所有非公开路径，未登录时重定向至 `/login`
-- 公开路径：`/login`、`/api/auth/*`
-- 登录页支持 `?redirect=` 参数，登录后跳回原页面
-
-### API端点
-- `POST /api/auth/login` - 密码登录（body: {password}）
-- `POST /api/auth/logout` - 登出（清除 cookie）
-- `GET /api/auth/session` - 检查登录状态
-
-### 前端认证
-- `AuthProvider` 组件（`src/hooks/use-auth.tsx`）提供 `authenticated`、`login`、`logout`
-- `useAuth()` Hook 供页面组件使用
-
 ## API端点
 
 ### 访谈记录
@@ -219,20 +190,15 @@
 ├── src/
 │   ├── app/                # 页面路由与布局
 │   │   ├── page.tsx       # 主页（访谈界面）
-│   │   ├── login/          # 登录页面
 │   │   ├── records/        # 记录管理页面
 │   │   ├── manage/         # 问题管理页面
 │   │   └── api/            # API路由
-│   │       └── auth/       # 认证API（登录/登出/会话）
 │   ├── components/ui/      # Shadcn UI 组件库
 │   ├── hooks/              # 自定义 Hooks
-│   │   └── use-auth.tsx    # 认证状态Hook + AuthProvider
 │   ├── lib/                # 工具库
-│   │   ├── auth.ts         # 认证工具（密码验证、Token签名、防暴力破解）
 │   │   ├── utils.ts       # 通用工具函数 (cn)
 │   │   ├── api.ts         # API客户端
 │   │   └── types.ts       # TypeScript类型定义
-│   ├── middleware.ts       # 路由守卫（未登录重定向）
 │   └── storage/            # 存储相关
 ├── next.config.ts          # Next.js 配置
 ├── package.json            # 项目依赖管理

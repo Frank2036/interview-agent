@@ -6,7 +6,6 @@ import { interviewApi, questionApi, audioApi } from '@/lib/api';
 import type { InterviewRecord, InterviewQuestion, QuestionAnswer } from '@/lib/types';
 import { RATING_DESCRIPTIONS } from '@/lib/types';
 import { useRecording } from '@/hooks/use-recording';
-import { useAuth } from '@/hooks/use-auth';
 import { QuestionNav } from '@/components/interview/question-nav';
 import { BasicInfoForm } from '@/components/interview/basic-info-form';
 import { QuestionDetail } from '@/components/interview/question-detail';
@@ -23,7 +22,6 @@ const INITIAL_FORM = {
 };
 
 export default function InterviewPage() {
-  const { authenticated, loading: authLoading, logout } = useAuth();
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [currentRecord, setCurrentRecord] = useState<InterviewRecord | null>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -54,10 +52,8 @@ export default function InterviewPage() {
   }, []);
 
   useEffect(() => {
-    if (authenticated) {
-      loadQuestions();
-    }
-  }, [loadQuestions, authenticated]);
+    loadQuestions();
+  }, [loadQuestions]);
 
   const currentQuestion = questions[currentQuestionIndex];
 
@@ -209,7 +205,6 @@ export default function InterviewPage() {
       const res = await fetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
         body: JSON.stringify({
           recordId: currentRecord.id,
           useAudio: !!audioBlobRef.current,
@@ -410,7 +405,6 @@ export default function InterviewPage() {
           <Link href="/manage" className="btn btn-secondary">
             管理问题
           </Link>
-          <button onClick={logout} className="btn btn-secondary text-sm">退出</button>
         </div>
       </header>
 

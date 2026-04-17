@@ -3,11 +3,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { questionApi } from '@/lib/api';
-import { useAuth } from '@/hooks/use-auth';
 import type { InterviewQuestion } from '@/lib/types';
 
 export default function ManagePage() {
-  const { authenticated } = useAuth();
   const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
   const [groupedQuestions, setGroupedQuestions] = useState<Record<string, InterviewQuestion[]>>({});
   const [categoryOrders, setCategoryOrders] = useState<Record<string, number>>({});
@@ -43,8 +41,8 @@ export default function ManagePage() {
   }, []);
 
   useEffect(() => {
-    if (authenticated) loadQuestions();
-  }, [loadQuestions, authenticated]);
+    loadQuestions();
+  }, [loadQuestions]);
 
   useEffect(() => {
     const grouped: Record<string, InterviewQuestion[]> = {};
