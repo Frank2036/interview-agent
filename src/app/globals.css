@@ -616,6 +616,49 @@ body {
   color: #333;
 }
 
+/* 预览弹窗头部 */
+.preview-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.preview-modal-header h2 {
+  margin: 0;
+}
+
+/* 编辑模式样式 */
+.edit-container {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  margin: 10px 0;
+  min-height: 200px;
+  max-height: 60vh;
+}
+
+.edit-textarea {
+  flex: 1;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #f8f9fa;
+  font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: #333;
+  resize: none;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.edit-textarea:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.15);
+}
+
 /* 录音状态 */
 .recording-active {
   animation: pulse 1.5s infinite;

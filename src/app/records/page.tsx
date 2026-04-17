@@ -14,6 +14,11 @@ export default function RecordsPage() {
   const [showPreview, setShowPreview] = useState(false);
   const [previewType, setPreviewType] = useState<'summary' | 'score'>('summary');
 
+  // 编辑模式相关状态
+  const [isEditing, setIsEditing] = useState(false);
+  const [editContent, setEditContent] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
   // 录音相关状态
   const [recordAudios, setRecordAudios] = useState<Record<string, InterviewAudio[]>>({});
   const [expandedRecord, setExpandedRecord] = useState<string | null>(null);
@@ -69,7 +74,64 @@ export default function RecordsPage() {
   const handlePreview = (record: InterviewRecord, type: 'summary' | 'score') => {
     setSelectedRecord(record);
     setPreviewType(type);
+    setIsEditing(false);
+    setEditContent('');
     setShowPreview(true);
+  };
+
+  // 进入编辑模式
+  const handleStartEdit = () => {
+    if (!selectedRecord) return;
+    const content = previewType === 'summary'
+      ? (selectedRecord.summary_md || '')
+      : (selectedRecord.score_table_md || '');
+    setEditContent(content);
+    setIsEditing(true);
+  };
+
+  // 直接打开编辑模式（从列表按钮）
+  const handleEdit = (record: InterviewRecord, type: 'summary' | 'score') => {
+    setSelectedRecord(record);
+    setPreviewType(type);
+    const content = type === 'summary'
+      ? (record.summary_md || '')
+      : (record.score_table_md || '');
+    setEditContent(content);
+    setIsEditing(true);
+    setShowPreview(true);
+  };
+
+  // 取消编辑
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    setEditContent('');
+  };
+
+  // 保存编辑内容
+  const handleSaveEdit = async () => {
+    if (!selectedRecord) return;
+    setIsSaving(true);
+    try {
+      const updateData = previewType === 'summary'
+        ? { summaryMd: editContent }
+        : { scoreTableMd: editContent };
+      const res = await interviewApi.update(selectedRecord.id, updateData);
+      if (res.success && res.data) {
+        // 更新本地记录数据
+        const updatedRecord = res.data;
+        setSelectedRecord(updatedRecord);
+        setRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+        setFilteredRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+        setIsEditing(false);
+        setEditContent('');
+      } else {
+        alert('保存失败: ' + (res.error || '未知错误'));
+      }
+    } catch {
+      alert('保存失败，请重试');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleDownload = (record: InterviewRecord, type: 'summary' | 'score') => {
@@ -233,6 +295,14 @@ export default function RecordsPage() {
                       查看纪要
                     </button>
                     <button
+                      className="btn btn-primary btn-small"
+                      onClick={() => handleEdit(record, 'summary')}
+                      disabled={!record.summary_md}
+                      title={!record.summary_md ? '纪要尚未生成' : '编辑访谈纪要'}
+                    >
+                      编辑纪要
+                    </button>
+                    <button
                       className="btn btn-success btn-small"
                       onClick={() => handleDownload(record, 'summary')}
                       disabled={!record.summary_md}
@@ -247,6 +317,14 @@ export default function RecordsPage() {
                       title={!record.score_table_md ? '打分表尚未生成' : '查看能力打分表'}
                     >
                       查看打分表
+                    </button>
+                    <button
+                      className="btn btn-primary btn-small"
+                      onClick={() => handleEdit(record, 'score')}
+                      disabled={!record.score_table_md}
+                      title={!record.score_table_md ? '打分表尚未生成' : '编辑能力打分表'}
+                    >
+                      编辑打分表
                     </button>
                     <button
                       className="btn btn-primary btn-small"
@@ -350,35 +428,77 @@ export default function RecordsPage() {
         </div>
       </div>
 
-      {/* 预览弹窗 - 支持Markdown渲染 */}
+      {/* 预览/编辑弹窗 - 支持Markdown渲染和在线编辑 */}
       {showPreview && selectedRecord && (
-        <div className="modal" onClick={() => setShowPreview(false)}>
+        <div className="modal" onClick={() => { if (!isEditing) setShowPreview(false); }}>
           <div className="modal-content preview-modal" onClick={(e) => e.stopPropagation()}>
-            <h2>{previewType === 'summary' ? '访谈纪要' : '能力评估打分表'}</h2>
-            <div className="preview-content">
-              <div
-                dangerouslySetInnerHTML={{
-                  __html: renderMarkdownToHtml(
-                    previewType === 'summary'
-                      ? selectedRecord.summary_md || ''
-                      : selectedRecord.score_table_md || ''
-                  ),
-                }}
-              />
+            <div className="preview-modal-header">
+              <h2>{previewType === 'summary' ? '访谈纪要' : '能力评估打分表'}</h2>
+              {!isEditing && (
+                <button
+                  className="btn btn-primary btn-small"
+                  onClick={handleStartEdit}
+                >
+                  编辑
+                </button>
+              )}
             </div>
+            {isEditing ? (
+              <div className="edit-container">
+                <textarea
+                  className="edit-textarea"
+                  value={editContent}
+                  onChange={(e) => setEditContent(e.target.value)}
+                  placeholder="请输入内容..."
+                />
+              </div>
+            ) : (
+              <div className="preview-content">
+                <div
+                  dangerouslySetInnerHTML={{
+                    __html: renderMarkdownToHtml(
+                      previewType === 'summary'
+                        ? selectedRecord.summary_md || ''
+                        : selectedRecord.score_table_md || ''
+                    ),
+                  }}
+                />
+              </div>
+            )}
             <div className="modal-buttons">
-              <button 
-                className="btn btn-secondary"
-                onClick={() => setShowPreview(false)}
-              >
-                关闭
-              </button>
-              <button 
-                className="btn btn-primary"
-                onClick={() => handleDownload(selectedRecord, previewType)}
-              >
-                下载
-              </button>
+              {isEditing ? (
+                <>
+                  <button
+                    className="btn btn-secondary"
+                    onClick={handleCancelEdit}
+                    disabled={isSaving}
+                  >
+                    取消
+                  </button>
+                  <button
+                    className="btn btn-primary"
+                    onClick={handleSaveEdit}
+                    disabled={isSaving}
+                  >
+                    {isSaving ? '保存中...' : '保存'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className="btn btn-secondary"
+                    onClick={() => setShowPreview(false)}
+                  >
+                    关闭
+                  </button>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => handleDownload(selectedRecord, previewType)}
+                  >
+                    下载
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

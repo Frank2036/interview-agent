@@ -118,6 +118,10 @@ export async function POST(request: NextRequest) {
     });
 
     // 构建能力评估表格
+    // 统计用户手动评分的数量，用于备注
+    let manualRatingCount = 0;
+    let totalQuestionCount = 0;
+
     let scoreSection = `# 员工能力评估打分表
 
 **员工姓名**: ${record.employee_name}
@@ -152,10 +156,19 @@ export async function POST(request: NextRequest) {
 `;
 
     questions.forEach((q) => {
+      totalQuestionCount++;
       const answer = (answers[q.id] || {}) as Record<string, unknown>;
       const score = (answer.rating || answer.score || 0) as number;
+      if (score > 0) manualRatingCount++;
       scoreSection += `| ${q.question_order} | ${q.title} | ${score > 0 ? score : '-'} | ${score > 0 ? getScoreDescription(score) : '-'} |\n`;
     });
+
+    // 添加评分来源备注
+    if (manualRatingCount < totalQuestionCount) {
+      scoreSection += `\n---\n\n> **备注**: 共${totalQuestionCount}项能力评估，其中${manualRatingCount}项由访谈人手动评分，${totalQuestionCount - manualRatingCount}项未评分（显示为"-"）。未评分项可在编辑时补充。\n`;
+    } else {
+      scoreSection += `\n---\n\n> **备注**: 所有${totalQuestionCount}项能力评估均由访谈人手动评分。\n`;
+    }
 
     // 动态构建问题清单
     const questionsContext = buildQuestionsContext(questions);
@@ -252,12 +265,15 @@ export async function POST(request: NextRequest) {
    - 优势与亮点
    - 待提升领域
    - 发展建议
-6. 如果提供了录音转写内容，务必结合转写中的具体细节进行深入分析，不要遗漏重要信息
-7. 纪要应详实完整，每个能力维度都应有具体的分析和评价
+6. 【重要优先级规则】当同时存在"员工访谈回答摘要"和"录音转写内容"时，必须以员工访谈回答摘要中的内容为准（包括手动输入的描述和评分），录音转写内容仅作为补充参考细节，不得覆盖用户手动输入的任何信息
+7. 如果员工访谈回答摘要中已有评分，纪要中的评分分析必须与此保持一致
+8. 纪要应详实完整，每个能力维度都应有具体的分析和评价
 
 请直接输出Markdown格式的访谈纪要，不要包含任何解释性文字。`;
 
     const userPrompt = `请根据以下员工访谈数据生成专业的访谈纪要。
+
+【优先级说明】下方的"员工访谈回答摘要"是用户手动输入的内容（包括评分和描述），"录音转写内容"是AI自动识别的语音文字。当两者存在冲突时，必须以员工访谈回答摘要为准，录音转写仅作为补充参考。
 
 员工信息：
 - 姓名：${record.employee_name}
@@ -269,13 +285,13 @@ ${record.interviewer ? `- 访谈人：${record.interviewer}` : ''}
 访谈问题清单：
 ${questionsContext}
 
-员工访谈回答摘要：
+【用户手动输入】员工访谈回答摘要（优先级最高，以此为准）：
 ${answersSummary}
-${audioTranscription}
-评分汇总：
+${audioTranscription ? `\n【AI自动识别】录音转写内容（仅供补充参考，不得覆盖用户手动输入的内容）：\n${audioTranscription}` : ''}
+评分汇总（用户手动评分，必须以此为准确依据）：
 ${scoreSection}
 
-请基于以上信息，生成一份详实完整的访谈纪要。${audioTranscription ? '请务必结合录音转写内容中的具体细节进行深入分析，确保纪要涵盖访谈中的所有重要信息。' : '请结合已有信息尽可能详实地分析。'}`;
+请基于以上信息，生成一份详实完整的访谈纪要。${audioTranscription ? '注意：录音转写内容仅作为补充参考，纪要中的评分和分析必须以用户手动输入的内容和评分为准。' : '请结合已有信息尽可能详实地分析。'}`;
 
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
       { role: 'system', content: systemPrompt },

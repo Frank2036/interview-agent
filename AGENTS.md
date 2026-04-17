@@ -18,6 +18,7 @@
 - 查看历史访谈记录
 - 按员工姓名/部门/日期筛选
 - 预览和下载访谈纪要、能力评估打分表
+- 在线编辑访谈纪要和能力打分表（支持 Markdown 编辑，保存到数据库）
 - 录音播放/下载
 - 删除记录
 
@@ -130,7 +131,10 @@
 - `GET /api/audios/[recordId]` - 获取某访谈的所有录音
 
 ### 生成
-- `POST /api/generate` - 生成访谈纪要（调用LLM，基于录音和记录分析）
+- `POST /api/generate` - 生成访谈纪要（调用LLM，基于录音ASR转写和手动记录分析）
+  - 优先级：用户手动输入的回答和评分 > ASR录音转写内容
+  - ASR转写仅作为补充参考，不覆盖用户手动输入的任何内容
+  - 打分表底部有备注，标明评分来源（手动评分/未评分项数量）
 
 ## 技术栈
 
@@ -140,7 +144,8 @@
 - **UI**: Tailwind CSS 4 + 原生CSS（第一版风格）
 - **数据库**: Supabase (PostgreSQL)
 - **存储**: Supabase Storage
-- **LLM**: coze-coding-dev-sdk (豆包模型)
+- **LLM**: coze-coding-dev-sdk (豆包模型 doubao-seed-2-0-250615)
+- **ASR**: coze-coding-dev-sdk (ASRClient, 语音转文字)
 
 ## 评分标准
 
