@@ -198,31 +198,54 @@ export async function POST(request: NextRequest) {
     const config = new Config();
 
     // 收集所有可用的录音 URL（完整录音 + 逐题录音）
+    // 注意：必须使用 createSignedUrl 生成带签名的 URL，因为 ASR 服务需要能公开访问
     const audioUrls: Array<{ url: string; label: string }> = [];
 
     // 1. 完整录音
     if (record.audio_zip_path) {
-      const { data: urlData } = client.storage
-        .from('interview-audios')
-        .getPublicUrl(record.audio_zip_path);
-      if (urlData?.publicUrl) {
-        audioUrls.push({ url: urlData.publicUrl, label: '完整访谈录音' });
+      try {
+        const { data: signData, error: signError } = await client.storage
+          .from('interview-audios')
+          .createSignedUrl(record.audio_zip_path, 3600); // 1小时有效期
+        if (signError) {
+          console.error(`[ASR] 生成完整录音签名URL失败:`, signError.message);
+        } else if (signData?.signedUrl) {
+          audioUrls.push({ url: signData.signedUrl, label: '完整访谈录音' });
+          console.log(`[ASR] 完整录音签名URL已生成, 长度=${signData.signedUrl.length}`);
+        }
+      } catch (e) {
+        console.error(`[ASR] 生成完整录音签名URL异常:`, e);
       }
+    } else {
+      console.log(`[ASR] 无完整录音路径(audio_zip_path为空)`);
     }
 
     // 2. 逐题录音
     if (audios && audios.length > 0) {
-      audios.forEach((audio: { storage_path: string; question_id: string }) => {
-        const { data: urlData } = client.storage
-          .from('interview-audios')
-          .getPublicUrl(audio.storage_path);
-        if (urlData?.publicUrl) {
-          const matchedQuestion = questions.find((q: { id: string }) => q.id === audio.question_id);
-          const label = matchedQuestion ? `问题${matchedQuestion.question_order}.${matchedQuestion.title}` : '录音';
-          audioUrls.push({ url: urlData.publicUrl, label });
+      console.log(`[ASR] 找到${audios.length}条逐题录音`);
+      for (const audio of audios as Array<{ storage_path: string; question_id: string }>) {
+        try {
+          const { data: signData, error: signError } = await client.storage
+            .from('interview-audios')
+            .createSignedUrl(audio.storage_path, 3600);
+          if (signError) {
+            console.error(`[ASR] 生成逐题录音签名URL失败 [${audio.question_id}]:`, signError.message);
+            continue;
+          }
+          if (signData?.signedUrl) {
+            const matchedQuestion = questions.find((q: { id: string }) => q.id === audio.question_id);
+            const label = matchedQuestion ? `问题${matchedQuestion.question_order}.${matchedQuestion.title}` : '录音';
+            audioUrls.push({ url: signData.signedUrl, label });
+          }
+        } catch (e) {
+          console.error(`[ASR] 生成逐题录音签名URL异常:`, e);
         }
-      });
+      }
+    } else {
+      console.log(`[ASR] 无逐题录音`);
     }
+
+    console.log(`[ASR] 共收集${audioUrls.length}个可转写的录音URL`);
 
     // 逐个调用 ASR 转写
     if (audioUrls.length > 0) {
@@ -231,21 +254,28 @@ export async function POST(request: NextRequest) {
 
       for (const audio of audioUrls) {
         try {
+          console.log(`[ASR] 开始转写: ${audio.label}`);
           const result = await asrClient.recognize({
             uid: recordId,
             url: audio.url,
           });
+          console.log(`[ASR] 转写完成: ${audio.label}, text长度=${result.text?.length || 0}, duration=${result.duration || 'N/A'}`);
           if (result.text?.trim()) {
             transcriptionParts.push(`【${audio.label}】\n${result.text.trim()}`);
+          } else {
+            console.warn(`[ASR] 转写结果为空: ${audio.label}`);
           }
         } catch (asrError) {
-          console.warn(`ASR转写失败 [${audio.label}]:`, asrError);
+          console.error(`[ASR] 转写失败 [${audio.label}]:`, asrError instanceof Error ? asrError.message : asrError);
           // 转写失败不影响后续流程，跳过该段
         }
       }
 
       if (transcriptionParts.length > 0) {
         audioTranscription = `\n## 访谈录音转写内容\n\n以下是根据访谈录音自动转写的文字内容：\n\n${transcriptionParts.join('\n\n')}\n`;
+        console.log(`[ASR] 总转写内容长度=${audioTranscription.length}`);
+      } else {
+        console.warn(`[ASR] 所有录音转写均为空或失败`);
       }
     }
 
@@ -306,7 +336,7 @@ ${scoreSection}
       async start(controller) {
         try {
           const llmStream = llmClient.stream(messages, {
-            model: 'doubao-seed-2-0-250615',
+            model: 'doubao-seed-2-0-pro-260215',
             temperature: 0.7,
           });
 

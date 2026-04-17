@@ -144,7 +144,7 @@
 - **UI**: Tailwind CSS 4 + 原生CSS（第一版风格）
 - **数据库**: Supabase (PostgreSQL)
 - **存储**: Supabase Storage
-- **LLM**: coze-coding-dev-sdk (豆包模型 doubao-seed-2-0-250615)
+- **LLM**: coze-coding-dev-sdk (豆包模型 doubao-seed-2-0-pro-260215)
 - **ASR**: coze-coding-dev-sdk (ASRClient, 语音转文字)
 
 ## 评分标准

@@ -27,16 +27,22 @@ export async function GET(request: NextRequest) {
     const { data, error } = await query;
     if (error) throw new Error(`查询失败: ${error.message}`);
 
-    // 为有完整录音路径的记录添加 publicUrl
-    const recordsWithAudioUrl = (data || []).map((record: Record<string, unknown>) => {
-      if (record.audio_zip_path) {
-        const { data: urlData } = client.storage
-          .from('interview-audios')
-          .getPublicUrl(record.audio_zip_path as string);
-        return { ...record, audio_public_url: urlData.publicUrl };
-      }
-      return record;
-    });
+    // 为有完整录音路径的记录添加签名URL（使用签名URL确保私有bucket也能访问）
+    const recordsWithAudioUrl = await Promise.all(
+      (data || []).map(async (record: Record<string, unknown>) => {
+        if (record.audio_zip_path) {
+          const { data: signData, error: signError } = await client.storage
+            .from('interview-audios')
+            .createSignedUrl(record.audio_zip_path as string, 3600);
+          if (signError || !signData?.signedUrl) {
+            console.error(`生成录音签名URL失败:`, signError?.message);
+            return record;
+          }
+          return { ...record, audio_public_url: signData.signedUrl };
+        }
+        return record;
+      })
+    );
 
     return NextResponse.json({ success: true, data: recordsWithAudioUrl });
   } catch (error) {

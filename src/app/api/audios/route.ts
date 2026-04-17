@@ -72,10 +72,14 @@ export async function POST(request: NextRequest) {
 
     if (uploadError) throw new Error(`上传文件失败: ${uploadError.message}`);
 
-    // 获取公共URL
-    const { data: urlData } = client.storage
+    // 获取签名URL
+    const { data: signData, error: signError } = await client.storage
       .from('interview-audios')
-      .getPublicUrl(storagePath);
+      .createSignedUrl(storagePath, 3600);
+    const signedUrl = signData?.signedUrl || null;
+    if (signError) {
+      console.error('生成签名URL失败:', signError.message);
+    }
 
     // 完整录音（questionId='complete'）存到 record 的 audio_zip_path 字段
     if (questionId === 'complete') {
@@ -91,7 +95,7 @@ export async function POST(request: NextRequest) {
         data: {
           fileName: file.name,
           storagePath,
-          publicUrl: urlData.publicUrl,
+          publicUrl: signedUrl,
         },
       });
     }
@@ -116,7 +120,7 @@ export async function POST(request: NextRequest) {
         id: audioData.id,
         fileName: audioData.file_name,
         storagePath: audioData.storage_path,
-        publicUrl: urlData.publicUrl,
+        publicUrl: signedUrl,
       },
     });
   } catch (error) {

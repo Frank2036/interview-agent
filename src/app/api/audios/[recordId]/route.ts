@@ -26,16 +26,22 @@ export async function GET(
 
     if (error) throw new Error(`查询失败: ${error.message}`);
 
-    // 获取每个录音的公共URL（复用同一个client实例）
-    const audiosWithUrls = (data || []).map((audio) => {
-      const { data: urlData } = client.storage
-        .from('interview-audios')
-        .getPublicUrl(audio.storage_path);
-      return {
-        ...audio,
-        publicUrl: urlData.publicUrl,
-      };
-    });
+    // 获取每个录音的签名URL（使用签名URL确保私有bucket也能访问）
+    const audiosWithUrls = await Promise.all(
+      (data || []).map(async (audio) => {
+        const { data: signData, error: signError } = await client.storage
+          .from('interview-audios')
+          .createSignedUrl(audio.storage_path, 3600);
+        if (signError || !signData?.signedUrl) {
+          console.error(`生成录音签名URL失败 [${audio.storage_path}]:`, signError?.message);
+          return { ...audio, publicUrl: null };
+        }
+        return {
+          ...audio,
+          publicUrl: signData.signedUrl,
+        };
+      })
+    );
 
     return NextResponse.json({ success: true, data: audiosWithUrls });
   } catch (error) {
