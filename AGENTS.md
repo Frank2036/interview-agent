@@ -109,6 +109,11 @@
 
 ## API端点
 
+### 认证（公开，无需登录）
+- `POST /api/auth/login` - 登录验证（密码 + 防暴力破解）
+- `GET /api/auth/session` - 检查当前登录状态
+- `POST /api/auth/logout` - 登出（清除cookie）
+
 ### 访谈记录
 - `GET /api/interviews` - 获取访谈记录列表（支持筛选）
 - `POST /api/interviews` - 创建访谈记录

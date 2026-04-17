@@ -21,11 +21,20 @@ async function request<T>(
     const isFormData = options.body instanceof FormData;
 
     const response = await fetch(`${API_BASE}${endpoint}`, {
+      credentials: 'same-origin',
       headers: isFormData
         ? {}  // FormData 不设 Content-Type，浏览器自动处理
         : { 'Content-Type': 'application/json', ...options.headers },
       ...options,
     });
+
+    // 401 未登录：触发全局事件，弹出登录框
+    if (response.status === 401) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      }
+      return { success: false, error: '未登录，请重新输入密码' };
+    }
 
     if (!response.ok) {
       let errorMsg = `请求失败 (${response.status})`;
@@ -158,8 +167,16 @@ export const audioApi = {
 
     const response = await fetch(`${API_BASE}/audios`, {
       method: 'POST',
+      credentials: 'same-origin',
       body: formData,
     });
+
+    if (response.status === 401) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      }
+      return { success: false, error: '未登录，请重新输入密码' };
+    }
 
     const data = await response.json();
     return data as ApiResponse<{
