@@ -1,6 +1,6 @@
 # 员工访谈调研系统
 
-**版本**: 1.0.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/) (MAJOR.MINOR.PATCH)
+**版本**: 1.1.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/) (MAJOR.MINOR.PATCH)
 
 ## 项目概述
 
