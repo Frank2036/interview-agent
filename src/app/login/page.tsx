@@ -1,10 +1,13 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -15,10 +18,13 @@ export default function LoginPage() {
     setLoading(true);
 
     const result = await login(password);
-    if (!result.success) {
+    if (result.success) {
+      // 登录成功，跳转到之前的页面或首页
+      const redirect = searchParams.get('redirect') || '/';
+      router.push(redirect);
+    } else {
       setError(result.error || '登录失败');
     }
-    // 成功后 middleware 会自动跳转
     setLoading(false);
   };
 
