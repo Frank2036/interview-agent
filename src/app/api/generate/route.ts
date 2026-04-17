@@ -88,6 +88,108 @@ function sseData(data: object): string {
   return `data: ${JSON.stringify(data)}\n\n`;
 }
 
+/**
+ * 用LLM分析ASR转写文本，推断每个能力项的评分
+ * 返回 { questionId: score } 映射
+ */
+async function inferScoresFromTranscription(
+  llmClient: LLMClient,
+  transcription: string,
+  questions: Array<{ id: string; category: string; question_order: number; title: string; question?: string }>,
+  manualScores: Record<string, number>, // 已有的手动评分 { questionId: score }
+  customHeaders: Record<string, string>,
+): Promise<Record<string, number>> {
+  // 只对没有手动评分的问题推断
+  const unansweredQuestions = questions.filter(q => !manualScores[q.id] || manualScores[q.id] <= 0);
+  if (unansweredQuestions.length === 0) {
+    console.log('[ScoreInfer] 所有问题已有手动评分，无需推断');
+    return {};
+  }
+
+  const questionList = unansweredQuestions.map(q => 
+    `ID:${q.id} | ${q.category} - ${q.question_order}. ${q.title}`
+  ).join('\n');
+
+  const systemPrompt = `你是一位专业的企业人才评估顾问。你需要根据访谈录音的转写内容，为员工的能力项推断评分。
+
+评分标准：
+- 5分(专家级)：能独立主导复杂项目，具备丰富的行业沉淀，可输出方法论并赋能团队
+- 4分(熟练级)：精通对应技术能力项，能独立负责核心模块交付，可指导初级员工
+- 3分(应用级)：熟练掌握对应技术能力项，能独立完成常规任务
+- 2分(了解级)：了解对应技术能力项的基础操作，能在指导下完成简单任务
+- 1分(未知)：对应技术能力项仅有基础认知，需要全程指导
+
+推断规则：
+1. 仔细分析转写文本中对每个能力项的描述
+2. 如果提到了某个能力项的经验水平、项目经历、熟练程度，据此推断评分
+3. 如果明确说"没有"、"不懂"、"完全不了解"，则给1分
+4. 如果说"有了解"、"做过一些"，给2-3分
+5. 如果说"比较资深"、"经验丰富"、"可以独立做"，给3-4分
+6. 如果说"非常资深"、"可以带团队"、"方法论"，给4-5分
+7. 如果转写内容中完全没有提到某个能力项，给0分（表示无法推断）
+
+你必须严格按照以下JSON格式输出，不要输出任何其他内容：
+{"scores": {"问题ID": 评分数字, ...}}`;
+
+  const userPrompt = `以下是访谈录音的转写内容：
+
+${transcription}
+
+以下是需要推断评分的能力项（已排除已有手动评分的项）：
+${questionList}
+
+请根据转写内容为每个能力项推断评分。如果转写中完全没提到某个能力项，评分为0。只输出JSON。`;
+
+  try {
+    console.log(`[ScoreInfer] 开始推断${unansweredQuestions.length}项评分...`);
+    
+    const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ];
+
+    // 使用非流式调用获取完整结果
+    let fullResponse = '';
+    const stream = llmClient.stream(messages, {
+      model: 'doubao-seed-2-0-pro-260215',
+      temperature: 0.3, // 低温度，更确定性
+    });
+
+    for await (const chunk of stream) {
+      if (chunk.content) {
+        fullResponse += chunk.content.toString();
+      }
+    }
+
+    console.log(`[ScoreInfer] LLM响应长度=${fullResponse.length}, 内容=${fullResponse.substring(0, 500)}`);
+
+    // 解析JSON（可能包含markdown代码块）
+    let jsonStr = fullResponse.trim();
+    const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1].trim();
+    }
+
+    const parsed = JSON.parse(jsonStr);
+    const scores: Record<string, number> = parsed.scores || parsed;
+
+    // 过滤掉0分（无法推断）和无效值
+    const validScores: Record<string, number> = {};
+    for (const [qid, score] of Object.entries(scores)) {
+      const numScore = Number(score);
+      if (numScore >= 1 && numScore <= 5) {
+        validScores[qid] = numScore;
+      }
+    }
+
+    console.log(`[ScoreInfer] 推断完成: ${Object.keys(validScores).length}/${unansweredQuestions.length}项有有效评分`);
+    return validScores;
+  } catch (inferError) {
+    console.error('[ScoreInfer] 评分推断失败:', inferError instanceof Error ? inferError.message : inferError);
+    return {};
+  }
+}
+
 // 生成访谈纪要 - SSE流式输出
 export async function POST(request: NextRequest) {
   try {
@@ -161,89 +263,12 @@ export async function POST(request: NextRequest) {
       categories[q.category].questions.push({ q, answer });
     });
 
-    // 构建能力评估表格
-    // 统计用户手动评分的数量，用于备注
-    let manualRatingCount = 0;
-    let totalQuestionCount = 0;
-
-    let scoreSection = `# 员工能力评估打分表
-
-**员工姓名**: ${record.employee_name}
-**部门**: ${record.department}
-**职位**: ${record.position}
-**访谈日期**: ${record.interview_date}
-
-## 能力评分汇总
-
-| 能力维度 | 评分 | 等级说明 |
-|---------|------|----------|
-`;
-
-    // 按分类汇总评分
-    Object.entries(categories).forEach(([category, data]) => {
-      const scores = data.questions
-        .map(({ answer }) => (answer.rating || answer.score) as number)
-        .filter((s) => s && s > 0);
-      
-      if (scores.length > 0) {
-        const avgScore = scores.reduce((a, b) => a + b, 0) / scores.length;
-        const avgScoreRounded = Math.round(avgScore * 10) / 10;
-        scoreSection += `| ${category} | ${avgScoreRounded} | ${getScoreDescription(Math.round(avgScore))} |\n`;
-      }
-    });
-
-    scoreSection += `
-## 详细评分
-
-| 序号 | 问题 | 评分 | 等级 |
-|------|------|------|------|
-`;
-
-    questions.forEach((q) => {
-      totalQuestionCount++;
-      const answer = (answers[q.id] || {}) as Record<string, unknown>;
-      const score = (answer.rating || answer.score || 0) as number;
-      if (score > 0) manualRatingCount++;
-      scoreSection += `| ${q.question_order} | ${q.title} | ${score > 0 ? score : '-'} | ${score > 0 ? getScoreDescription(score) : '-'} |\n`;
-    });
-
-    // 添加评分来源备注
-    if (manualRatingCount < totalQuestionCount) {
-      scoreSection += `\n---\n\n> **备注**: 共${totalQuestionCount}项能力评估，其中${manualRatingCount}项由访谈人手动评分，${totalQuestionCount - manualRatingCount}项未评分（显示为"-"）。未评分项可在编辑时补充。\n`;
-    } else {
-      scoreSection += `\n---\n\n> **备注**: 所有${totalQuestionCount}项能力评估均由访谈人手动评分。\n`;
-    }
-
-    // 动态构建问题清单
-    const questionsContext = buildQuestionsContext(questions);
-
-    // 构建回答摘要
-    let answersSummary = '';
-    Object.entries(categories).forEach(([category, data]) => {
-      answersSummary += `\n### ${category}\n`;
-      data.questions.forEach(({ q, answer }) => {
-        const knowledgeExp = (answer.knowledgeExperience || answer.answerText || answer.description || '') as string;
-        const rating = (answer.rating || answer.score || 0) as number;
-        if (knowledgeExp || rating > 0) {
-          answersSummary += `\n**${q.question_order}. ${q.title}**\n`;
-          if (rating > 0) {
-            answersSummary += `- 评分: ${rating}分 - ${getScoreDescription(rating)}\n`;
-          }
-          if (knowledgeExp) {
-            answersSummary += `- 描述: ${knowledgeExp}\n`;
-          }
-        }
-      });
-    });
-
     // === ASR 转写录音 ===
     let audioTranscription = '';
     const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
     const config = new Config();
 
     // 收集所有可用的录音（完整录音 + 逐题录音）
-    // 策略：下载录音文件 → 如果是 WebM 则转为 MP3 → 用 base64 发送给 ASR
-    // 原因：ASR 不支持 WebM 格式，仅支持 WAV/MP3/OGG OPUS/M4A
     const audioEntries: Array<{ storagePath: string; label: string; format: string }> = [];
 
     // 1. 完整录音
@@ -325,6 +350,115 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // === 收集手动评分 ===
+    const manualScores: Record<string, number> = {};
+    questions.forEach((q: { id: string }) => {
+      const answer = (answers[q.id] || {}) as Record<string, unknown>;
+      const score = (answer.rating || answer.score || 0) as number;
+      if (score > 0) {
+        manualScores[q.id] = score;
+      }
+    });
+    console.log(`[ScoreInfer] 手动评分项: ${Object.keys(manualScores).length}/${questions.length}`);
+
+    // === ASR转写后推断评分 ===
+    let aiInferredScores: Record<string, number> = {};
+    let hasInferredScores = false;
+    
+    if (audioTranscription && Object.keys(manualScores).length < questions.length) {
+      const llmClientForInfer = new LLMClient(config, customHeaders);
+      aiInferredScores = await inferScoresFromTranscription(
+        llmClientForInfer,
+        audioTranscription,
+        questions,
+        manualScores,
+        customHeaders,
+      );
+      hasInferredScores = Object.keys(aiInferredScores).length > 0;
+    }
+
+    // === 合并评分：手动评分优先，AI推断评分补充 ===
+    const mergedScores: Record<string, number> = { ...aiInferredScores, ...manualScores };
+    // mergedScores 中手动评分覆盖AI推断评分（因为...manualScores在后面）
+
+    // === 构建能力评估表格 ===
+    let manualRatingCount = 0;
+    let aiInferredCount = 0;
+    let totalQuestionCount = 0;
+
+    let scoreSection = `# 员工能力评估打分表
+
+**员工姓名**: ${record.employee_name}
+**部门**: ${record.department}
+**职位**: ${record.position}
+**访谈日期**: ${record.interview_date}
+
+## 能力评分汇总
+
+| 能力维度 | 评分 | 等级说明 |
+|---------|------|----------|
+`;
+
+    // 按分类汇总评分（使用合并后的评分）
+    Object.entries(categories).forEach(([category, data]) => {
+      const scores = data.questions
+        .map(({ q }) => mergedScores[q.id] || 0)
+        .filter((s) => s > 0);
+      
+      if (scores.length > 0) {
+        const avgScore = scores.reduce((a, b) => a + b, 0) / scores.length;
+        const avgScoreRounded = Math.round(avgScore * 10) / 10;
+        scoreSection += `| ${category} | ${avgScoreRounded} | ${getScoreDescription(Math.round(avgScore))} |\n`;
+      }
+    });
+
+    scoreSection += `
+## 详细评分
+
+| 序号 | 问题 | 评分 | 等级 | 来源 |
+|------|------|------|------|------|
+`;
+
+    questions.forEach((q: { id: string; question_order: number; title: string }) => {
+      totalQuestionCount++;
+      const manualScore = manualScores[q.id] || 0;
+      const aiScore = aiInferredScores[q.id] || 0;
+      const finalScore = mergedScores[q.id] || 0;
+
+      if (manualScore > 0) manualRatingCount++;
+      else if (aiScore > 0) aiInferredCount++;
+
+      const sourceLabel = manualScore > 0 ? '手动' : (aiScore > 0 ? 'AI推断' : '-');
+      scoreSection += `| ${q.question_order} | ${q.title} | ${finalScore > 0 ? finalScore : '-'} | ${finalScore > 0 ? getScoreDescription(finalScore) : '-'} | ${sourceLabel} |\n`;
+    });
+
+    // 添加评分来源备注
+    const unscoredCount = totalQuestionCount - manualRatingCount - aiInferredCount;
+    scoreSection += `\n---\n\n> **备注**: 共${totalQuestionCount}项能力评估，其中${manualRatingCount}项由访谈人手动评分，${aiInferredCount}项由AI根据录音转写内容推断评分，${unscoredCount}项未评分（显示为"-"）。AI推断评分仅供参考，建议访谈人核实确认。\n`;
+
+    // 动态构建问题清单
+    const questionsContext = buildQuestionsContext(questions);
+
+    // 构建回答摘要（使用合并后的评分）
+    let answersSummary = '';
+    Object.entries(categories).forEach(([category, data]) => {
+      answersSummary += `\n### ${category}\n`;
+      data.questions.forEach(({ q, answer }) => {
+        const knowledgeExp = (answer.knowledgeExperience || answer.answerText || answer.description || '') as string;
+        const rating = mergedScores[q.id] || 0;
+        const isManualRating = manualScores[q.id] > 0;
+        if (knowledgeExp || rating > 0) {
+          answersSummary += `\n**${q.question_order}. ${q.title}**\n`;
+          if (rating > 0) {
+            answersSummary += `- 评分: ${rating}分 - ${getScoreDescription(rating)}${!isManualRating && aiInferredScores[q.id] > 0 ? '（AI推断）' : ''}\n`;
+          }
+          if (knowledgeExp) {
+            answersSummary += `- 描述: ${knowledgeExp}\n`;
+          }
+        }
+      });
+    });
+
     // 使用LLM生成更专业的访谈纪要（流式）
     const llmClient = new LLMClient(config, customHeaders);
 
@@ -342,8 +476,8 @@ export async function POST(request: NextRequest) {
    - 待提升领域
    - 发展建议
 6. 【重要优先级规则】当同时存在"员工访谈回答摘要"和"录音转写内容"时，必须以员工访谈回答摘要中的内容为准（包括手动输入的描述和评分），录音转写内容仅作为补充参考细节，不得覆盖用户手动输入的任何信息
-7. 如果员工访谈回答摘要中已有评分，纪要中的评分分析必须与此保持一致
-8. 纪要应详实完整，每个能力维度都应有具体的分析和评价
+7. 评分已在"能力评估打分表"中给出（包含手动评分和AI推断评分），纪要中的评分分析必须与打分表保持一致
+8. 纪要应详实完整，每个能力维度都应有具体的分析和评价，尤其是有AI推断评分的维度，要结合录音转写内容给出详细分析
 
 请直接输出Markdown格式的访谈纪要，不要包含任何解释性文字。`;
 
@@ -364,17 +498,17 @@ ${questionsContext}
 【用户手动输入】员工访谈回答摘要（优先级最高，以此为准）：
 ${answersSummary}
 ${audioTranscription ? `\n【AI自动识别】录音转写内容（仅供补充参考，不得覆盖用户手动输入的内容）：\n${audioTranscription}` : ''}
-评分汇总（用户手动评分，必须以此为准确依据）：
+评分汇总（包含手动评分和AI推断评分，纪要中的评分分析必须与此保持一致）：
 ${scoreSection}
 
-请基于以上信息，生成一份详实完整的访谈纪要。${audioTranscription ? '注意：录音转写内容仅作为补充参考，纪要中的评分和分析必须以用户手动输入的内容和评分为准。' : '请结合已有信息尽可能详实地分析。'}`;
+请基于以上信息，生成一份详实完整的访谈纪要。${audioTranscription ? '注意：录音转写内容仅作为补充参考，纪要中的评分和分析必须以用户手动输入的内容和评分为准。AI推断的评分项需要结合录音转写内容给出详细分析。' : '请结合已有信息尽可能详实地分析。'}`;
 
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ];
 
-    // 创建SSE流 — 所有数据准备（ASR转写、prompt构建）已在流外完成
+    // 创建SSE流 — 所有数据准备（ASR转写、评分推断、prompt构建）已在流外完成
     const encoder = new TextEncoder();
     let generatedSummary = '';
     let controllerClosed = false;
