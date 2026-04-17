@@ -246,18 +246,21 @@ export default function InterviewPage() {
                 const data = JSON.parse(jsonStr);
                 if (data.type === 'summary_chunk' && data.content) {
                   summaryMd += data.content;
+                } else if (data.type === 'score_chunk' && data.content) {
+                  scoreTableMd += data.content;
                 } else if (data.type === 'score_table' && data.content) {
                   scoreTableMd = data.content;
                 } else if (data.type === 'complete') {
+                  // complete事件包含最终完整内容，以此为准
                   summaryMd = data.summaryMd || summaryMd;
                   scoreTableMd = data.scoreTableMd || scoreTableMd;
                 } else if (data.type === 'error') {
                   throw new Error(data.error || '生成失败');
                 }
+                // status类型仅做进度提示，不处理数据
               } catch (e) {
-                // 业务错误直接抛出
                 if (e instanceof Error && e.message === '生成失败') throw e;
-                // JSON 解析错误：可能是跨 chunk 的不完整数据，跳过等下一轮
+                if (e instanceof Error && !e.message.includes('JSON')) throw e;
               }
             }
           }
