@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuthToken } from '@/lib/auth';
 
-// 不需要登录就能访问的路径
-const PUBLIC_PATHS = ['/login', '/api/auth'];
+// 不需要登录就能访问的 API 路径
+const PUBLIC_API_PATHS = ['/api/auth'];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 公开路径直接放行
-  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
+  // 只拦截 API 请求，页面路由由前端弹窗控制
+  if (!pathname.startsWith('/api/')) {
+    return NextResponse.next();
+  }
+
+  // 公开 API 直接放行
+  if (PUBLIC_API_PATHS.some((p) => pathname.startsWith(p))) {
     return NextResponse.next();
   }
 
@@ -21,10 +26,7 @@ export async function middleware(request: NextRequest) {
   const token = request.cookies.get('app-auth-token')?.value;
 
   if (!token || !(await verifyAuthToken(token))) {
-    // 未登录，跳转到登录页
-    const loginUrl = new URL('/login', request.url);
-    loginUrl.searchParams.set('redirect', pathname);
-    return NextResponse.redirect(loginUrl);
+    return NextResponse.json({ error: '未登录' }, { status: 401 });
   }
 
   return NextResponse.next();
