@@ -16,6 +16,7 @@ interface QuestionNavProps {
 }
 
 export function QuestionNav({
+  questions,
   groupedQuestions,
   sections,
   currentQuestionIndex,
@@ -26,6 +27,12 @@ export function QuestionNav({
   onQuestionSelect,
   readOnly = false,
 }: QuestionNavProps) {
+  // 用 questions 数组构建 id -> index 的映射，保证索引与 page.tsx 中的 questions[currentQuestionIndex] 一致
+  const questionIndexMap = new Map<string, number>();
+  questions.forEach((q, idx) => {
+    questionIndexMap.set(q.id, idx);
+  });
+
   return (
     <div className="tab-content active">
       <div className="question-list">
@@ -38,10 +45,7 @@ export function QuestionNav({
             </div>
             <div className="tree-questions">
               {groupedQuestions[section].map((q) => {
-                const globalIndex = readOnly ? -1 : groupedQuestions[section] ? 
-                  Object.values(groupedQuestions)
-                    .flat()
-                    .findIndex(item => item.id === q.id) : -1;
+                const globalIndex = readOnly ? -1 : (questionIndexMap.get(q.id) ?? -1);
                 const isCompleted = !readOnly && (answers[q.id]?.knowledgeExperience || answers[q.id]?.rating);
                 const isActive = !readOnly && globalIndex === currentQuestionIndex;
                 
