@@ -1,10 +1,10 @@
 // 简单密码认证工具
 // 使用 Web Crypto API（兼容 Edge Runtime 和 Node.js）
 
-// 从环境变量读取密码，默认 admin123
-const APP_PASSWORD = process.env.APP_PASSWORD || 'admin123';
-// HMAC 密钥，用于签名 token
-const SECRET_KEY = process.env.APP_SECRET || 'interview-tool-secret-key-2024';
+// 从环境变量读取密码和密钥，优先使用环境变量，否则使用内置默认值
+const APP_PASSWORD = process.env.APP_PASSWORD || 'Havearest20240801';
+// HMAC 密钥，用于签名 token（生产环境务必通过环境变量 APP_SECRET 设置独立密钥）
+const SECRET_KEY = process.env.APP_SECRET || 'cfbabbd37b7a7e15b8b1bcf32b33bbd154ef81bcc0dd5d4dd07ea02f26df10df';
 
 async function hmacSign(payload: string): Promise<string> {
   const encoder = new TextEncoder();
