@@ -23,9 +23,10 @@
 
 ### 问题管理页面 (/manage)
 - 查看和编辑问题列表（按分类组织）
-- 添加分类和问题
-- 编辑/删除问题
-- 导出/导入问题数据为JSON
+- 一级分类：支持重命名、删除、上下移动排序
+- 二级问题：支持添加、删除、上下移动排序
+- 每个分类下方直接提供"添加问题"入口
+- 点击问题进入右侧编辑面板
 
 ## 界面风格
 
@@ -116,10 +117,13 @@
 ### 问题管理
 - `GET /api/questions` - 获取所有问题
 - `POST /api/questions` - 创建问题
-- `PUT /api/questions` - 批量导入问题
+- `PUT /api/questions` - 批量导入问题（先删后插）
 - `GET /api/questions/[id]` - 获取单个问题
 - `PUT /api/questions/[id]` - 更新问题
 - `DELETE /api/questions/[id]` - 删除问题
+- `POST /api/questions/batch` - 批量更新问题排序/分类
+- `DELETE /api/questions/category?name=xxx` - 删除整个分类及下所有问题
+- `PUT /api/questions/category` - 重命名分类（body: {oldName, newName}）
 
 ### 录音管理
 - `POST /api/audios` - 上传录音文件

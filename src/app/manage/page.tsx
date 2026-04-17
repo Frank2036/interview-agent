@@ -2,28 +2,34 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { questionApi, exportQuestionsJson } from '@/lib/api';
+import { questionApi } from '@/lib/api';
 import type { InterviewQuestion } from '@/lib/types';
 
 export default function ManagePage() {
   const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
   const [groupedQuestions, setGroupedQuestions] = useState<Record<string, InterviewQuestion[]>>({});
+  const [categoryOrders, setCategoryOrders] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [editingQuestion, setEditingQuestion] = useState<InterviewQuestion | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [selectedQuestion, setSelectedQuestion] = useState<InterviewQuestion | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
-  const [addType, setAddType] = useState<'category' | 'question'>('question');
-  const [newCategoryName, setNewCategoryName] = useState('');
+  const [addTargetCategory, setAddTargetCategory] = useState('');
   const [newQuestion, setNewQuestion] = useState({
-    category: '',
-    questionOrder: 1,
     title: '',
     question: '',
     concept: '',
     example: '',
     hasRating: true,
   });
+  // 重命名分类弹窗
+  const [showRenameDialog, setShowRenameDialog] = useState(false);
+  const [renameOldName, setRenameOldName] = useState('');
+  const [renameNewName, setRenameNewName] = useState('');
+  // 操作确认弹窗
+  const [confirmAction, setConfirmAction] = useState<{ type: string; payload: unknown } | null>(null);
+  // 悬停高亮
+  const [hoveredItem, setHoveredItem] = useState<string | null>(null);
 
   const loadQuestions = useCallback(async () => {
     setIsLoading(true);
@@ -39,28 +45,29 @@ export default function ManagePage() {
   }, [loadQuestions]);
 
   useEffect(() => {
-    // 按分类组织问题
     const grouped: Record<string, InterviewQuestion[]> = {};
+    const orders: Record<string, number> = {};
     questions.forEach((q) => {
       const cat = q.category || q.section || '未分类';
       if (!grouped[cat]) {
         grouped[cat] = [];
       }
       grouped[cat].push(q);
+      if (orders[cat] === undefined) {
+        orders[cat] = q.category_order;
+      }
     });
-    // 按分类顺序排序
     const sortedGrouped: Record<string, InterviewQuestion[]> = {};
     Object.keys(grouped)
-      .sort((a, b) => {
-        const catA = questions.find(q => (q.category || q.section) === a);
-        const catB = questions.find(q => (q.category || q.section) === b);
-        return (catA?.category_order || 0) - (catB?.category_order || 0);
-      })
+      .sort((a, b) => (orders[a] || 0) - (orders[b] || 0))
       .forEach((key) => {
         sortedGrouped[key] = grouped[key].sort((a, b) => a.question_order - b.question_order);
       });
     setGroupedQuestions(sortedGrouped);
+    setCategoryOrders(orders);
   }, [questions]);
+
+  const categories = Object.keys(groupedQuestions);
 
   const toggleSection = (section: string) => {
     setCollapsedSections(prev => ({ ...prev, [section]: !prev[section] }));
@@ -73,7 +80,6 @@ export default function ManagePage() {
 
   const handleSaveQuestion = async () => {
     if (!editingQuestion) return;
-
     const res = await questionApi.update(editingQuestion.id, {
       category: editingQuestion.category,
       section: editingQuestion.section || editingQuestion.category,
@@ -85,19 +91,21 @@ export default function ManagePage() {
       example: editingQuestion.example || undefined,
       hasRating: editingQuestion.has_rating,
     });
-
     if (res.success) {
       await loadQuestions();
-      setSelectedQuestion(null);
-      setEditingQuestion(null);
+      if (selectedQuestion?.id === editingQuestion.id) {
+        const updated = questions.find(q => q.id === editingQuestion.id);
+        if (updated) {
+          setSelectedQuestion(updated);
+          setEditingQuestion(updated);
+        }
+      }
     } else {
       alert('更新问题失败: ' + res.error);
     }
   };
 
   const handleDeleteQuestion = async (id: string) => {
-    if (!confirm('确定要删除这个问题吗？')) return;
-
     const res = await questionApi.delete(id);
     if (res.success) {
       await loadQuestions();
@@ -110,83 +118,104 @@ export default function ManagePage() {
     }
   };
 
-  const handleExport = () => {
-    exportQuestionsJson(questions);
-  };
+  // === 分类操作 ===
 
-  const handleImport = () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json';
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (!file) return;
-
-      try {
-        const text = await file.text();
-        const imported = JSON.parse(text);
-
-        if (!Array.isArray(imported)) {
-          alert('文件格式错误');
-          return;
-        }
-
-        const res = await questionApi.importQuestions(imported);
-        if (res.success) {
-          alert('导入成功');
-          await loadQuestions();
-        } else {
-          alert('导入失败: ' + res.error);
-        }
-      } catch {
-        alert('文件解析失败');
-      }
-    };
-    input.click();
-  };
-
-  const handleAddCategory = async () => {
-    if (!newCategoryName.trim()) {
-      alert('请输入分类名称');
+  const handleRenameCategory = async () => {
+    if (!renameNewName.trim()) {
+      alert('请输入新分类名');
       return;
     }
-
-    const maxOrder = Math.max(0, ...questions.map(q => q.category_order));
-    const res = await questionApi.create({
-      category: newCategoryName.trim(),
-      section: newCategoryName.trim(),
-      categoryOrder: maxOrder + 1,
-      questionOrder: 1,
-      title: '示例问题',
-      question: '请描述...',
-      hasRating: false,
-    });
-
+    const res = await questionApi.renameCategory(renameOldName, renameNewName.trim());
     if (res.success) {
-      setShowAddDialog(false);
-      setNewCategoryName('');
+      setShowRenameDialog(false);
+      setRenameOldName('');
+      setRenameNewName('');
       await loadQuestions();
     } else {
-      alert('创建分类失败: ' + res.error);
+      alert('重命名失败: ' + res.error);
     }
   };
 
+  const handleDeleteCategory = async (name: string) => {
+    const res = await questionApi.deleteCategory(name);
+    if (res.success) {
+      await loadQuestions();
+      if (selectedQuestion && (selectedQuestion.category === name || selectedQuestion.section === name)) {
+        setSelectedQuestion(null);
+        setEditingQuestion(null);
+      }
+    } else {
+      alert('删除分类失败: ' + res.error);
+    }
+  };
+
+  // === 排序操作 ===
+
+  const handleMoveCategory = async (direction: 'up' | 'down', categoryName: string) => {
+    const idx = categories.indexOf(categoryName);
+    if (idx < 0) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= categories.length) return;
+
+    const catA = categoryName;
+    const catB = categories[targetIdx];
+    const orderA = categoryOrders[catA];
+    const orderB = categoryOrders[catB];
+
+    // 交换排序号
+    const updates = [
+      ...groupedQuestions[catA].map(q => ({ id: q.id, categoryOrder: orderB })),
+      ...groupedQuestions[catB].map(q => ({ id: q.id, categoryOrder: orderA })),
+    ];
+
+    const res = await questionApi.batchUpdate(updates);
+    if (res.success) {
+      await loadQuestions();
+    } else {
+      alert('移动分类失败: ' + res.error);
+    }
+  };
+
+  const handleMoveQuestion = async (direction: 'up' | 'down', categoryName: string, questionIdx: number) => {
+    const items = groupedQuestions[categoryName];
+    if (!items) return;
+    const targetIdx = direction === 'up' ? questionIdx - 1 : questionIdx + 1;
+    if (targetIdx < 0 || targetIdx >= items.length) return;
+
+    const qA = items[questionIdx];
+    const qB = items[targetIdx];
+
+    // 交换题目序号
+    const updates = [
+      { id: qA.id, questionOrder: qB.question_order },
+      { id: qB.id, questionOrder: qA.question_order },
+    ];
+
+    const res = await questionApi.batchUpdate(updates);
+    if (res.success) {
+      await loadQuestions();
+    } else {
+      alert('移动问题失败: ' + res.error);
+    }
+  };
+
+  // === 添加问题 ===
+
   const handleAddQuestion = async () => {
-    if (!newQuestion.category || !newQuestion.title.trim()) {
-      alert('请选择分类并填写问题标题');
+    if (!addTargetCategory || !newQuestion.title.trim()) {
+      alert('请填写问题标题');
       return;
     }
-
-    const categoryQuestions = questions.filter(q => (q.category || q.section) === newQuestion.category);
+    const categoryQuestions = questions.filter(q => (q.category || q.section) === addTargetCategory);
     const maxOrder = categoryQuestions.length > 0
       ? Math.max(...categoryQuestions.map(q => q.question_order))
       : 0;
 
-    const categoryItem = questions.find(q => (q.category || q.section) === newQuestion.category);
+    const categoryItem = questions.find(q => (q.category || q.section) === addTargetCategory);
 
     const res = await questionApi.create({
-      category: newQuestion.category,
-      section: newQuestion.category,
+      category: addTargetCategory,
+      section: addTargetCategory,
       categoryOrder: categoryItem?.category_order || 1,
       questionOrder: maxOrder + 1,
       title: newQuestion.title.trim(),
@@ -198,22 +227,35 @@ export default function ManagePage() {
 
     if (res.success) {
       setShowAddDialog(false);
-      setNewQuestion({
-        category: '',
-        questionOrder: 1,
-        title: '',
-        question: '',
-        concept: '',
-        example: '',
-        hasRating: true,
-      });
+      setAddTargetCategory('');
+      setNewQuestion({ title: '', question: '', concept: '', example: '', hasRating: true });
       await loadQuestions();
     } else {
       alert('创建问题失败: ' + res.error);
     }
   };
 
-  const categories = Object.keys(groupedQuestions);
+  const handleAddCategory = async () => {
+    const name = prompt('请输入新分类名称');
+    if (!name?.trim()) return;
+
+    const maxOrder = Math.max(0, ...Object.values(categoryOrders));
+    const res = await questionApi.create({
+      category: name.trim(),
+      section: name.trim(),
+      categoryOrder: maxOrder + 1,
+      questionOrder: 1,
+      title: '新问题',
+      question: '请描述...',
+      hasRating: false,
+    });
+
+    if (res.success) {
+      await loadQuestions();
+    } else {
+      alert('创建分类失败: ' + res.error);
+    }
+  };
 
   return (
     <div className="app-container">
@@ -230,6 +272,9 @@ export default function ManagePage() {
         <div className="left-panel">
           <div className="panel-header">
             <h2>问题列表</h2>
+            <button className="btn btn-success btn-small" onClick={handleAddCategory} title="添加分类">
+              + 分类
+            </button>
           </div>
 
           <div className="tree-container">
@@ -238,40 +283,93 @@ export default function ManagePage() {
             ) : categories.length === 0 ? (
               <div className="empty-state">暂无问题数据</div>
             ) : (
-              categories.map((section) => (
+              categories.map((section, catIdx) => (
                 <div key={section} className={`tree-section ${collapsedSections[section] ? 'collapsed' : ''}`}>
-                  <div className="tree-section-header" onClick={() => toggleSection(section)}>
-                    <span className="tree-section-icon">▼</span>
-                    <span>{section}</span>
-                    <span className="section-count">({groupedQuestions[section].length})</span>
+                  <div
+                    className="tree-section-header"
+                    onMouseEnter={() => setHoveredItem(`cat-${section}`)}
+                    onMouseLeave={() => setHoveredItem(null)}
+                  >
+                    <span className="tree-section-icon" onClick={() => toggleSection(section)}>▼</span>
+                    <span className="tree-section-name" onClick={() => toggleSection(section)}>{section}</span>
+                    <span className="section-count" onClick={() => toggleSection(section)}>({groupedQuestions[section].length})</span>
+                    {hoveredItem === `cat-${section}` && (
+                      <span className="cat-actions">
+                        <button
+                          className="action-btn"
+                          title="重命名"
+                          onClick={(e) => { e.stopPropagation(); setRenameOldName(section); setRenameNewName(section); setShowRenameDialog(true); }}
+                        >✎</button>
+                        <button
+                          className="action-btn"
+                          title="上移分类"
+                          disabled={catIdx === 0}
+                          onClick={(e) => { e.stopPropagation(); handleMoveCategory('up', section); }}
+                        >↑</button>
+                        <button
+                          className="action-btn"
+                          title="下移分类"
+                          disabled={catIdx === categories.length - 1}
+                          onClick={(e) => { e.stopPropagation(); handleMoveCategory('down', section); }}
+                        >↓</button>
+                        <button
+                          className="action-btn action-btn-danger"
+                          title="删除分类"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirmAction({ type: 'deleteCategory', payload: section });
+                          }}
+                        >✕</button>
+                      </span>
+                    )}
                   </div>
                   <div className="tree-questions">
-                    {groupedQuestions[section].map((question) => (
+                    {groupedQuestions[section].map((question, qIdx) => (
                       <div
                         key={question.id}
                         className={`question-item ${selectedQuestion?.id === question.id ? 'active' : ''}`}
-                        onClick={() => handleSelectQuestion(question)}
+                        onMouseEnter={() => setHoveredItem(`q-${question.id}`)}
+                        onMouseLeave={() => setHoveredItem(null)}
                       >
-                        <span className="question-number">{question.question_order}.</span>
-                        {question.title}
+                        <span className="question-number" onClick={() => handleSelectQuestion(question)}>
+                          {question.question_order}.
+                        </span>
+                        <span className="question-title" onClick={() => handleSelectQuestion(question)}>
+                          {question.title}
+                        </span>
+                        {hoveredItem === `q-${question.id}` && (
+                          <span className="q-actions">
+                            <button
+                              className="action-btn"
+                              title="上移"
+                              disabled={qIdx === 0}
+                              onClick={() => handleMoveQuestion('up', section, qIdx)}
+                            >↑</button>
+                            <button
+                              className="action-btn"
+                              title="下移"
+                              disabled={qIdx === groupedQuestions[section].length - 1}
+                              onClick={() => handleMoveQuestion('down', section, qIdx)}
+                            >↓</button>
+                            <button
+                              className="action-btn action-btn-danger"
+                              title="删除"
+                              onClick={() => setConfirmAction({ type: 'deleteQuestion', payload: question.id })}
+                            >✕</button>
+                          </span>
+                        )}
                       </div>
                     ))}
+                    <button
+                      className="add-question-inline"
+                      onClick={() => { setAddTargetCategory(section); setShowAddDialog(true); }}
+                    >
+                      + 添加问题
+                    </button>
                   </div>
                 </div>
               ))
             )}
-          </div>
-
-          <div className="tree-footer">
-            <button className="btn btn-primary btn-small" onClick={handleExport}>
-              导出JSON
-            </button>
-            <button className="btn btn-secondary btn-small" onClick={handleImport}>
-              导入JSON
-            </button>
-            <button className="btn btn-success btn-small" onClick={() => { setAddType('question'); setShowAddDialog(true); }}>
-              添加问题
-            </button>
           </div>
         </div>
 
@@ -377,7 +475,7 @@ export default function ManagePage() {
                 </button>
                 <button
                   className="btn btn-danger"
-                  onClick={() => handleDeleteQuestion(editingQuestion.id)}
+                  onClick={() => setConfirmAction({ type: 'deleteQuestion', payload: editingQuestion.id })}
                 >
                   删除问题
                 </button>
@@ -392,93 +490,133 @@ export default function ManagePage() {
         </div>
       </div>
 
-      {/* 添加问题/分类弹窗 */}
+      {/* 添加问题弹窗 */}
       {showAddDialog && (
         <div className="modal" onClick={() => setShowAddDialog(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 500 }}>
-            <h2>{addType === 'category' ? '添加分类' : '添加问题'}</h2>
+            <h2>添加问题 <span style={{ fontSize: '0.8em', color: '#888', fontWeight: 'normal' }}>→ {addTargetCategory}</span></h2>
 
-            {addType === 'category' ? (
-              <div className="form-group" style={{ marginTop: 16 }}>
-                <label>分类名称</label>
+            <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="form-group">
+                <label>问题标题</label>
                 <input
                   type="text"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  placeholder="输入新分类名称"
+                  value={newQuestion.title}
+                  onChange={(e) => setNewQuestion(prev => ({ ...prev, title: e.target.value }))}
+                  placeholder="输入问题标题"
+                  autoFocus
                 />
               </div>
-            ) : (
-              <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="form-group">
+                <label>问题内容</label>
+                <textarea
+                  value={newQuestion.question}
+                  onChange={(e) => setNewQuestion(prev => ({ ...prev, question: e.target.value }))}
+                  rows={2}
+                  placeholder="详细的问题描述"
+                />
+              </div>
+              <div className="form-group">
+                <label>相关概念</label>
+                <textarea
+                  value={newQuestion.concept}
+                  onChange={(e) => setNewQuestion(prev => ({ ...prev, concept: e.target.value }))}
+                  rows={2}
+                  placeholder="概念说明"
+                />
+              </div>
+              <div className="form-group">
+                <label>回答示例</label>
+                <textarea
+                  value={newQuestion.example}
+                  onChange={(e) => setNewQuestion(prev => ({ ...prev, example: e.target.value }))}
+                  rows={2}
+                  placeholder="回答示例"
+                />
+              </div>
+              <div className="form-row">
                 <div className="form-group">
-                  <label>所属分类</label>
+                  <label>需要评分</label>
                   <select
-                    value={newQuestion.category}
-                    onChange={(e) => setNewQuestion(prev => ({ ...prev, category: e.target.value }))}
+                    value={newQuestion.hasRating ? 'true' : 'false'}
+                    onChange={(e) => setNewQuestion(prev => ({ ...prev, hasRating: e.target.value === 'true' }))}
                   >
-                    <option value="">请选择分类</option>
-                    {categories.map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
+                    <option value="true">是</option>
+                    <option value="false">否</option>
                   </select>
                 </div>
-                <div className="form-group">
-                  <label>问题标题</label>
-                  <input
-                    type="text"
-                    value={newQuestion.title}
-                    onChange={(e) => setNewQuestion(prev => ({ ...prev, title: e.target.value }))}
-                    placeholder="输入问题标题"
-                  />
-                </div>
-                <div className="form-group">
-                  <label>问题内容</label>
-                  <textarea
-                    value={newQuestion.question}
-                    onChange={(e) => setNewQuestion(prev => ({ ...prev, question: e.target.value }))}
-                    rows={2}
-                    placeholder="详细的问题描述"
-                  />
-                </div>
-                <div className="form-group">
-                  <label>相关概念</label>
-                  <textarea
-                    value={newQuestion.concept}
-                    onChange={(e) => setNewQuestion(prev => ({ ...prev, concept: e.target.value }))}
-                    rows={2}
-                    placeholder="概念说明"
-                  />
-                </div>
-                <div className="form-group">
-                  <label>回答示例</label>
-                  <textarea
-                    value={newQuestion.example}
-                    onChange={(e) => setNewQuestion(prev => ({ ...prev, example: e.target.value }))}
-                    rows={2}
-                    placeholder="回答示例"
-                  />
-                </div>
-                <div className="form-row">
-                  <div className="form-group">
-                    <label>需要评分</label>
-                    <select
-                      value={newQuestion.hasRating ? 'true' : 'false'}
-                      onChange={(e) => setNewQuestion(prev => ({ ...prev, hasRating: e.target.value === 'true' }))}
-                    >
-                      <option value="true">是</option>
-                      <option value="false">否</option>
-                    </select>
-                  </div>
-                </div>
               </div>
-            )}
+            </div>
 
             <div className="modal-buttons" style={{ marginTop: 16 }}>
               <button className="btn btn-secondary" onClick={() => setShowAddDialog(false)}>
                 取消
               </button>
-              <button className="btn btn-primary" onClick={addType === 'category' ? handleAddCategory : handleAddQuestion}>
+              <button className="btn btn-primary" onClick={handleAddQuestion}>
                 确认添加
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 重命名分类弹窗 */}
+      {showRenameDialog && (
+        <div className="modal" onClick={() => setShowRenameDialog(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400 }}>
+            <h2>重命名分类</h2>
+            <div className="form-group" style={{ marginTop: 16 }}>
+              <label>当前分类名</label>
+              <input type="text" value={renameOldName} disabled style={{ background: '#f5f5f5' }} />
+            </div>
+            <div className="form-group">
+              <label>新分类名</label>
+              <input
+                type="text"
+                value={renameNewName}
+                onChange={(e) => setRenameNewName(e.target.value)}
+                placeholder="输入新的分类名称"
+                autoFocus
+              />
+            </div>
+            <div className="modal-buttons" style={{ marginTop: 16 }}>
+              <button className="btn btn-secondary" onClick={() => setShowRenameDialog(false)}>
+                取消
+              </button>
+              <button className="btn btn-primary" onClick={handleRenameCategory}>
+                确认重命名
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 确认操作弹窗 */}
+      {confirmAction && (
+        <div className="modal" onClick={() => setConfirmAction(null)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 380 }}>
+            <h2>确认操作</h2>
+            <p style={{ marginTop: 12, color: '#555' }}>
+              {confirmAction.type === 'deleteCategory'
+                ? `确定要删除分类"${confirmAction.payload}"及其下所有问题吗？此操作不可撤销。`
+                : `确定要删除这个问题吗？此操作不可撤销。`}
+            </p>
+            <div className="modal-buttons" style={{ marginTop: 16 }}>
+              <button className="btn btn-secondary" onClick={() => setConfirmAction(null)}>
+                取消
+              </button>
+              <button
+                className="btn btn-danger"
+                onClick={async () => {
+                  if (confirmAction.type === 'deleteCategory') {
+                    await handleDeleteCategory(confirmAction.payload as string);
+                  } else if (confirmAction.type === 'deleteQuestion') {
+                    await handleDeleteQuestion(confirmAction.payload as string);
+                  }
+                  setConfirmAction(null);
+                }}
+              >
+                确认删除
               </button>
             </div>
           </div>
@@ -497,12 +635,28 @@ export default function ManagePage() {
         }
 
         .left-panel {
-          width: 280px;
+          width: 320px;
           border-right: 1px solid #e0e0e0;
           display: flex;
           flex-direction: column;
           overflow: hidden;
           flex-shrink: 0;
+        }
+
+        .panel-header {
+          padding: 8px 12px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          border-bottom: 1px solid #e0e0e0;
+          background: #fafafa;
+          flex-shrink: 0;
+        }
+
+        .panel-header h2 {
+          font-size: 0.88rem;
+          margin: 0;
+          color: #333;
         }
 
         .tree-container {
@@ -527,6 +681,7 @@ export default function ManagePage() {
           color: #667eea;
           border-radius: 4px;
           transition: background 0.2s;
+          position: relative;
         }
 
         .tree-section-header:hover {
@@ -538,16 +693,35 @@ export default function ManagePage() {
           width: 12px;
           text-align: center;
           transition: transform 0.2s;
+          flex-shrink: 0;
+          cursor: pointer;
         }
 
         .tree-section.collapsed .tree-section-icon {
           transform: rotate(-90deg);
         }
 
+        .tree-section-name {
+          cursor: pointer;
+          flex: 1;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
         .section-count {
           font-size: 0.72rem;
           color: #999;
           font-weight: normal;
+          cursor: pointer;
+        }
+
+        .cat-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: 2px;
+          margin-left: auto;
+          flex-shrink: 0;
         }
 
         .tree-questions {
@@ -593,15 +767,84 @@ export default function ManagePage() {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
+          flex: 1;
         }
 
-        .tree-footer {
-          padding: 8px;
-          border-top: 1px solid #e0e0e0;
-          display: flex;
-          gap: 6px;
+        .q-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: 1px;
+          margin-left: auto;
           flex-shrink: 0;
-          flex-wrap: wrap;
+        }
+
+        .action-btn {
+          width: 20px;
+          height: 20px;
+          border: none;
+          background: rgba(255, 255, 255, 0.8);
+          border-radius: 3px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 0.7rem;
+          color: #666;
+          transition: all 0.15s;
+          padding: 0;
+          line-height: 1;
+        }
+
+        .action-btn:hover:not(:disabled) {
+          background: #667eea;
+          color: white;
+        }
+
+        .action-btn:disabled {
+          opacity: 0.3;
+          cursor: not-allowed;
+        }
+
+        .action-btn-danger:hover:not(:disabled) {
+          background: #e74c3c;
+          color: white;
+        }
+
+        .question-item.active .action-btn {
+          background: rgba(255, 255, 255, 0.2);
+          color: white;
+        }
+
+        .question-item.active .action-btn:hover:not(:disabled) {
+          background: rgba(255, 255, 255, 0.35);
+          color: white;
+        }
+
+        .question-item.active .action-btn-danger:hover:not(:disabled) {
+          background: #e74c3c;
+          color: white;
+        }
+
+        .add-question-inline {
+          display: block;
+          width: 100%;
+          padding: 4px 8px;
+          margin-top: 4px;
+          margin-bottom: 2px;
+          border: 1px dashed #ccc;
+          border-radius: 4px;
+          background: transparent;
+          color: #999;
+          font-size: 0.75rem;
+          cursor: pointer;
+          transition: all 0.2s;
+          text-align: center;
+        }
+
+        .add-question-inline:hover {
+          border-color: #667eea;
+          color: #667eea;
+          background: rgba(102, 126, 234, 0.05);
         }
 
         .right-panel {

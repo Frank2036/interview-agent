@@ -126,6 +126,26 @@ export const questionApi = {
       body: JSON.stringify({ questions }),
     });
   },
+
+  batchUpdate: (updates: Array<{ id: string; categoryOrder?: number; questionOrder?: number; category?: string; section?: string }>) => {
+    return request<Array<{ id: string; success: boolean }>>('/questions/batch', {
+      method: 'POST',
+      body: JSON.stringify({ updates }),
+    });
+  },
+
+  deleteCategory: (name: string) => {
+    return request<{ message: string }>(`/questions/category?name=${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  renameCategory: (oldName: string, newName: string) => {
+    return request<{ message: string }>('/questions/category', {
+      method: 'PUT',
+      body: JSON.stringify({ oldName, newName }),
+    });
+  },
 };
 
 // 录音API
