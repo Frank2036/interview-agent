@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, createContext, useContext } from 'react';
+import { createPortal } from 'react-dom';
 
 interface AuthContextType {
   authenticated: boolean;
@@ -24,6 +25,11 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,18 +43,36 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
     setLoading(false);
   };
 
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
-      <div className="w-full max-w-sm mx-4">
-        <div className="bg-white rounded-2xl shadow-2xl p-8">
-          <div className="text-center mb-8">
-            <h1 className="text-2xl font-bold text-gray-800">员工访谈调研系统</h1>
-            <p className="text-gray-500 mt-2 text-sm">请输入访问密码</p>
+  if (!mounted) return null;
+
+  return createPortal(
+    <div style={{
+      position: 'fixed',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      zIndex: 99999,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      background: 'rgba(0, 0, 0, 0.5)',
+    }}>
+      <div style={{ width: '100%', maxWidth: 380, margin: '0 16px' }}>
+        <div style={{
+          background: '#fff',
+          borderRadius: 16,
+          boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+          padding: 32,
+        }}>
+          <div style={{ textAlign: 'center', marginBottom: 32 }}>
+            <h1 style={{ fontSize: 24, fontWeight: 700, color: '#1f2937', margin: 0 }}>员工访谈调研系统</h1>
+            <p style={{ color: '#9ca3af', marginTop: 8, fontSize: 14 }}>请输入访问密码</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div>
-              <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="login-password" style={{ display: 'block', fontSize: 14, fontWeight: 500, color: '#374151', marginBottom: 4 }}>
                 访问密码
               </label>
               <input
@@ -59,12 +83,27 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
                 placeholder="请输入密码"
                 required
                 autoFocus
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all text-sm"
+                style={{
+                  width: '100%',
+                  padding: '10px 16px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: 8,
+                  outline: 'none',
+                  fontSize: 14,
+                  transition: 'border-color 0.2s',
+                }}
               />
             </div>
 
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-lg text-sm">
+              <div style={{
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
+                color: '#b91c1c',
+                padding: '10px 16px',
+                borderRadius: 8,
+                fontSize: 14,
+              }}>
                 {error}
               </div>
             )}
@@ -72,8 +111,16 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 text-white font-medium rounded-lg transition-all disabled:opacity-60 disabled:cursor-not-allowed"
               style={{
+                width: '100%',
+                padding: '10px 0',
+                color: '#fff',
+                fontWeight: 500,
+                borderRadius: 8,
+                border: 'none',
+                fontSize: 14,
+                cursor: loading ? 'not-allowed' : 'pointer',
+                opacity: loading ? 0.6 : 1,
                 background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                 boxShadow: '0 4px 15px rgba(102, 126, 234, 0.4)',
               }}
@@ -83,7 +130,8 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
           </form>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -141,7 +189,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={{ authenticated, loading, login, logout }}>
       {children}
-      {/* 未登录时弹出登录弹窗，遮罩整个页面 */}
       {!loading && !authenticated && <LoginModal onLogin={login} />}
     </AuthContext.Provider>
   );
