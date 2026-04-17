@@ -1,10 +1,111 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { interviewApi, audioApi, downloadFile } from '@/lib/api';
+import { interviewApi, downloadFile } from '@/lib/api';
 import { renderMarkdownToHtml } from '@/lib/markdown';
-import type { InterviewRecord, InterviewAudio } from '@/lib/types';
+import type { InterviewRecord } from '@/lib/types';
+
+// === 打分表数据解析 ===
+interface ScoreRow {
+  seq: number;
+  dimension: string;
+  name: string;
+  score: number;
+  level: string;
+  basis: string;
+}
+
+interface ScoreGroup {
+  dimension: string;
+  items: ScoreRow[];
+  avgScore: number;
+}
+
+function parseScoreTable(md: string): { groups: ScoreGroup[]; note: string } {
+  if (!md) return { groups: [], note: '' };
+
+  const rows: ScoreRow[] = [];
+  let note = '';
+
+  // 解析备注
+  const noteMatch = md.match(/###\s*备注[\s\S]*$/);
+  if (noteMatch) {
+    note = noteMatch[0].replace(/^###\s*备注\s*/, '').trim();
+  } else {
+    const blockquoteMatch = md.match(/&gt;\s*\*\*备注\*\*[\s\S]*$/);
+    if (blockquoteMatch) {
+      note = blockquoteMatch[0].replace(/^&gt;\s*\*\*备注\*\*[:：]?\s*/, '').trim();
+    }
+  }
+
+  // 解析表格行
+  const lines = md.split('\n');
+  for (const line of lines) {
+    const cells = line.split('|').map(c => c.trim()).filter(c => c && c !== '---' && !c.match(/^-+$/));
+    if (cells.length >= 5) {
+      const seq = parseInt(cells[0], 10);
+      if (!isNaN(seq) && seq > 0) {
+        const scoreStr = cells[3].trim();
+        const score = parseFloat(scoreStr);
+        rows.push({
+          seq,
+          dimension: cells[1].trim(),
+          name: cells[2].trim(),
+          score: isNaN(score) ? 0 : score,
+          level: cells[4].trim(),
+          basis: cells[5]?.trim() || '',
+        });
+      }
+    }
+  }
+
+  // 按维度分组
+  const groupMap: Record<string, ScoreRow[]> = {};
+  const dimensionOrder: string[] = [];
+  rows.forEach(row => {
+    if (!groupMap[row.dimension]) {
+      groupMap[row.dimension] = [];
+      dimensionOrder.push(row.dimension);
+    }
+    groupMap[row.dimension].push(row);
+  });
+
+  const groups: ScoreGroup[] = dimensionOrder.map(dimension => {
+    const items = groupMap[dimension];
+    const scored = items.filter(i => i.score > 0);
+    const avgScore = scored.length > 0 ? scored.reduce((s, i) => s + i.score, 0) / scored.length : 0;
+    return { dimension, items, avgScore: Math.round(avgScore * 10) / 10 };
+  });
+
+  return { groups, note };
+}
+
+function getScoreColor(score: number): string {
+  if (score >= 4) return '#27ae60';
+  if (score >= 3) return '#2ecc71';
+  if (score >= 2) return '#f39c12';
+  if (score >= 1) return '#e67e22';
+  return '#ccc';
+}
+
+function getScoreBg(score: number): string {
+  if (score >= 4) return '#eafaf1';
+  if (score >= 3) return '#eafaf1';
+  if (score >= 2) return '#fef9e7';
+  if (score >= 1) return '#fdedec';
+  return '#f8f9fa';
+}
+
+// 评分等级简称
+function getLevelShort(score: number): string {
+  if (score >= 5) return '专家';
+  if (score >= 4) return '熟练';
+  if (score >= 3) return '应用';
+  if (score >= 2) return '了解';
+  if (score >= 1) return '未知';
+  return '-';
+}
 
 export default function RecordsPage() {
   const [records, setRecords] = useState<InterviewRecord[]>([]);
@@ -19,10 +120,12 @@ export default function RecordsPage() {
   const [editContent, setEditContent] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  // 搜索筛选
-  const [searchEmployee, setSearchEmployee] = useState('');
-  const [searchDepartment, setSearchDepartment] = useState('');
-  const [searchDate, setSearchDate] = useState('');
+  // 搜索 - 使用输入缓存+回车确认模式
+  const [searchInput, setSearchInput] = useState({ employee: '', department: '', date: '' });
+  const [searchActive, setSearchActive] = useState({ employee: '', department: '', date: '' });
+
+  // 打分表折叠状态
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const loadRecords = useCallback(async () => {
     setIsLoading(true);
@@ -40,13 +143,26 @@ export default function RecordsPage() {
 
   useEffect(() => {
     const filtered = records.filter((record) => {
-      const matchEmployee = !searchEmployee || record.employee_name.toLowerCase().includes(searchEmployee.toLowerCase());
-      const matchDepartment = !searchDepartment || record.department.toLowerCase().includes(searchDepartment.toLowerCase());
-      const matchDate = !searchDate || record.interview_date === searchDate;
+      const matchEmployee = !searchActive.employee || record.employee_name.toLowerCase().includes(searchActive.employee.toLowerCase());
+      const matchDepartment = !searchActive.department || record.department.toLowerCase().includes(searchActive.department.toLowerCase());
+      const matchDate = !searchActive.date || record.interview_date === searchActive.date;
       return matchEmployee && matchDepartment && matchDate;
     });
     setFilteredRecords(filtered);
-  }, [records, searchEmployee, searchDepartment, searchDate]);
+  }, [records, searchActive]);
+
+  // 回车确认搜索
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, field: 'employee' | 'department' | 'date') => {
+    if (e.key === 'Enter') {
+      setSearchActive(prev => ({ ...prev, [field]: searchInput[field] }));
+    }
+  };
+
+  // 日期直接生效
+  const handleDateChange = (value: string) => {
+    setSearchInput(prev => ({ ...prev, date: value }));
+    setSearchActive(prev => ({ ...prev, date: value }));
+  };
 
   const handleDelete = async (id: string) => {
     if (!confirm('确定要删除这条访谈记录吗？')) return;
@@ -64,6 +180,7 @@ export default function RecordsPage() {
     setPreviewType(type);
     setIsEditing(false);
     setEditContent('');
+    setCollapsedGroups({});
     setShowPreview(true);
   };
 
@@ -84,6 +201,7 @@ export default function RecordsPage() {
       : (record.score_table_md || '');
     setEditContent(content);
     setIsEditing(true);
+    setCollapsedGroups({});
     setShowPreview(true);
   };
 
@@ -125,7 +243,6 @@ export default function RecordsPage() {
     }
   };
 
-  // 下载录音文件
   const handleDownloadAudio = async (url: string, fileName: string) => {
     try {
       const response = await fetch(url);
@@ -141,6 +258,16 @@ export default function RecordsPage() {
     }
   };
 
+  const toggleGroup = (dimension: string) => {
+    setCollapsedGroups(prev => ({ ...prev, [dimension]: !prev[dimension] }));
+  };
+
+  // 解析打分表数据
+  const scoreData = useMemo(() => {
+    if (!selectedRecord || previewType !== 'score') return null;
+    return parseScoreTable(selectedRecord.score_table_md || '');
+  }, [selectedRecord, previewType]);
+
   return (
     <div className="records-page">
       <header className="records-page-header">
@@ -151,22 +278,24 @@ export default function RecordsPage() {
         <div className="header-filters">
           <input
             type="text"
-            value={searchEmployee}
-            onChange={(e) => setSearchEmployee(e.target.value)}
-            placeholder="姓名"
+            value={searchInput.employee}
+            onChange={(e) => setSearchInput(prev => ({ ...prev, employee: e.target.value }))}
+            onKeyDown={(e) => handleSearchKeyDown(e, 'employee')}
+            placeholder="姓名 (回车搜索)"
             className="filter-input"
           />
           <input
             type="text"
-            value={searchDepartment}
-            onChange={(e) => setSearchDepartment(e.target.value)}
-            placeholder="部门"
+            value={searchInput.department}
+            onChange={(e) => setSearchInput(prev => ({ ...prev, department: e.target.value }))}
+            onKeyDown={(e) => handleSearchKeyDown(e, 'department')}
+            placeholder="部门 (回车搜索)"
             className="filter-input"
           />
           <input
             type="date"
-            value={searchDate}
-            onChange={(e) => setSearchDate(e.target.value)}
+            value={searchInput.date}
+            onChange={(e) => handleDateChange(e.target.value)}
             className="filter-input"
           />
         </div>
@@ -208,21 +337,8 @@ export default function RecordsPage() {
                   <td>
                     {record.audio_zip_path && record.audio_public_url ? (
                       <div className="action-links">
-                        <a
-                          href={record.audio_public_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="link-btn"
-                        >
-                          播放
-                        </a>
-                        <button
-                          type="button"
-                          className="link-btn"
-                          onClick={() => handleDownloadAudio(record.audio_public_url!, `${record.employee_name}_${record.interview_date}_完整录音.webm`)}
-                        >
-                          下载
-                        </button>
+                        <a href={record.audio_public_url} target="_blank" rel="noopener noreferrer" className="link-btn">播放</a>
+                        <button type="button" className="link-btn" onClick={() => handleDownloadAudio(record.audio_public_url!, `${record.employee_name}_${record.interview_date}_完整录音.webm`)}>下载</button>
                       </div>
                     ) : (
                       <span className="text-muted">-</span>
@@ -282,7 +398,74 @@ export default function RecordsPage() {
                   placeholder="请输入内容..."
                 />
               </div>
+            ) : previewType === 'score' && scoreData && scoreData.groups.length > 0 ? (
+              /* 打分表 - 结构化分组展示 */
+              <div className="preview-dialog-body score-table-view">
+                {/* 评分概览 */}
+                <div className="score-overview">
+                  {scoreData.groups.filter(g => g.avgScore > 0).map(g => (
+                    <div key={g.dimension} className="overview-item" style={{ borderLeftColor: getScoreColor(g.avgScore) }}>
+                      <div className="overview-label">{g.dimension}</div>
+                      <div className="overview-score" style={{ color: getScoreColor(g.avgScore) }}>
+                        {g.avgScore}
+                      </div>
+                      <div className="overview-level">{getLevelShort(g.avgScore)}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* 按维度分组 */}
+                {scoreData.groups.map(group => (
+                  <div key={group.dimension} className="score-group">
+                    <div
+                      className="score-group-header"
+                      onClick={() => toggleGroup(group.dimension)}
+                    >
+                      <span className="group-arrow">{collapsedGroups[group.dimension] ? '▸' : '▾'}</span>
+                      <span className="group-name">{group.dimension}</span>
+                      <span className="group-avg" style={{ color: getScoreColor(group.avgScore) }}>
+                        {group.avgScore > 0 ? `${group.avgScore}分` : '未评'}
+                      </span>
+                      <span className="group-count">{group.items.length}项</span>
+                    </div>
+                    {!collapsedGroups[group.dimension] && (
+                      <div className="score-group-body">
+                        {group.items.map(item => (
+                          <div
+                            key={item.seq}
+                            className="score-row"
+                            style={{ background: item.score > 0 ? getScoreBg(item.score) : '#f8f9fa' }}
+                          >
+                            <div className="score-row-main">
+                              <span className="score-name">{item.name}</span>
+                              <span
+                                className="score-badge"
+                                style={{
+                                  background: item.score > 0 ? getScoreColor(item.score) : '#ddd',
+                                  color: item.score > 0 ? '#fff' : '#999',
+                                }}
+                              >
+                                {item.score > 0 ? item.score : '-'}
+                              </span>
+                              <span className="score-level">{item.level}</span>
+                            </div>
+                            {item.basis && item.score > 0 && (
+                              <div className="score-basis">{item.basis}</div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {/* 备注 */}
+                {scoreData.note && (
+                  <div className="score-note">{scoreData.note}</div>
+                )}
+              </div>
             ) : (
+              /* 纪要 - Markdown渲染 */
               <div className="preview-dialog-body">
                 <div
                   dangerouslySetInnerHTML={{

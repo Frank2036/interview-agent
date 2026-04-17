@@ -950,6 +950,159 @@ body {
   cursor: not-allowed;
 }
 
+/* === 打分表结构化展示 === */
+.score-table-view {
+  padding: 16px 20px;
+}
+
+/* 评分概览 */
+.score-overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #eee;
+}
+
+.overview-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: #f8f9fa;
+  border-left: 3px solid;
+  font-size: 0.82rem;
+}
+
+.overview-label {
+  color: #555;
+  font-weight: 500;
+}
+
+.overview-score {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.overview-level {
+  color: #999;
+  font-size: 0.75rem;
+}
+
+/* 按维度分组 */
+.score-group {
+  margin-bottom: 12px;
+  border: 1px solid #eef0f5;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.score-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #f8f9fc;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.score-group-header:hover {
+  background: #eef1f8;
+}
+
+.group-arrow {
+  font-size: 0.7rem;
+  color: #999;
+  width: 12px;
+  flex-shrink: 0;
+}
+
+.group-name {
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: #2c3e50;
+  flex: 1;
+}
+
+.group-avg {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.group-count {
+  font-size: 0.72rem;
+  color: #aaa;
+}
+
+.score-group-body {
+  padding: 4px 0;
+}
+
+/* 每项评分 */
+.score-row {
+  padding: 8px 14px;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.score-row:last-child {
+  border-bottom: none;
+}
+
+.score-row-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.score-name {
+  font-size: 0.85rem;
+  color: #333;
+  font-weight: 500;
+  flex: 1;
+}
+
+.score-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+.score-level {
+  font-size: 0.75rem;
+  color: #888;
+  min-width: 40px;
+}
+
+.score-basis {
+  margin-top: 4px;
+  padding-left: 0;
+  font-size: 0.78rem;
+  color: #777;
+  line-height: 1.5;
+}
+
+/* 备注区域 */
+.score-note {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: #f8f9fa;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  color: #888;
+  line-height: 1.5;
+  border-left: 3px solid #ddd;
+}
+
 /* Markdown预览渲染 */
 .markdown-preview {
   font-size: 0.85rem;
