@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { interviewApi, downloadFile } from '@/lib/api';
 import { renderMarkdownToHtml } from '@/lib/markdown';
+import { useAuth } from '@/hooks/use-auth';
 import type { InterviewRecord } from '@/lib/types';
 
 // === 打分表数据解析 ===
@@ -108,6 +109,7 @@ function getLevelShort(score: number): string {
 }
 
 export default function RecordsPage() {
+  const { authenticated } = useAuth();
   const [records, setRecords] = useState<InterviewRecord[]>([]);
   const [filteredRecords, setFilteredRecords] = useState<InterviewRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -139,7 +141,7 @@ export default function RecordsPage() {
     }
   }, []);
 
-  useEffect(() => { loadRecords(); }, [loadRecords]);
+  useEffect(() => { if (authenticated) loadRecords(); }, [loadRecords, authenticated]);
 
   useEffect(() => {
     const filtered = records.filter((record) => {

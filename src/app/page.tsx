@@ -23,7 +23,7 @@ const INITIAL_FORM = {
 };
 
 export default function InterviewPage() {
-  const { logout } = useAuth();
+  const { authenticated, loading: authLoading, logout } = useAuth();
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [currentRecord, setCurrentRecord] = useState<InterviewRecord | null>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -54,8 +54,10 @@ export default function InterviewPage() {
   }, []);
 
   useEffect(() => {
-    loadQuestions();
-  }, [loadQuestions]);
+    if (authenticated) {
+      loadQuestions();
+    }
+  }, [loadQuestions, authenticated]);
 
   const currentQuestion = questions[currentQuestionIndex];
 
