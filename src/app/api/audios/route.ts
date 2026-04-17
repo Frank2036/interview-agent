@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
+// Next.js App Router 请求体大小限制（默认 1MB，录音文件需要更大）
+export const config = {
+  api: {
+    bodyParser: {
+      sizeLimit: '50mb',
+    },
+  },
+};
+
 // 文件大小限制: 100MB
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 

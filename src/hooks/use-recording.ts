@@ -69,7 +69,7 @@ export function useRecording(): UseRecordingReturn {
       // 统一使用 onstop 回调
       mediaRecorder.onstop = handleRecorderStop;
 
-      mediaRecorder.start();
+      mediaRecorder.start(5000); // 每5秒触发一次 ondataavailable，避免长时间录音内存暴涨
       setIsRecording(true);
       setRecordingTime(0);
       setAudioError(null);
