@@ -209,6 +209,7 @@ export default function InterviewPage() {
       const res = await fetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({
           recordId: currentRecord.id,
           useAudio: !!audioBlobRef.current,

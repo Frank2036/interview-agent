@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyAuthToken } from '@/lib/auth';
 
 // 不需要登录就能访问的 API 路径
 const PUBLIC_API_PATHS = ['/api/auth'];
@@ -22,10 +21,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 检查 auth token cookie
+  // 检查 auth token cookie 是否存在
+  // 注意：HMAC 签名验证在 /api/auth/session 端点（Node.js Runtime）中完成
+  // middleware 运行在 Edge Runtime，仅做 cookie 存在性检查以保证兼容性
   const token = request.cookies.get('app-auth-token')?.value;
 
-  if (!token || !(await verifyAuthToken(token))) {
+  if (!token) {
     return NextResponse.json({ error: '未登录' }, { status: 401 });
   }
 
