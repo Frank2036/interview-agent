@@ -5,7 +5,6 @@ import {
   isIpLocked,
   recordFailedAttempt,
   clearFailedAttempts,
-  getCookieOptions,
 } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
@@ -36,14 +35,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '密码错误' }, { status: 401 });
     }
 
-    // 登录成功
+    // 登录成功：返回 token，由前端存储到 localStorage
     clearFailedAttempts(ip);
     const token = await generateAuthToken();
 
-    const response = NextResponse.json({ success: true });
-    response.cookies.set('app-auth-token', token, getCookieOptions(request));
-
-    return response;
+    return NextResponse.json({ success: true, token });
   } catch (err) {
     console.error('[Auth] 登录异常:', err);
     return NextResponse.json({ success: false, error: '登录失败，请重试' }, { status: 500 });

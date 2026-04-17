@@ -202,9 +202,13 @@ export default function InterviewPage() {
       await interviewApi.update(currentRecord.id, { answers });
 
       // 调用生成API (SSE流式)
+      const token = localStorage.getItem('interview_auth_token');
       const res = await fetch('/api/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           recordId: currentRecord.id,
           useAudio: !!audioBlobRef.current,

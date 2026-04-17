@@ -21,10 +21,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 检查 auth token cookie 是否存在
-  // 注意：HMAC 签名验证在各 API Route 中完成（Node.js Runtime）
-  // middleware 运行在 Edge Runtime，仅做 cookie 存在性检查以保证兼容性
-  const token = request.cookies.get('app-auth-token')?.value;
+  // 从 Authorization header 获取 token
+  const authHeader = request.headers.get('authorization');
+  const token = authHeader?.replace('Bearer ', '');
 
   if (!token) {
     return NextResponse.json({ error: '未登录', code: 'UNAUTHORIZED' }, { status: 401 });

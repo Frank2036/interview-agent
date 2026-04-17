@@ -104,17 +104,6 @@ export function clearFailedAttempts(ip: string): void {
   failedAttempts.delete(ip);
 }
 
-// Cookie 配置辅助：根据请求协议自动判断 Secure/SameSite
-export function getCookieOptions(request: Request) {
-  const isSecure = request.headers.get('x-forwarded-proto') === 'https'
-    || new URL(request.url).protocol === 'https:'
-    || process.env.NODE_ENV === 'production';
-
-  return {
-    httpOnly: true,
-    secure: isSecure,
-    sameSite: isSecure ? 'none' as const : 'lax' as const,
-    path: '/',
-    maxAge: 60 * 60 * 24 * 7, // 7 天
-  };
-}
+// localStorage token 管理常量
+// 注意：此常量仅供前端使用，单独导出避免影响 Fast Refresh
+export const AUTH_TOKEN_KEY = 'interview_auth_token';

@@ -9,8 +9,25 @@ import type {
   UpdateQuestionRequest,
   GenerateResult,
 } from './types';
+import { AUTH_TOKEN_KEY } from './auth';
 
 const API_BASE = '/api';
+
+// 获取当前 token
+function getAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(AUTH_TOKEN_KEY);
+}
+
+// 构建带认证的 headers
+function authHeaders(customHeaders?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...customHeaders };
+  const token = getAuthToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
 
 // 通用请求函数
 async function request<T>(
@@ -20,17 +37,19 @@ async function request<T>(
   try {
     const isFormData = options.body instanceof FormData;
 
+    const headers = isFormData
+      ? authHeaders()  // FormData 不设 Content-Type，浏览器自动处理
+      : authHeaders({ 'Content-Type': 'application/json', ...(options.headers as Record<string, string>) });
+
     const response = await fetch(`${API_BASE}${endpoint}`, {
-      credentials: 'same-origin',
-      headers: isFormData
-        ? {}  // FormData 不设 Content-Type，浏览器自动处理
-        : { 'Content-Type': 'application/json', ...options.headers },
       ...options,
+      headers,
     });
 
-    // 401 未登录：触发全局事件，弹出登录框
+    // 401 未登录：清除 token 并触发登录弹窗
     if (response.status === 401) {
       if (typeof window !== 'undefined') {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
         window.dispatchEvent(new CustomEvent('auth:unauthorized'));
       }
       return { success: false, error: '未登录，请重新输入密码' };
@@ -165,14 +184,17 @@ export const audioApi = {
     formData.append('recordId', recordId);
     formData.append('questionId', questionId);
 
+    const headers = authHeaders();
+
     const response = await fetch(`${API_BASE}/audios`, {
       method: 'POST',
-      credentials: 'same-origin',
+      headers,
       body: formData,
     });
 
     if (response.status === 401) {
       if (typeof window !== 'undefined') {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
         window.dispatchEvent(new CustomEvent('auth:unauthorized'));
       }
       return { success: false, error: '未登录，请重新输入密码' };

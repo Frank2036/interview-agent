@@ -2,23 +2,40 @@
 
 import { useState, useEffect, useCallback, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
+import { AUTH_TOKEN_KEY } from '@/lib/auth';
 
 interface AuthContextType {
   authenticated: boolean;
   loading: boolean;
   login: (password: string) => Promise<{ success: boolean; error?: string }>;
-  logout: () => Promise<void>;
+  logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
   authenticated: false,
   loading: true,
   login: async () => ({ success: false }),
-  logout: async () => {},
+  logout: () => {},
 });
 
 export function useAuth() {
   return useContext(AuthContext);
+}
+
+// 获取 localStorage 中的 token
+function getStoredToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(AUTH_TOKEN_KEY);
+}
+
+// 存储 token 到 localStorage
+function setStoredToken(token: string): void {
+  localStorage.setItem(AUTH_TOKEN_KEY, token);
+}
+
+// 清除 localStorage 中的 token
+function clearStoredToken(): void {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
 }
 
 function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ success: boolean; error?: string }> }) {
@@ -139,29 +156,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const fetchSession = useCallback(async () => {
-    try {
-      const res = await fetch('/api/auth/session', { credentials: 'same-origin' });
-      if (res.ok) {
-        const data = await res.json();
-        setAuthenticated(!!data.authenticated);
-      } else {
-        setAuthenticated(false);
-      }
-    } catch {
-      setAuthenticated(false);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  // 初始化：检查 localStorage 中是否有有效 token
   useEffect(() => {
-    fetchSession();
-  }, [fetchSession]);
+    const token = getStoredToken();
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    // 向后端验证 token 有效性
+    fetch('/api/auth/session', {
+      headers: { 'Authorization': `Bearer ${token}` },
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.authenticated) {
+          setAuthenticated(true);
+        } else {
+          clearStoredToken();
+        }
+      })
+      .catch(() => {
+        clearStoredToken();
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   // 监听 API 401 事件，自动注销并弹出登录框
   useEffect(() => {
     const handleUnauthorized = () => {
+      clearStoredToken();
       setAuthenticated(false);
     };
     window.addEventListener('auth:unauthorized', handleUnauthorized);
@@ -175,11 +198,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
         body: JSON.stringify({ password: pwd }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (data.success && data.token) {
+        setStoredToken(data.token);
         setAuthenticated(true);
         return { success: true };
       }
@@ -189,12 +212,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const logout = useCallback(async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-    } catch {
-      // ignore
-    }
+  const logout = useCallback(() => {
+    clearStoredToken();
     setAuthenticated(false);
   }, []);
 
