@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  experimental: {
+    // 增大请求体大小限制，支持大文件（录音）上传
+    proxyClientMaxBodySize: '100mb',
+  },
 };
 
 export default nextConfig;

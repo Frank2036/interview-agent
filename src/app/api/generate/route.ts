@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
+import { LLMClient, ASRClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 // 评分标准定义
@@ -160,11 +160,6 @@ export async function POST(request: NextRequest) {
     // 动态构建问题清单
     const questionsContext = buildQuestionsContext(questions);
 
-    // 使用LLM生成更专业的访谈纪要（流式）
-    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
-    const config = new Config();
-    const llmClient = new LLMClient(config, customHeaders);
-
     // 构建回答摘要
     let answersSummary = '';
     Object.entries(categories).forEach(([category, data]) => {
@@ -184,59 +179,103 @@ export async function POST(request: NextRequest) {
       });
     });
 
+    // === ASR 转写录音 ===
+    let audioTranscription = '';
+    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
+    const config = new Config();
+
+    // 收集所有可用的录音 URL（完整录音 + 逐题录音）
+    const audioUrls: Array<{ url: string; label: string }> = [];
+
+    // 1. 完整录音
+    if (record.audio_zip_path) {
+      const { data: urlData } = client.storage
+        .from('interview-audios')
+        .getPublicUrl(record.audio_zip_path);
+      if (urlData?.publicUrl) {
+        audioUrls.push({ url: urlData.publicUrl, label: '完整访谈录音' });
+      }
+    }
+
+    // 2. 逐题录音
+    if (audios && audios.length > 0) {
+      audios.forEach((audio: { storage_path: string; question_id: string }) => {
+        const { data: urlData } = client.storage
+          .from('interview-audios')
+          .getPublicUrl(audio.storage_path);
+        if (urlData?.publicUrl) {
+          const matchedQuestion = questions.find((q: { id: string }) => q.id === audio.question_id);
+          const label = matchedQuestion ? `问题${matchedQuestion.question_order}.${matchedQuestion.title}` : '录音';
+          audioUrls.push({ url: urlData.publicUrl, label });
+        }
+      });
+    }
+
+    // 逐个调用 ASR 转写
+    if (audioUrls.length > 0) {
+      const asrClient = new ASRClient(config, customHeaders);
+      const transcriptionParts: string[] = [];
+
+      for (const audio of audioUrls) {
+        try {
+          const result = await asrClient.recognize({
+            uid: recordId,
+            url: audio.url,
+          });
+          if (result.text?.trim()) {
+            transcriptionParts.push(`【${audio.label}】\n${result.text.trim()}`);
+          }
+        } catch (asrError) {
+          console.warn(`ASR转写失败 [${audio.label}]:`, asrError);
+          // 转写失败不影响后续流程，跳过该段
+        }
+      }
+
+      if (transcriptionParts.length > 0) {
+        audioTranscription = `\n## 访谈录音转写内容\n\n以下是根据访谈录音自动转写的文字内容：\n\n${transcriptionParts.join('\n\n')}\n`;
+      }
+    }
+
+    // 使用LLM生成更专业的访谈纪要（流式）
+    const llmClient = new LLMClient(config, customHeaders);
+
     const systemPrompt = `你是一位专业的企业人才评估顾问，负责根据员工访谈记录生成专业的访谈纪要。请严格按照以下要求：
 
-1. 分析访谈内容，提炼员工的核心能力和专业水平
+1. 深入分析访谈内容，提炼员工的核心能力和专业水平
 2. 识别员工的优势领域和改进空间
 3. 基于评分标准给出客观评价
 4. 生成结构清晰、专业规范的访谈纪要
 5. 访谈纪要应包含：
    - 员工基本信息
    - 核心能力评估（按技术能力维度分类）
+   - 各维度的详细分析（结合访谈中的具体事例和描述）
    - 优势与亮点
    - 待提升领域
    - 发展建议
+6. 如果提供了录音转写内容，务必结合转写中的具体细节进行深入分析，不要遗漏重要信息
+7. 纪要应详实完整，每个能力维度都应有具体的分析和评价
 
 请直接输出Markdown格式的访谈纪要，不要包含任何解释性文字。`;
 
-    const userPrompt = useAudio && audios && audios.length > 0
-      ? `请根据以下员工访谈录音和记录分析，生成专业的访谈纪要。
+    const userPrompt = `请根据以下员工访谈数据生成专业的访谈纪要。
 
 员工信息：
 - 姓名：${record.employee_name}
 - 部门：${record.department}
 - 职位：${record.position}
 - 访谈日期：${record.interview_date}
-
-访谈录音数量：${audios.length}个
-访谈问题清单：
-${questionsContext}
-
-员工访谈回答摘要：
-${answersSummary}
-
-评分汇总：
-${scoreSection}
-
-请基于以上信息，生成一份完整的访谈纪要。如果录音包含更多细节信息，请结合录音内容进行综合分析。`
-      : `请根据以下员工访谈记录生成专业的访谈纪要：
-
-员工信息：
-- 姓名：${record.employee_name}
-- 部门：${record.department}
-- 职位：${record.position}
-- 访谈日期：${record.interview_date}
+${record.interviewer ? `- 访谈人：${record.interviewer}` : ''}
 
 访谈问题清单：
 ${questionsContext}
 
 员工访谈回答摘要：
 ${answersSummary}
-
+${audioTranscription}
 评分汇总：
 ${scoreSection}
 
-请生成一份完整的访谈纪要，突出员工的技术能力水平、专业经验和未来发展方向。`;
+请基于以上信息，生成一份详实完整的访谈纪要。${audioTranscription ? '请务必结合录音转写内容中的具体细节进行深入分析，确保纪要涵盖访谈中的所有重要信息。' : '请结合已有信息尽可能详实地分析。'}`;
 
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
       { role: 'system', content: systemPrompt },
