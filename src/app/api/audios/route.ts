@@ -28,8 +28,11 @@ export async function POST(request: NextRequest) {
     const questionId = formData.get('questionId') as string;
 
     if (!file || !recordId || !questionId) {
+      console.warn('[Audio] 上传参数缺失');
       return NextResponse.json({ success: false, error: '缺少必要参数' }, { status: 400 });
     }
+
+    console.info(`[Audio] 收到上传请求 | recordId: ${recordId} | questionId: ${questionId} | 文件: ${file.name} | 大小: ${(file.size / 1024 / 1024).toFixed(2)}MB | 类型: ${file.type}`);
 
     // 校验 recordId 格式
     if (!UUID_REGEX.test(recordId)) {
@@ -43,11 +46,13 @@ export async function POST(request: NextRequest) {
 
     // 文件大小校验
     if (file.size > MAX_FILE_SIZE) {
+      console.error(`[Audio] 文件超限 | 大小: ${(file.size / 1024 / 1024).toFixed(2)}MB | 限制: 100MB`);
       return NextResponse.json({ success: false, error: '文件大小超过100MB限制' }, { status: 400 });
     }
 
     // 文件类型校验（宽松：允许空类型或常见音频类型）
     if (file.type && !ALLOWED_AUDIO_TYPES.includes(file.type) && !file.type.startsWith('audio/')) {
+      console.error(`[Audio] 不支持的格式: ${file.type}`);
       return NextResponse.json({ success: false, error: '不支持的音频格式' }, { status: 400 });
     }
 
@@ -62,6 +67,8 @@ export async function POST(request: NextRequest) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
+    console.info(`[Audio] 开始上传到Supabase | path: ${storagePath}`);
+
     // 上传到Supabase Storage
     const { error: uploadError } = await client.storage
       .from('interview-audios')
@@ -70,7 +77,12 @@ export async function POST(request: NextRequest) {
         upsert: true,
       });
 
-    if (uploadError) throw new Error(`上传文件失败: ${uploadError.message}`);
+    if (uploadError) {
+      console.error('[Audio] Supabase上传失败:', uploadError.message);
+      throw new Error(`上传文件失败: ${uploadError.message}`);
+    }
+
+    console.info(`[Audio] Supabase上传成功 | path: ${storagePath}`);
 
     // 获取签名URL
     const { data: signData, error: signError } = await client.storage
@@ -78,7 +90,7 @@ export async function POST(request: NextRequest) {
       .createSignedUrl(storagePath, 3600);
     const signedUrl = signData?.signedUrl || null;
     if (signError) {
-      console.error('生成签名URL失败:', signError.message);
+      console.error('[Audio] 生成签名URL失败:', signError.message);
     }
 
     // 完整录音（questionId='complete'）存到 record 的 audio_zip_path 字段
@@ -88,7 +100,12 @@ export async function POST(request: NextRequest) {
         .update({ audio_zip_path: storagePath, updated_at: new Date().toISOString() })
         .eq('id', recordId);
 
-      if (updateError) throw new Error(`保存录音路径失败: ${updateError.message}`);
+      if (updateError) {
+        console.error('[Audio] 更新audio_zip_path失败:', updateError.message);
+        throw new Error(`保存录音路径失败: ${updateError.message}`);
+      }
+
+      console.info(`[Audio] 完整录音上传完成 | recordId: ${recordId} | path: ${storagePath}`);
 
       return NextResponse.json({
         success: true,
@@ -112,7 +129,12 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
 
-    if (dbError) throw new Error(`保存录音记录失败: ${dbError.message}`);
+    if (dbError) {
+      console.error('[Audio] 保存录音记录失败:', dbError.message);
+      throw new Error(`保存录音记录失败: ${dbError.message}`);
+    }
+
+    console.info(`[Audio] 逐题录音上传完成 | recordId: ${recordId} | questionId: ${questionId} | audioId: ${audioData.id}`);
 
     return NextResponse.json({
       success: true,
@@ -124,7 +146,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('上传录音失败:', error);
+    console.error('[Audio] 上传异常:', error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });
   }
 }

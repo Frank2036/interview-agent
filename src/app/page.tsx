@@ -96,10 +96,14 @@ export default function InterviewPage() {
     }
 
     // 尝试开始录音
+    console.info(`[Interview] 开始调研 | 员工: ${formData.employeeName} | 部门: ${formData.department}`);
     const recordingStarted = await recording.start();
 
     if (!recordingStarted) {
+      console.error('[Interview] 录音启动失败，本次访谈将无录音');
       alert('录音启动失败（可能未授权麦克风），本次访谈将无录音，但仍可继续');
+    } else {
+      console.info('[Interview] 录音已启动');
     }
 
     setIsInterviewStarted(true);
@@ -121,14 +125,21 @@ export default function InterviewPage() {
   };
 
   const handleEndInterview = async () => {
+    console.info('[Interview] 结束调研，准备保存录音数据');
     // 无论 isRecording 状态如何，都尝试获取录音数据
     // 长时间录音时 MediaRecorder 可能中途停止，但 audioChunks 中仍有数据
     if (recording.isRecording) {
       const blob = await recording.stop();
       audioBlobRef.current = blob;
+      if (blob) {
+        console.info(`[Interview] 录音停止成功 | size: ${(blob.size / 1024 / 1024).toFixed(2)}MB`);
+      } else {
+        console.error('[Interview] 录音停止后blob为null');
+      }
     } else if (recording.audioBlob) {
       // MediaRecorder 中途停止了，但已有录音数据
       audioBlobRef.current = recording.audioBlob;
+      console.info(`[Interview] 录音曾中途停止，使用已有数据 | size: ${(recording.audioBlob.size / 1024 / 1024).toFixed(2)}MB`);
     } else {
       // 检查是否录音从未启动
       console.warn('[Interview] 结束访谈时无录音数据，isRecording=false, audioBlob=null');
@@ -203,9 +214,12 @@ export default function InterviewPage() {
       if (audioBlob && audioBlob.size > 0) {
         const fileName = `${formData.employeeName}_${formData.interviewDate}_完整录音.webm`;
         const file = new File([audioBlob], fileName, { type: 'audio/webm' });
+        console.info(`[Interview] 上传录音 | 文件: ${fileName} | 大小: ${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`);
         const uploadResult = await audioApi.upload(file, currentRecord.id, 'complete');
         if (!uploadResult.success) {
           console.error('[Interview] 录音上传失败:', uploadResult.error);
+        } else {
+          console.info('[Interview] 录音上传成功');
         }
       } else if (recording.isRecording || recording.audioError) {
         console.warn('[Interview] 无录音数据可供上传，录音可能未成功启动');
