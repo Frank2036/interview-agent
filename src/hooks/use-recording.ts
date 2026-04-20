@@ -68,6 +68,18 @@ export function useRecording(): UseRecordingReturn {
 
       // 统一使用 onstop 回调
       mediaRecorder.onstop = handleRecorderStop;
+      // 监听录音意外错误，保留已有数据
+      mediaRecorder.onerror = (event: Event) => {
+        const errorEvent = event as ErrorEvent;
+        console.error('[Recording] MediaRecorder 错误:', errorEvent.error || errorEvent.message);
+        if (audioChunksRef.current.length > 0) {
+          handleRecorderStop();
+        } else {
+          setIsRecording(false);
+          setAudioError('录音过程中出错');
+          cleanupStream();
+        }
+      };
 
       mediaRecorder.start(5000); // 每5秒触发一次 ondataavailable，避免长时间录音内存暴涨
       setIsRecording(true);

@@ -121,9 +121,17 @@ export default function InterviewPage() {
   };
 
   const handleEndInterview = async () => {
+    // 无论 isRecording 状态如何，都尝试获取录音数据
+    // 长时间录音时 MediaRecorder 可能中途停止，但 audioChunks 中仍有数据
     if (recording.isRecording) {
       const blob = await recording.stop();
       audioBlobRef.current = blob;
+    } else if (recording.audioBlob) {
+      // MediaRecorder 中途停止了，但已有录音数据
+      audioBlobRef.current = recording.audioBlob;
+    } else {
+      // 检查是否录音从未启动
+      console.warn('[Interview] 结束访谈时无录音数据，isRecording=false, audioBlob=null');
     }
     setShowCompleteModal(true);
   };
