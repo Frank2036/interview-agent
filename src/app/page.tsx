@@ -99,7 +99,7 @@ export default function InterviewPage() {
     const recordingStarted = await recording.start();
 
     if (!recordingStarted) {
-      // 录音失败，但不阻止访谈继续
+      alert('录音启动失败（可能未授权麦克风），本次访谈将无录音，但仍可继续');
     }
 
     setIsInterviewStarted(true);
@@ -195,7 +195,12 @@ export default function InterviewPage() {
       if (audioBlob && audioBlob.size > 0) {
         const fileName = `${formData.employeeName}_${formData.interviewDate}_完整录音.webm`;
         const file = new File([audioBlob], fileName, { type: 'audio/webm' });
-        await audioApi.upload(file, currentRecord.id, 'complete');
+        const uploadResult = await audioApi.upload(file, currentRecord.id, 'complete');
+        if (!uploadResult.success) {
+          console.error('[Interview] 录音上传失败:', uploadResult.error);
+        }
+      } else if (recording.isRecording || recording.audioError) {
+        console.warn('[Interview] 无录音数据可供上传，录音可能未成功启动');
       }
 
       // 保存所有答案
@@ -311,6 +316,14 @@ export default function InterviewPage() {
       <header className="app-header">
         <h1>员工访谈调研辅助工具</h1>
         <div className="header-controls">
+          {recording.isRecording ? (
+            <span style={{ fontSize: '0.85rem', color: '#e53e3e', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#e53e3e', display: 'inline-block', animation: 'pulse 1.5s infinite' }} />
+              录音中 {recording.formatTime(recording.recordingTime)}
+            </span>
+          ) : recording.audioError ? (
+            <span style={{ fontSize: '0.85rem', color: '#e53e3e' }}>录音未启动</span>
+          ) : null}
           <span style={{ fontSize: '0.85rem', color: '#666' }}>
             {formData.employeeName} - {formData.position}
           </span>
