@@ -37,6 +37,35 @@ const MAJOR_ORDER: Record<string, number> = {
 
 const TOTAL_EMPLOYEE_TARGET = 30; // 员工调研目标人数
 
+/**
+ * 解析 score_table_md，提取能力项名称到评分的映射
+ * 格式: | 序号 | 能力维度 | 能力项 | 评分 | 等级 | 评分依据 |
+ * 仅返回 1-5 分的条目（0 分表示"未涉及"，不计入评分）
+ */
+function parseScoreTableMd(md: string): Map<string, number> {
+  const result = new Map<string, number>();
+  if (!md) return result;
+
+  const lines = md.split('\n');
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) continue;
+    // 跳过表头和分隔行
+    if (trimmed.includes('序号') || trimmed.match(/^\|[\s\-|:]+\|$/)) continue;
+
+    const cells = trimmed.split('|').map(c => c.trim()).filter(c => c);
+    if (cells.length >= 4) {
+      const title = cells[2]; // 能力项
+      const scoreStr = cells[3]; // 评分
+      const score = parseInt(scoreStr, 10);
+      if (title && !isNaN(score) && score >= 1 && score <= 5) {
+        result.set(title, score);
+      }
+    }
+  }
+  return result;
+}
+
 // GET /api/dashboard
 export async function GET() {
   try {
@@ -62,17 +91,43 @@ export async function GET() {
     const records = recordsResult.data || [];
     const questions = allQuestions.filter(q => !EXCLUDED_CATEGORIES.includes(q.category));
 
+    // 构建 title → questionId 映射（用于 score_table_md 回退）
+    const titleToId = new Map<string, string>();
+    for (const q of allQuestions) {
+      titleToId.set(q.title, q.id);
+    }
+
     // === 计算各能力项评分 ===
     const questionScoreMap = new Map<string, { ratings: number[]; employees: { name: string; department: string; score: number }[] }>();
     for (const record of records) {
-      if (!record.answers || typeof record.answers !== 'object') continue;
-      const answers = record.answers as Record<string, { knowledgeExperience?: string; rating?: number | null }>;
-      for (const [qId, ans] of Object.entries(answers)) {
-        if (ans.rating != null && typeof ans.rating === 'number' && ans.rating >= 1 && ans.rating <= 5) {
-          if (!questionScoreMap.has(qId)) questionScoreMap.set(qId, { ratings: [], employees: [] });
-          const entry = questionScoreMap.get(qId)!;
-          entry.ratings.push(ans.rating);
-          entry.employees.push({ name: record.employee_name, department: record.department, score: ans.rating });
+      // 已从 answers 获取到有效评分的 questionId 集合
+      const ratedQuestionIds = new Set<string>();
+
+      // 1) 优先从 answers.rating 读取评分
+      if (record.answers && typeof record.answers === 'object') {
+        const answers = record.answers as Record<string, { knowledgeExperience?: string; rating?: number | null }>;
+        for (const [qId, ans] of Object.entries(answers)) {
+          if (ans.rating != null && typeof ans.rating === 'number' && ans.rating >= 1 && ans.rating <= 5) {
+            if (!questionScoreMap.has(qId)) questionScoreMap.set(qId, { ratings: [], employees: [] });
+            const entry = questionScoreMap.get(qId)!;
+            entry.ratings.push(ans.rating);
+            entry.employees.push({ name: record.employee_name, department: record.department, score: ans.rating });
+            ratedQuestionIds.add(qId);
+          }
+        }
+      }
+
+      // 2) 回退：从 score_table_md 解析评分，补充 answers 中缺少的评分
+      if (record.score_table_md) {
+        const mdScores = parseScoreTableMd(record.score_table_md);
+        for (const [title, score] of mdScores) {
+          const qId = titleToId.get(title);
+          if (qId && !ratedQuestionIds.has(qId)) {
+            if (!questionScoreMap.has(qId)) questionScoreMap.set(qId, { ratings: [], employees: [] });
+            const entry = questionScoreMap.get(qId)!;
+            entry.ratings.push(score);
+            entry.employees.push({ name: record.employee_name, department: record.department, score });
+          }
         }
       }
     }
@@ -99,6 +154,12 @@ export async function GET() {
 
     const sortedMajors = Array.from(majorGroups.values()).sort((a, b) => a.order - b.order);
 
+    // 辅助：获取能力项最高分（公司能力 = 得分最高员工的得分）
+    function getMaxScore(scoreData: { ratings: number[]; employees: { name: string; department: string; score: number }[] } | undefined): number {
+      if (!scoreData || scoreData.ratings.length === 0) return 0;
+      return Math.max(...scoreData.ratings);
+    }
+
     // === 三个独立的旭日图数据 ===
     const sunburstCharts = sortedMajors.map(major => {
       const subCats = Array.from(major.subCategories.values()).sort((a, b) => a.order - b.order);
@@ -108,38 +169,34 @@ export async function GET() {
       if (isSingleSub) {
         children = subCats[0].items.map(item => {
           const scoreData = questionScoreMap.get(item.id);
-          const avg = scoreData && scoreData.ratings.length > 0
-            ? Math.round((scoreData.ratings.reduce((s, v) => s + v, 0) / scoreData.ratings.length) * 10) / 10
-            : 0;
-          return { name: item.title, value: 1, questionId: item.id, avgScore: avg, ratingCount: scoreData?.ratings.length || 0 };
+          const maxScore = getMaxScore(scoreData);
+          return { name: item.title, value: 1, questionId: item.id, avgScore: maxScore, ratingCount: scoreData?.ratings.length || 0 };
         });
       } else {
         children = subCats.map(sub => ({
           name: sub.display,
           children: sub.items.map(item => {
             const scoreData = questionScoreMap.get(item.id);
-            const avg = scoreData && scoreData.ratings.length > 0
-              ? Math.round((scoreData.ratings.reduce((s, v) => s + v, 0) / scoreData.ratings.length) * 10) / 10
-              : 0;
-            return { name: item.title, value: 1, questionId: item.id, avgScore: avg, ratingCount: scoreData?.ratings.length || 0 };
+            const maxScore = getMaxScore(scoreData);
+            return { name: item.title, value: 1, questionId: item.id, avgScore: maxScore, ratingCount: scoreData?.ratings.length || 0 };
           }),
         }));
       }
 
-      // 大类汇总
-      const majorRatings: number[] = [];
+      // 大类汇总：各能力项最高分的平均值
+      const majorMaxScores: number[] = [];
       for (const sub of subCats) {
         for (const item of sub.items) {
-          const sd = questionScoreMap.get(item.id);
-          if (sd) majorRatings.push(...sd.ratings);
+          const maxScore = getMaxScore(questionScoreMap.get(item.id));
+          if (maxScore > 0) majorMaxScores.push(maxScore);
         }
       }
 
       return {
         name: major.name,
         order: major.order,
-        avgScore: majorRatings.length > 0 ? Math.round((majorRatings.reduce((s, v) => s + v, 0) / majorRatings.length) * 10) / 10 : 0,
-        ratingCount: majorRatings.length,
+        avgScore: majorMaxScores.length > 0 ? Math.round((majorMaxScores.reduce((s, v) => s + v, 0) / majorMaxScores.length) * 10) / 10 : 0,
+        ratingCount: majorMaxScores.length,
         itemCount: subCats.reduce((sum, s) => sum + s.items.length, 0),
         children,
       };
@@ -162,10 +219,16 @@ export async function GET() {
 
     // === 概览指标 ===
     const totalInterviewed = records.length;
-    const allRatings: number[] = [];
-    questionScoreMap.forEach(v => allRatings.push(...v.ratings));
-    const avgScore = allRatings.length > 0
-      ? Math.round((allRatings.reduce((s, v) => s + v, 0) / allRatings.length) * 10) / 10 : 0;
+    // 公司整体均分：各能力项最高分的平均
+    const allMaxScores: number[] = [];
+    for (const cat of categories) {
+      for (const item of cat.items) {
+        const maxScore = getMaxScore(questionScoreMap.get(item.id));
+        if (maxScore > 0) allMaxScores.push(maxScore);
+      }
+    }
+    const avgScore = allMaxScores.length > 0
+      ? Math.round((allMaxScores.reduce((s, v) => s + v, 0) / allMaxScores.length) * 10) / 10 : 0;
 
     const gapItems: { questionId: string; title: string; category: string; avgScore: number; count: number }[] = [];
     let uncoveredCount = 0;
@@ -173,8 +236,8 @@ export async function GET() {
       for (const item of cat.items) {
         const scoreData = questionScoreMap.get(item.id);
         if (scoreData && scoreData.ratings.length > 0) {
-          const itemAvg = Math.round((scoreData.ratings.reduce((s, v) => s + v, 0) / scoreData.ratings.length) * 10) / 10;
-          if (itemAvg < 3) gapItems.push({ questionId: item.id, title: item.title, category: cat.name, avgScore: itemAvg, count: scoreData.ratings.length });
+          const itemMax = getMaxScore(scoreData);
+          if (itemMax < 3) gapItems.push({ questionId: item.id, title: item.title, category: cat.name, avgScore: itemMax, count: scoreData.ratings.length });
         } else {
           uncoveredCount++;
         }
@@ -191,7 +254,7 @@ export async function GET() {
       interviewDate: r.interview_date, createdAt: r.created_at,
     }));
 
-    // 各问题评分详情
+    // 各问题评分详情（保留所有员工评分，供能力分析页使用）
     const questionScores: Record<string, { avgScore: number; ratingCount: number; distribution: Record<number, number>; employees: { name: string; department: string; score: number }[] }> = {};
     for (const cat of categories) {
       for (const item of cat.items) {
@@ -200,7 +263,7 @@ export async function GET() {
         if (scoreData) {
           for (const r of scoreData.ratings) distribution[r] = (distribution[r] || 0) + 1;
           questionScores[item.id] = {
-            avgScore: Math.round((scoreData.ratings.reduce((s, v) => s + v, 0) / scoreData.ratings.length) * 10) / 10,
+            avgScore: getMaxScore(scoreData),
             ratingCount: scoreData.ratings.length, distribution, employees: scoreData.employees,
           };
         } else {

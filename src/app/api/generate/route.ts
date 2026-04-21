@@ -434,12 +434,48 @@ ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须�
             generatedSummary = `# 员工访谈纪要\n\n**员工姓名**: ${record.employee_name}\n**部门**: ${record.department}\n**职位**: ${record.position}\n**访谈日期**: ${record.interview_date}\n\n${manualAnswersSummary}${audioTranscription ? `\n---\n## 录音转写内容\n\n${audioTranscription}\n` : ''}`;
           }
 
+          // === 解析打分表，将评分回写到 answers ===
+          const updatedAnswers = { ...(record.answers || {}) };
+          if (generatedScoreTable) {
+            const scoreLines = generatedScoreTable.split('\n');
+            for (const line of scoreLines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('|')) continue;
+              if (trimmed.includes('序号') || trimmed.match(/^\|[\s\-|:]+\|$/)) continue;
+
+              const cells = trimmed.split('|').map(c => c.trim()).filter(c => c);
+              if (cells.length >= 4) {
+                const title = cells[2]; // 能力项
+                const scoreStr = cells[3]; // 评分
+                const score = parseInt(scoreStr, 10);
+                if (title && !isNaN(score) && score >= 1 && score <= 5) {
+                  // 通过问题标题查找 questionId
+                  const matchedQ = questions.find((q: { title: string }) => q.title === title);
+                  if (matchedQ) {
+                    const qId = matchedQ.id;
+                    if (!updatedAnswers[qId]) {
+                      updatedAnswers[qId] = { knowledgeExperience: '', rating: score };
+                    } else {
+                      const existing = updatedAnswers[qId] as Record<string, unknown>;
+                      // 只在原有 rating 为空时回写，不覆盖手动评分
+                      if (existing.rating == null || (typeof existing.rating === 'number' && existing.rating === 0)) {
+                        existing.rating = score;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            console.log(`[Generate] 评分回写完成, answers条目数=${Object.keys(updatedAnswers).length}`);
+          }
+
           // 保存到数据库
           const { error: updateError } = await client
             .from('interview_records')
             .update({
               summary_md: generatedSummary,
               score_table_md: generatedScoreTable,
+              answers: updatedAnswers,
               status: 'completed',
               updated_at: new Date().toISOString(),
             })
@@ -471,6 +507,7 @@ ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须�
             .update({
               summary_md: fallbackSummary,
               score_table_md: fallbackScore,
+              answers: { ...(record.answers || {}) },
               status: 'completed',
               updated_at: new Date().toISOString(),
             })

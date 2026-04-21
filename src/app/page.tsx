@@ -101,7 +101,7 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
       formatter: (params: { name: string; data: SunburstChild }) => {
         const d = params.data;
         if (d.avgScore !== undefined) {
-          return `<b>${params.name}</b><br/>评分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
+          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
         }
         return `<b>${params.name}</b>`;
       },
@@ -164,7 +164,7 @@ function getSmallSunburstOption(chart: SunburstChart): Record<string, unknown> {
       formatter: (params: { name: string; data: SunburstChild }) => {
         const d = params.data;
         if (d.avgScore !== undefined) {
-          return `<b>${params.name}</b><br/>评分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
+          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
         }
         return `<b>${params.name}</b>`;
       },
@@ -355,7 +355,7 @@ export default function DashboardPage() {
                   <span style={{ fontSize: 10, color: '#64748b' }}>({techChart.itemCount}项能力)</span>
                 </div>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                  均分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.avgScore > 0 ? getScoreColor(techChart.avgScore) : '#64748b' }}>{techChart.avgScore > 0 ? techChart.avgScore : '—'}</span>
+                  最高分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.avgScore > 0 ? getScoreColor(techChart.avgScore) : '#64748b' }}>{techChart.avgScore > 0 ? techChart.avgScore : '—'}</span>
                 </div>
               </div>
             </div>

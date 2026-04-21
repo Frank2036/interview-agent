@@ -14,7 +14,7 @@
 
 | 端点 | 方法 | 模块 | 描述 | 详情文档 |
 |------|------|------|------|----------|
-| `/api/dashboard` | GET | 技术图谱 | 首页仪表盘数据（overview + sunburstCharts + gapTop5 + questionScores） | docs/module-portal.md |
+| `/api/dashboard` | GET | 技术图谱 | 首页仪表盘数据（overview + sunburstCharts + questionScores，评分取最高员工得分） | docs/module-portal.md |
 
 ## 访谈记录
 
@@ -51,4 +51,10 @@
 
 | 端点 | 方法 | 模块 | 描述 | 详情文档 |
 |------|------|------|------|----------|
-| `/api/generate` | POST | 调研管理 | 生成访谈纪要+打分表（SSE流式） | docs/module-interview.md |
+| `/api/generate` | POST | 调研管理 | 生成访谈纪要+打分表（SSE流式），自动回写rating到answers | docs/module-interview.md |
+
+## 管理员
+
+| 端点 | 方法 | 模块 | 描述 | 详情文档 |
+|------|------|------|------|----------|
+| `/api/admin/backfill-ratings` | POST | 技术图谱 | 回填历史评分数据：从score_table_md解析评分写入answers.rating | docs/module-portal.md |

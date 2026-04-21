@@ -108,7 +108,7 @@ function getSingleMajorSunburstOption(chart: SunburstChart): Record<string, unkn
       formatter: (params: { name: string; data: SunburstChild }) => {
         const d = params.data;
         if (d.avgScore !== undefined) {
-          return `<b>${params.name}</b><br/>评分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
+          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
         }
         return `<b>${params.name}</b>`;
       },
@@ -323,7 +323,7 @@ export default function CapabilityAnalysisPage() {
                     <span style={{ fontSize: 24, fontWeight: 700, color: m.avgScore > 0 ? getScoreColor(m.avgScore) : '#64748b' }}>
                       {m.avgScore > 0 ? m.avgScore : '—'}
                     </span>
-                    <span style={{ fontSize: 11, color: '#64748b' }}>均分 · {m.itemCount}项 · {m.ratingCount}人已评</span>
+                    <span style={{ fontSize: 11, color: '#64748b' }}>最高分 · {m.itemCount}项 · {m.ratingCount}人已评</span>
                   </div>
                 </div>
               );
@@ -341,7 +341,7 @@ export default function CapabilityAnalysisPage() {
                   <span style={{ fontSize: 10, color: '#64748b' }}>({currentChart.itemCount}项能力)</span>
                 </div>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                  均分 <span style={{ fontWeight: 700, fontSize: 14, color: currentChart.avgScore > 0 ? getScoreColor(currentChart.avgScore) : '#64748b' }}>{currentChart.avgScore > 0 ? currentChart.avgScore : '—'}</span>
+                  最高分 <span style={{ fontWeight: 700, fontSize: 14, color: currentChart.avgScore > 0 ? getScoreColor(currentChart.avgScore) : '#64748b' }}>{currentChart.avgScore > 0 ? currentChart.avgScore : '—'}</span>
                 </div>
               </div>
               <ReactECharts
@@ -450,7 +450,7 @@ export default function CapabilityAnalysisPage() {
                     <tr style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
                       <th style={{ padding: '8px 10px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>子类</th>
                       <th style={{ padding: '8px 10px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>能力项</th>
-                      <th style={{ padding: '8px 10px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>均分</th>
+                      <th style={{ padding: '8px 10px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>最高分</th>
                       <th style={{ padding: '8px 10px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>等级</th>
                       <th style={{ padding: '8px 10px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>人数</th>
                       <th style={{ padding: '8px 10px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>评分详情</th>
