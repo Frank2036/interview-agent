@@ -109,25 +109,25 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
     series: {
       type: 'sunburst',
       data: seriesData,
-      // 外半径100% → 直径=正方形边长，轮子撑满整个框
-      radius: ['2%', '100%'],
+      // 外半径120% → 直径=1.2×正方形边长，轮子超出框体
+      radius: ['2%', '120%'],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '2%', r: hasTwoLevels ? '100%' : '25%',
-          label: { fontSize: 8, color: '#fff', fontWeight: 600 },
+          r0: '2%', r: hasTwoLevels ? '120%' : '30%',
+          label: { fontSize: 8, color: '#fff', fontWeight: 400 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '25%', r: '50%',
-          label: { fontSize: 7, color: '#e2e8f0' },
+          r0: '30%', r: '60%',
+          label: { fontSize: 7, color: '#e2e8f0', fontWeight: 400 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
-          r0: '50%', r: '100%',
+          r0: '60%', r: '120%',
           label: { show: false },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },
@@ -364,43 +364,25 @@ export default function DashboardPage() {
 
         {/* 右列：信息面板 + 知识库预留 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {/* 缺口TOP5 */}
-          <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>⚠ 缺口 TOP5</div>
-            {gapTop5.length === 0 ? (
-              <div style={{ color: '#64748b', fontSize: 11 }}>暂无缺口</div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                {gapTop5.map((item, i) => (
-                  <div key={item.questionId} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <span style={{ width: 14, height: 14, borderRadius: '50%', background: i < 2 ? '#ef4444' : '#f97316', color: '#fff', fontSize: 8, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</span>
-                    <span style={{ flex: 1, fontSize: 10, color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: getScoreColor(item.avgScore), flexShrink: 0 }}>{item.avgScore}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* 覆盖情况 */}
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
             <div style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>📊 覆盖情况</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 10, color: '#94a3b8' }}>已覆盖</span>
-                <span style={{ fontSize: 10, fontWeight: 600, color: '#22c55e' }}>{overview.totalCapabilities - overview.uncoveredCount - overview.gapCount} 项</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 10, color: '#94a3b8' }}>缺口(&lt;3分)</span>
-                <span style={{ fontSize: 10, fontWeight: 600, color: '#f97316' }}>{overview.gapCount} 项</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 10, color: '#94a3b8' }}>未覆盖</span>
                 <span style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8' }}>{overview.uncoveredCount} 项</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 10, color: '#94a3b8' }}>已覆盖</span>
+                <span style={{ fontSize: 10, fontWeight: 600, color: '#22c55e' }}>{overview.totalCapabilities - overview.uncoveredCount - overview.gapCount} 项</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(148,163,184,0.1)', paddingTop: 5 }}>
                 <span style={{ fontSize: 10, color: '#94a3b8' }}>团队均分</span>
                 <span style={{ fontSize: 12, fontWeight: 700, color: getScoreColor(overview.avgScore) }}>{overview.avgScore > 0 ? overview.avgScore : '—'}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 10, color: '#94a3b8' }}>需提升</span>
+                <span style={{ fontSize: 10, fontWeight: 600, color: '#f97316' }}>{overview.gapCount} 项</span>
               </div>
             </div>
           </div>
