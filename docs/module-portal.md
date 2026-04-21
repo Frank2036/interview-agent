@@ -1,101 +1,82 @@
-# 技术图谱层
+# 技术图谱层 — 详细文档
 
-> 修改此层文件仅影响技术图谱相关页面，不影响调研管理功能。
+## 首页 (app/page.tsx)
 
-## 文件清单
+### 布局结构
+三列 Grid 布局：`gridTemplateColumns: '1fr auto 1fr'`，高度 `calc(100vh - 140px)`
 
-| 文件 | 职责 | 行数 |
-|------|------|------|
-| `src/app/page.tsx` | 首页驾驶舱：三旭日图+指标栏+缺口TOP5+覆盖情况+最新动态 | ~300 |
-| `src/app/api/dashboard/route.ts` | 仪表盘API：聚合问题分类、评分计算、旭日图数据、概览指标 | ~200 |
-| `src/app/capability-analysis/page.tsx` | 能力分析页：员工/供应商/专家三Tab、旭日图、缺口列表、评分表 | ~350 |
-| `src/components/portal/capability-detail-panel.tsx` | 能力详情侧边栏：概念说明、评分概览、分布、员工列表 | ~200 |
-
-## 依赖的外部模块
-
-- `lib/api.ts` → `request()` 加载仪表盘数据
-- `hooks/use-auth.tsx` → `useAuth()` 等待认证后加载数据
-- `lib/types.ts` → `RATING_DESCRIPTIONS` 评分标准描述
-
-## 影响范围
-
-- 修改此层文件 **不影响** 调研管理层（访谈/记录/问题管理）
-- 修改 `dashboard/route.ts` 的数据结构时，需同步检查 `page.tsx` 和 `capability-analysis/page.tsx` 的类型定义
-
-## 首页功能细节
-
-### 驾驶舱指标栏
-- 能力项总数 43
-- 已调研员工数（实际值）+ 完成率（÷30，环形进度条）
-- 已调研供应商 0（完成率留空）
-- 已调研外部专家 0（完成率留空）
-
-### 三个旭日图
-- **规划设计咨询**（7项）：2层结构（大类→能力项）
-- **技术服务**（33项）：3层结构（大类→子类→能力项）
-- **运营运维服务**（3项）：2层结构（大类→能力项）
-- 评分颜色映射：绿=高分(4-5)，黄=中分(3)，橙=低分(2)，红=极低(1)，灰=无数据(0)
-- 点击能力项弹出 CapabilityDetailPanel 侧边栏
-
-### 底部信息栏
-- 缺口TOP5：均分<3的能力项，按分值升序排列
-- 覆盖情况：已覆盖/缺口(<3分)/未覆盖(无评分) + 团队均分
-- 最新动态：最近5条已完成的访谈记录
-
-## 能力分析页功能细节
-
-### 员工能力分析Tab
-- 大类概览卡片（可点击筛选）
-- 整体旭日图（三个大类合并）
-- 缺口分析：缺口项+建议行动（内部培养/引入专家/采购供应商）
-- 全部能力项评分表（大类/子类/能力项/均分/等级/已评人数）
-- 评分标准说明
-
-### 供应商/专家Tab
-- 预留占位，暂未开放
-
-## 界面风格
-
-- 深色驾驶舱背景：`linear-gradient(180deg, #0f172a, #1e293b)`
-- 卡片背景：`rgba(30,41,59,0.6~0.8)`，边框 `rgba(148,163,184,0.12)`
-- 三大类主题色：规划设计咨询=#a78bfa(紫)，技术服务=#22d3ee(青)，运营运维=#fb923c(橙)
-
-## API端点
-
-| 端点 | 方法 | 说明 | 返回数据 |
-|------|------|------|----------|
-| `/api/dashboard` | GET | 仪表盘数据（需认证） | overview, sunburstCharts, categories, gapTop5, recentActivity, questionScores |
-
-### Dashboard API 返回结构
-
-```typescript
-{
-  overview: {
-    totalCapabilities: number;      // 能力项总数(43)
-    totalInterviewed: number;       // 已调研员工数
-    employeeCompletionRate: number; // 员工完成率(%)
-    supplierCount: number;          // 已调研供应商(0)
-    expertCount: number;            // 已调研外部专家(0)
-    avgScore: number;               // 团队均分
-    gapCount: number;               // 缺口数(<3分)
-    uncoveredCount: number;         // 未覆盖数(无评分)
-  };
-  sunburstCharts: SunburstChart[];  // 3个旭日图数据
-  categories: Category[];           // 分类列表(供详情面板使用)
-  gapTop5: GapItem[];               // 缺口TOP5
-  recentActivity: ActivityItem[];   // 最新动态
-  questionScores: Record<string, QuestionScoreDetail>;  // 各问题评分详情
-}
+```
+┌──────────────┬──────────────────┬──────────────┐
+│  左列 (1fr)   │   中列 (auto)     │  右列 (1fr)   │
+│              │                  │              │
+│ 规划咨询     │  技术服务大旭日图   │ 覆盖情况      │
+│ (小旭日图)   │  (aspect-ratio    │ 未覆盖/已覆盖  │
+│              │   1/1 正方形)     │ 团队均分/需提升 │
+│──────────────│                  │──────────────│
+│ 运营运维     │  radius: 150%    │ 近期访谈      │
+│ (小旭日图)   │  ECharts绝对定位  │              │
+│              │  标题浮层覆盖     │──────────────│
+│              │                  │ 📚 知识库      │
+│              │                  │ (即将上线)    │
+└──────────────┴──────────────────┴──────────────┘
 ```
 
-## 数据库命名差异兼容
+### 中列关键技术
+- **CSS `aspect-ratio: 1/1`**：中列灰色框自动成为正方形，宽度=行高，无需JS测量
+- **ECharts 绝对定位**：`position: absolute; top:0; left:0; right:0; bottom:0` 铺满灰色框
+- **radius: ['2%', '150%']**：直径 = 1.5 × 正方形边长，轮子超出框体
+- **标题浮层**：`position: relative; z-index: 10`，渐变半透明背景覆盖在图表上方
+- **center: ['50%', '50%']**：轮子居中，标题浮层不影响ECharts容器尺寸
 
-Dashboard API 兼容开发/生产环境不同的 category 字段命名：
+### 右列面板
+- **覆盖情况**：未覆盖 → 已覆盖 → 团队均分 → 需提升（v1.3 替代原"缺口"表述）
+- **近期访谈**：显示最近5条访谈记录
+- **知识库预留**：虚线框 + "📚 知识库 · 即将上线"
 
-| 环境 | 示例 | 处理方式 |
-|------|------|----------|
-| 开发 | "基础设施"、"数据管理" | 直接使用 |
-| 生产 | "技术能力-基础设施"、"技术能力-数据管理" | `getSubCategoryName()` 去除"技术能力-"前缀 |
+### 小旭日图（左列）
+- `getSmallSunburstOption(chart)`：规划/运营各一个
+- `radius: ['12%', '90%']`，`center: ['50%', '50%']`
+- 灰色框不限制正方形，自然高度
 
-- `getMajorCategory()` 使用 `TECH_SERVICE_SUBS` 数组同时匹配两种命名
-- 生产环境额外有"工作背景与职责"和"其他"分类，通过 `EXCLUDED_CATEGORIES` 排除
+## 能力分析页 (capability-analysis/page.tsx)
+
+### Tab 结构
+三个 Tab：员工能力分析 | 供应商能力分析 | 外部专家能力分析
+- 供应商/专家 Tab 当前为占位页面
+
+### 员工能力分析
+1. **大类概览卡片**（3列网格）
+   - 规划设计咨询 / 技术服务 / 运营运维服务
+   - 点击切换 `selectedMajor`，联动旭日图和缺口分析
+   - 默认选中"技术服务"
+
+2. **单大类旭日图**（左半区）
+   - `getSingleMajorSunburstOption(chart)`
+   - `radius: ['8%', '130%']`，字体 8/7px（与首页一致）
+   - 扇区颜色 = 评分颜色映射（绿强红弱）
+
+3. **能力缺口分析**（右半区）
+   - 统计：缺口数（<3分）+ 未覆盖数
+   - 缺口列表：标题 + 评分 + 建议行动（内部培养/引入专家/采购服务）
+   - 随 `selectedMajor` 筛选
+
+4. **全部能力项评分**（底部）
+   - **双维度切换**："按能力" | "按人员"
+   - **按能力查看**：
+     - 表格列：子类 | 能力项 | 均分 | 等级 | 人数 | 评分详情
+     - 评分详情内联：`张三(4) 李四(3)`
+     - 点击行展开人员卡片（头像+姓名+部门+分数）
+   - **按人员查看**：
+     - 左侧人员列表（可搜索），显示均分
+     - 右侧选中人员的能力项评分，按大类分组
+
+## 仪表盘 API (app/api/dashboard/route.ts)
+
+- **端点**: `GET /api/dashboard`
+- **返回**: `{ overview, sunburstCharts, categories, gapTop5, questionScores, recentActivity }`
+- `questionScores[questionId].employees[]` 包含 `{ name, department, score }`
+
+## 能力详情面板 (capability-detail-panel.tsx)
+
+- 侧滑面板，显示单个能力项的评分分布、员工评分列表、建议行动
+- 由旭日图点击触发

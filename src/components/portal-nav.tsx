@@ -123,7 +123,7 @@ export function PortalNav() {
             退出登录
           </button>
         )}
-        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.2.0</span>
+        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.3.0</span>
       </div>
     </nav>
   );

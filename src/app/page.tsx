@@ -245,7 +245,7 @@ export default function DashboardPage() {
     </div>
   );
 
-  const { overview, sunburstCharts, questionScores, categories, gapTop5, recentActivity } = data;
+  const { overview, sunburstCharts, questionScores, categories, recentActivity } = data;
 
   // 分类取出
   const planningChart = sunburstCharts.find(c => c.name === '规划设计咨询');
