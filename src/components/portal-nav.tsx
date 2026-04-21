@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useCallback, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
@@ -13,6 +14,43 @@ const NAV_ITEMS = [
 export function PortalNav() {
   const pathname = usePathname();
   const { authenticated, logout } = useAuth();
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [backfilling, setBackfilling] = useState(false);
+  const [backfillResult, setBackfillResult] = useState<string | null>(null);
+  const adminRef = useRef<HTMLDivElement>(null);
+
+  // 点击外部关闭菜单
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (adminRef.current && !adminRef.current.contains(e.target as Node)) {
+        setAdminOpen(false);
+      }
+    };
+    if (adminOpen) document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [adminOpen]);
+
+  const handleBackfill = useCallback(async () => {
+    setBackfilling(true);
+    setBackfillResult(null);
+    try {
+      const token = localStorage.getItem('auth_token');
+      const res = await fetch('/api/admin/backfill-ratings', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setBackfillResult(`完成，更新 ${data.updated} 条记录`);
+      } else {
+        setBackfillResult(`失败: ${data.error || '未知错误'}`);
+      }
+    } catch (err) {
+      setBackfillResult(`请求失败: ${(err as Error).message}`);
+    } finally {
+      setBackfilling(false);
+    }
+  }, []);
 
   const isActive = (item: typeof NAV_ITEMS[number]) => {
     if (item.href === '/') return pathname === '/';
@@ -96,32 +134,98 @@ export function PortalNav() {
         })}
       </div>
 
-      {/* 右侧：登出 + 版本号 */}
+      {/* 右侧：管理 + 登出 + 版本号 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         {authenticated && (
-          <button
-            onClick={logout}
-            style={{
-              padding: '6px 14px',
-              borderRadius: 6,
-              border: '1px solid rgba(255,255,255,0.3)',
-              background: 'rgba(255,255,255,0.1)',
-              color: 'rgba(255,255,255,0.8)',
-              fontSize: 12,
-              cursor: 'pointer',
-              transition: 'all 0.2s',
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.background = 'rgba(255,255,255,0.2)';
-              e.currentTarget.style.color = '#fff';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
-              e.currentTarget.style.color = 'rgba(255,255,255,0.8)';
-            }}
-          >
-            退出登录
-          </button>
+          <>
+            {/* 管理菜单 */}
+            <div ref={adminRef} style={{ position: 'relative' }}>
+              <button
+                onClick={() => { setAdminOpen(!adminOpen); setBackfillResult(null); }}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(255,255,255,0.3)',
+                  background: adminOpen ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.1)',
+                  color: 'rgba(255,255,255,0.8)',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = 'rgba(255,255,255,0.2)';
+                  e.currentTarget.style.color = '#fff';
+                }}
+                onMouseLeave={e => {
+                  if (!adminOpen) {
+                    e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
+                    e.currentTarget.style.color = 'rgba(255,255,255,0.8)';
+                  }
+                }}
+              >
+                管理员
+              </button>
+              {adminOpen && (
+                <div style={{
+                  position: 'absolute', right: 0, top: '100%', marginTop: 6,
+                  background: '#1e293b', border: '1px solid rgba(148,163,184,0.2)',
+                  borderRadius: 8, padding: 12, minWidth: 240, zIndex: 200,
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+                }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>数据维护</div>
+                  <button
+                    onClick={handleBackfill}
+                    disabled={backfilling}
+                    style={{
+                      width: '100%', padding: '8px 12px', borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.2)',
+                      background: backfilling ? 'rgba(148,163,184,0.1)' : 'rgba(102,126,234,0.15)',
+                      color: backfilling ? '#64748b' : '#c7d2fe',
+                      fontSize: 12, cursor: backfilling ? 'not-allowed' : 'pointer',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {backfilling ? '执行中...' : '回填评分数据'}
+                  </button>
+                  <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
+                    从评分表解析评分写入结构化字段，已有评分不会被覆盖
+                  </div>
+                  {backfillResult && (
+                    <div style={{
+                      fontSize: 11, marginTop: 8, padding: '6px 8px', borderRadius: 4,
+                      background: backfillResult.startsWith('完成') ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+                      color: backfillResult.startsWith('完成') ? '#4ade80' : '#f87171',
+                    }}>
+                      {backfillResult}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <button
+              onClick={logout}
+              style={{
+                padding: '6px 14px',
+                borderRadius: 6,
+                border: '1px solid rgba(255,255,255,0.3)',
+                background: 'rgba(255,255,255,0.1)',
+                color: 'rgba(255,255,255,0.8)',
+                fontSize: 12,
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.background = 'rgba(255,255,255,0.2)';
+                e.currentTarget.style.color = '#fff';
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
+                e.currentTarget.style.color = 'rgba(255,255,255,0.8)';
+              }}
+            >
+              退出登录
+            </button>
+          </>
         )}
         <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v2.0.0</span>
       </div>
