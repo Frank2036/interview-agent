@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 // 不需要登录就能访问的 API 路径
 const PUBLIC_API_PATHS = ['/api/auth'];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // 只拦截 API 请求，页面路由由前端弹窗控制
