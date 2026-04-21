@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import ReactECharts from 'echarts-for-react';
 import { request } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
@@ -61,6 +61,13 @@ function getScoreColor(score: number, alpha = 1): string {
 
 const SCORE_LABELS: Record<number, string> = { 5: '专家级', 4: '熟练级', 3: '应用级', 2: '了解级', 1: '未知' };
 
+// === 大类主题色 ===
+const MAJOR_THEMES: Record<string, { primary: string; bg: string }> = {
+  '规划设计咨询': { primary: '#a78bfa', bg: 'rgba(167,139,250,0.12)' },
+  '技术服务': { primary: '#22d3ee', bg: 'rgba(34,211,238,0.12)' },
+  '运营运维服务': { primary: '#fb923c', bg: 'rgba(251,146,60,0.12)' },
+};
+
 // === Tab 配置 ===
 type TabKey = 'employee' | 'supplier' | 'expert';
 const TABS: { key: TabKey; label: string; icon: string }[] = [
@@ -69,29 +76,24 @@ const TABS: { key: TabKey; label: string; icon: string }[] = [
   { key: 'expert', label: '外部专家能力分析', icon: '🎓' },
 ];
 
-// === 旭日图配置（整体图） ===
-function getFullSunburstOption(charts: SunburstChart[]): Record<string, unknown> {
-  const themeColors = ['#a78bfa', '#22d3ee', '#fb923c'];
-  const data = charts.map((chart, idx) => {
-    const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
-    return {
-      name: chart.name,
-      itemStyle: { color: themeColors[idx] + '55', borderColor: themeColors[idx] + '99', borderWidth: 2 },
-      children: hasTwoLevels
-        ? chart.children.map(item => ({
-            ...item,
-            itemStyle: { color: getScoreColor(item.avgScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.5)', borderWidth: 1 },
-          }))
-        : chart.children.map(sub => ({
-            ...sub,
-            itemStyle: { color: themeColors[idx] + '66', borderColor: 'rgba(255,255,255,0.3)', borderWidth: 1 },
-            children: sub.children?.map(item => ({
-              ...item,
-              itemStyle: { color: getScoreColor(item.avgScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.5)', borderWidth: 1 },
-            })),
-          })),
-    };
-  });
+// === 单大类旭日图配置 ===
+function getSingleMajorSunburstOption(chart: SunburstChart): Record<string, unknown> {
+  const theme = MAJOR_THEMES[chart.name];
+  const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
+
+  const data = hasTwoLevels
+    ? chart.children.map(item => ({
+        ...item,
+        itemStyle: { color: getScoreColor(item.avgScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.4)', borderWidth: 1 },
+      }))
+    : chart.children.map(sub => ({
+        ...sub,
+        itemStyle: { color: theme ? theme.primary + '55' : 'rgba(100,149,237,0.33)', borderColor: 'rgba(255,255,255,0.3)', borderWidth: 1 },
+        children: sub.children?.map(item => ({
+          ...item,
+          itemStyle: { color: getScoreColor(item.avgScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.4)', borderWidth: 1 },
+        })),
+      }));
 
   return {
     tooltip: {
@@ -110,26 +112,26 @@ function getFullSunburstOption(charts: SunburstChart[]): Record<string, unknown>
     series: {
       type: 'sunburst',
       data,
-      radius: ['12%', '92%'],
+      radius: ['8%', '90%'],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '12%', r: '40%',
-          label: { fontSize: 12, color: '#fff', fontWeight: 600 },
-          itemStyle: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.6)' },
+          r0: '8%', r: hasTwoLevels ? '90%' : '30%',
+          label: { fontSize: 10, color: '#fff', fontWeight: 400 },
+          itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '40%', r: '62%',
-          label: { fontSize: 10, color: '#e2e8f0' },
-          itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
-        },
-        {
-          r0: '62%', r: '92%',
-          label: { show: false },
+          r0: '30%', r: '55%',
+          label: { fontSize: 9, color: '#e2e8f0', fontWeight: 400 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+        },
+        {
+          r0: '55%', r: '90%',
+          label: { show: false },
+          itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },
       ],
     },
@@ -142,7 +144,16 @@ export default function CapabilityAnalysisPage() {
   const [activeTab, setActiveTab] = useState<TabKey>('employee');
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(false);
-  const [selectedMajor, setSelectedMajor] = useState<string | null>(null);
+  // 默认选中"技术服务"
+  const [selectedMajor, setSelectedMajor] = useState<string>('技术服务');
+  // 全部能力项查询维度
+  const [queryDimension, setQueryDimension] = useState<'capability' | 'person'>('capability');
+  // 按人员查看时选中的人
+  const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
+  // 人员搜索
+  const [personSearch, setPersonSearch] = useState('');
+  // 展开的行（按能力查看时展示人员详情）
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -157,6 +168,44 @@ export default function CapabilityAnalysisPage() {
     }
   }, [authenticated, authLoading, loadData]);
 
+  // 聚合所有人员列表（从 questionScores 中提取去重）
+  const allPersons = useMemo(() => {
+    if (!data) return [];
+    const personMap = new Map<string, { name: string; department: string }>();
+    for (const sd of Object.values(data.questionScores)) {
+      for (const emp of sd.employees) {
+        if (!personMap.has(emp.name)) {
+          personMap.set(emp.name, { name: emp.name, department: emp.department });
+        }
+      }
+    }
+    return Array.from(personMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'zh'));
+  }, [data]);
+
+  // 按人员查看：选中人员的各能力项评分
+  const personScores = useMemo(() => {
+    if (!data || !selectedPerson) return [];
+    const result: { questionId: string; title: string; category: string; majorCategory: string; score: number }[] = [];
+    for (const cat of data.categories) {
+      for (const item of cat.items) {
+        const sd = data.questionScores[item.id];
+        if (sd) {
+          const empScore = sd.employees.find(e => e.name === selectedPerson);
+          if (empScore) {
+            result.push({ questionId: item.id, title: item.title, category: cat.name, majorCategory: cat.majorCategory, score: empScore.score });
+          }
+        }
+      }
+    }
+    return result;
+  }, [data, selectedPerson]);
+
+  // 人员搜索过滤
+  const filteredPersons = useMemo(() => {
+    if (!personSearch) return allPersons;
+    return allPersons.filter(p => p.name.includes(personSearch) || p.department.includes(personSearch));
+  }, [allPersons, personSearch]);
+
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#94a3b8' }}>
@@ -165,7 +214,6 @@ export default function CapabilityAnalysisPage() {
     );
   }
 
-  // 未登录时显示等待状态
   if (!authenticated) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#64748b' }}>
@@ -177,6 +225,9 @@ export default function CapabilityAnalysisPage() {
   if (!data) return <div style={{ padding: 40, color: '#f87171' }}>加载失败</div>;
 
   const { sunburstCharts, categories, questionScores, overview } = data;
+
+  // 当前选中的旭日图数据
+  const currentChart = sunburstCharts.find(c => c.name === selectedMajor) || sunburstCharts[0];
 
   // 按大类筛选能力项
   const filteredCategories = selectedMajor
@@ -213,6 +264,16 @@ export default function CapabilityAnalysisPage() {
     return { label: '采购供应商服务', type: 'purchase' };
   }
 
+  // 切换展开行
+  function toggleRow(questionId: string) {
+    setExpandedRows(prev => {
+      const next = new Set(prev);
+      if (next.has(questionId)) next.delete(questionId);
+      else next.add(questionId);
+      return next;
+    });
+  }
+
   return (
     <div style={{
       minHeight: 'calc(100vh - 56px)',
@@ -238,33 +299,50 @@ export default function CapabilityAnalysisPage() {
       {/* === 员工能力分析 === */}
       {activeTab === 'employee' && (
         <div>
-          {/* 大类概览 */}
+          {/* 大类概览卡片 */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 20 }}>
-            {majorScoreData.map(m => (
-              <div key={m.name} onClick={() => setSelectedMajor(selectedMajor === m.name ? null : m.name)} style={{
-                background: selectedMajor === m.name ? 'rgba(102,126,234,0.15)' : 'rgba(30,41,59,0.8)',
-                borderRadius: 10, padding: '14px 18px',
-                border: selectedMajor === m.name ? '1px solid rgba(102,126,234,0.4)' : '1px solid rgba(148,163,184,0.12)',
-                cursor: 'pointer', transition: 'all 0.2s',
-              }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9', marginBottom: 6 }}>{m.name}</div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontSize: 24, fontWeight: 700, color: m.avgScore > 0 ? getScoreColor(m.avgScore) : '#64748b' }}>
-                    {m.avgScore > 0 ? m.avgScore : '—'}
-                  </span>
-                  <span style={{ fontSize: 11, color: '#64748b' }}>均分 · {m.itemCount}项 · {m.ratingCount}人已评</span>
+            {majorScoreData.map(m => {
+              const theme = MAJOR_THEMES[m.name];
+              const isActive = selectedMajor === m.name;
+              return (
+                <div key={m.name} onClick={() => setSelectedMajor(m.name)} style={{
+                  background: isActive ? (theme ? theme.bg : 'rgba(102,126,234,0.15)') : 'rgba(30,41,59,0.8)',
+                  borderRadius: 10, padding: '14px 18px',
+                  border: isActive ? `1px solid ${theme ? theme.primary + '66' : 'rgba(102,126,234,0.4)'}` : '1px solid rgba(148,163,184,0.12)',
+                  cursor: 'pointer', transition: 'all 0.2s',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: theme ? theme.primary : '#667eea' }} />
+                    <span style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9' }}>{m.name}</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                    <span style={{ fontSize: 24, fontWeight: 700, color: m.avgScore > 0 ? getScoreColor(m.avgScore) : '#64748b' }}>
+                      {m.avgScore > 0 ? m.avgScore : '—'}
+                    </span>
+                    <span style={{ fontSize: 11, color: '#64748b' }}>均分 · {m.itemCount}项 · {m.ratingCount}人已评</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
+          {/* 旭日图 + 缺口分析 */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-            {/* 整体旭日图 */}
+            {/* 单大类旭日图 */}
             <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: 16, border: '1px solid rgba(148,163,184,0.12)' }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>能力全景</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES[currentChart.name]?.primary || '#667eea' }} />
+                  <span style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9' }}>{currentChart.name}</span>
+                  <span style={{ fontSize: 10, color: '#64748b' }}>({currentChart.itemCount}项能力)</span>
+                </div>
+                <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                  均分 <span style={{ fontWeight: 700, fontSize: 14, color: currentChart.avgScore > 0 ? getScoreColor(currentChart.avgScore) : '#64748b' }}>{currentChart.avgScore > 0 ? currentChart.avgScore : '—'}</span>
+                </div>
+              </div>
               <ReactECharts
-                option={getFullSunburstOption(sunburstCharts)}
-                style={{ height: '360px' }}
+                option={getSingleMajorSunburstOption(currentChart)}
+                style={{ height: '380px' }}
                 opts={{ renderer: 'canvas' }}
               />
             </div>
@@ -273,11 +351,10 @@ export default function CapabilityAnalysisPage() {
             <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: 16, border: '1px solid rgba(148,163,184,0.12)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9' }}>能力缺口分析</div>
-                {selectedMajor && (
-                  <button onClick={() => setSelectedMajor(null)} style={{ fontSize: 11, color: '#94a3b8', background: 'none', border: '1px solid rgba(148,163,184,0.2)', borderRadius: 4, padding: '2px 8px', cursor: 'pointer' }}>
-                    清除筛选
-                  </button>
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES[selectedMajor]?.primary || '#667eea' }} />
+                  <span style={{ fontSize: 11, color: '#64748b' }}>{selectedMajor}</span>
+                </div>
               </div>
 
               {/* 统计 */}
@@ -310,7 +387,7 @@ export default function CapabilityAnalysisPage() {
                             <span style={{ fontSize: 14, fontWeight: 700, color: getScoreColor(item.avgScore) }}>{item.avgScore}</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: 10, color: '#64748b' }}>{item.majorCategory} · {item.category}</span>
+                            <span style={{ fontSize: 10, color: '#64748b' }}>{item.category}</span>
                             <span style={{
                               fontSize: 10, padding: '1px 6px', borderRadius: 3,
                               background: action.type === 'cultivate' ? 'rgba(34,197,94,0.1)' : action.type === 'expert' ? 'rgba(34,211,238,0.1)' : 'rgba(251,146,60,0.1)',
@@ -326,7 +403,7 @@ export default function CapabilityAnalysisPage() {
                         background: 'rgba(15,23,42,0.5)', borderLeft: '3px solid #64748b',
                       }}>
                         <div style={{ fontSize: 12, fontWeight: 500, color: '#94a3b8' }}>{item.title}</div>
-                        <div style={{ fontSize: 10, color: '#475569', marginTop: 2 }}>{item.majorCategory} · {item.category} · 未评分</div>
+                        <div style={{ fontSize: 10, color: '#475569', marginTop: 2 }}>{item.category} · 未评分</div>
                       </div>
                     ))}
                   </>
@@ -335,46 +412,260 @@ export default function CapabilityAnalysisPage() {
             </div>
           </div>
 
-          {/* 详细列表 */}
+          {/* 全部能力项评分 */}
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: 16, border: '1px solid rgba(148,163,184,0.12)' }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9', marginBottom: 12 }}>
-              全部能力项评分
-              {selectedMajor && <span style={{ fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>筛选: {selectedMajor}</span>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9' }}>
+                全部能力项评分
+                <span style={{ fontWeight: 400, color: '#94a3b8', marginLeft: 8 }}>
+                  {selectedMajor}
+                </span>
+              </div>
+              {/* 维度切换 */}
+              <div style={{ display: 'flex', gap: 2, background: 'rgba(15,23,42,0.5)', borderRadius: 6, padding: 2 }}>
+                <button onClick={() => setQueryDimension('capability')} style={{
+                  padding: '4px 12px', borderRadius: 4, border: 'none', cursor: 'pointer',
+                  background: queryDimension === 'capability' ? 'rgba(102,126,234,0.25)' : 'transparent',
+                  color: queryDimension === 'capability' ? '#a5b4fc' : '#64748b',
+                  fontSize: 11, fontWeight: 500, transition: 'all 0.2s',
+                }}>按能力</button>
+                <button onClick={() => { setQueryDimension('person'); setSelectedPerson(null); }} style={{
+                  padding: '4px 12px', borderRadius: 4, border: 'none', cursor: 'pointer',
+                  background: queryDimension === 'person' ? 'rgba(102,126,234,0.25)' : 'transparent',
+                  color: queryDimension === 'person' ? '#a5b4fc' : '#64748b',
+                  fontSize: 11, fontWeight: 500, transition: 'all 0.2s',
+                }}>按人员</button>
+              </div>
             </div>
-            <div style={{ overflow: 'auto', maxHeight: 400 }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
-                    <th style={{ padding: '8px 10px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>大类</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>子类</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>能力项</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>均分</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>等级</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>已评人数</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredCategories.flatMap(cat =>
-                    cat.items.map(item => {
-                      const sd = questionScores[item.id];
-                      const avg = sd?.avgScore ?? 0;
-                      const cnt = sd?.ratingCount ?? 0;
-                      const level = avg >= 4.5 ? 5 : avg >= 3.5 ? 4 : avg >= 2.5 ? 3 : avg >= 1.5 ? 2 : avg > 0 ? 1 : 0;
+
+            {/* 按能力查看 */}
+            {queryDimension === 'capability' && (
+              <div style={{ overflow: 'auto', maxHeight: 500 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
+                      <th style={{ padding: '8px 10px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>子类</th>
+                      <th style={{ padding: '8px 10px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>能力项</th>
+                      <th style={{ padding: '8px 10px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>均分</th>
+                      <th style={{ padding: '8px 10px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>等级</th>
+                      <th style={{ padding: '8px 10px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>人数</th>
+                      <th style={{ padding: '8px 10px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>评分详情</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredCategories.flatMap(cat =>
+                      cat.items.map(item => {
+                        const sd = questionScores[item.id];
+                        const avg = sd?.avgScore ?? 0;
+                        const cnt = sd?.ratingCount ?? 0;
+                        const level = avg >= 4.5 ? 5 : avg >= 3.5 ? 4 : avg >= 2.5 ? 3 : avg >= 1.5 ? 2 : avg > 0 ? 1 : 0;
+                        const isExpanded = expandedRows.has(item.id);
+                        return (
+                          <Fragment key={item.id}>
+                            <tr
+                              onClick={() => sd && sd.employees.length > 0 && toggleRow(item.id)}
+                              style={{
+                                borderBottom: '1px solid rgba(148,163,184,0.06)',
+                                cursor: sd && sd.employees.length > 0 ? 'pointer' : 'default',
+                                background: isExpanded ? 'rgba(102,126,234,0.06)' : 'transparent',
+                              }}
+                            >
+                              <td style={{ padding: '6px 10px', color: '#94a3b8' }}>{cat.name}</td>
+                              <td style={{ padding: '6px 10px', color: '#e2e8f0' }}>
+                                {sd && sd.employees.length > 0 && <span style={{ color: '#64748b', marginRight: 4, fontSize: 10 }}>{isExpanded ? '▼' : '▶'}</span>}
+                                {item.title}
+                              </td>
+                              <td style={{ padding: '6px 10px', textAlign: 'center', fontWeight: 700, color: getScoreColor(avg) }}>{avg > 0 ? avg : '—'}</td>
+                              <td style={{ padding: '6px 10px', textAlign: 'center', color: getScoreColor(avg), fontSize: 11 }}>{level > 0 ? SCORE_LABELS[level] : '—'}</td>
+                              <td style={{ padding: '6px 10px', textAlign: 'center', color: '#94a3b8' }}>{cnt}</td>
+                              <td style={{ padding: '6px 10px', color: '#94a3b8', fontSize: 10 }}>
+                                {sd && sd.employees.length > 0
+                                  ? sd.employees.sort((a, b) => b.score - a.score).map(e => (
+                                      <span key={e.name} style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
+                                        {e.name}(<span style={{ color: getScoreColor(e.score), fontWeight: 600 }}>{e.score}</span>)
+                                      </span>
+                                    ))
+                                  : '—'
+                                }
+                              </td>
+                            </tr>
+                            {/* 展开行：人员详细信息 */}
+                            {isExpanded && sd && sd.employees.length > 0 && (
+                              <tr style={{ background: 'rgba(102,126,234,0.04)' }}>
+                                <td colSpan={6} style={{ padding: '8px 10px 12px 30px' }}>
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                    {sd.employees.sort((a, b) => b.score - a.score).map(emp => (
+                                      <div key={emp.name} style={{
+                                        display: 'flex', alignItems: 'center', gap: 6,
+                                        padding: '4px 10px', borderRadius: 6,
+                                        background: 'rgba(15,23,42,0.6)', border: '1px solid rgba(148,163,184,0.1)',
+                                      }}>
+                                        <div style={{
+                                          width: 20, height: 20, borderRadius: '50%',
+                                          background: 'linear-gradient(135deg,#667eea,#764ba2)',
+                                          color: '#fff', fontSize: 9, fontWeight: 600,
+                                          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                                        }}>{emp.name.charAt(0)}</div>
+                                        <div>
+                                          <div style={{ fontSize: 11, color: '#e2e8f0', fontWeight: 500 }}>{emp.name}</div>
+                                          <div style={{ fontSize: 9, color: '#64748b' }}>{emp.department}</div>
+                                        </div>
+                                        <span style={{ fontSize: 13, fontWeight: 700, color: getScoreColor(emp.score), flexShrink: 0 }}>{emp.score}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* 按人员查看 */}
+            {queryDimension === 'person' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: 16, maxHeight: 500 }}>
+                {/* 人员列表 */}
+                <div style={{ overflow: 'auto', borderRight: '1px solid rgba(148,163,184,0.1)', paddingRight: 12 }}>
+                  <input
+                    type="text"
+                    placeholder="搜索人员..."
+                    value={personSearch}
+                    onChange={e => { setPersonSearch(e.target.value); setSelectedPerson(null); }}
+                    style={{
+                      width: '100%', padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(148,163,184,0.2)',
+                      background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, marginBottom: 8, outline: 'none',
+                    }}
+                  />
+                  {filteredPersons.length === 0 ? (
+                    <div style={{ color: '#64748b', fontSize: 12, textAlign: 'center', padding: '20px 0' }}>无匹配人员</div>
+                  ) : (
+                    filteredPersons.map(p => {
+                      const isActive = selectedPerson === p.name;
+                      // 计算该人平均分
+                      let personTotal = 0; let personCount = 0;
+                      for (const cat of categories) {
+                        for (const item of cat.items) {
+                          const sd = questionScores[item.id];
+                          if (sd) {
+                            const empScore = sd.employees.find(e => e.name === p.name);
+                            if (empScore) { personTotal += empScore.score; personCount++; }
+                          }
+                        }
+                      }
+                      const personAvg = personCount > 0 ? Math.round((personTotal / personCount) * 10) / 10 : 0;
                       return (
-                        <tr key={item.id} style={{ borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
-                          <td style={{ padding: '6px 10px', color: '#94a3b8' }}>{cat.majorCategory}</td>
-                          <td style={{ padding: '6px 10px', color: '#94a3b8' }}>{cat.name}</td>
-                          <td style={{ padding: '6px 10px', color: '#e2e8f0' }}>{item.title}</td>
-                          <td style={{ padding: '6px 10px', textAlign: 'center', fontWeight: 700, color: getScoreColor(avg) }}>{avg > 0 ? avg : '—'}</td>
-                          <td style={{ padding: '6px 10px', textAlign: 'center', color: getScoreColor(avg), fontSize: 11 }}>{level > 0 ? SCORE_LABELS[level] : '—'}</td>
-                          <td style={{ padding: '6px 10px', textAlign: 'center', color: '#94a3b8' }}>{cnt}</td>
-                        </tr>
+                        <div
+                          key={p.name}
+                          onClick={() => setSelectedPerson(p.name)}
+                          style={{
+                            padding: '8px 10px', borderRadius: 6, marginBottom: 4, cursor: 'pointer',
+                            background: isActive ? 'rgba(102,126,234,0.12)' : 'transparent',
+                            border: isActive ? '1px solid rgba(102,126,234,0.25)' : '1px solid transparent',
+                            transition: 'all 0.15s',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <div style={{
+                              width: 24, height: 24, borderRadius: '50%',
+                              background: 'linear-gradient(135deg,#667eea,#764ba2)',
+                              color: '#fff', fontSize: 10, fontWeight: 600,
+                              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                            }}>{p.name.charAt(0)}</div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: 12, fontWeight: 500, color: '#e2e8f0' }}>{p.name}</div>
+                              <div style={{ fontSize: 10, color: '#64748b' }}>{p.department} · 均分 <span style={{ fontWeight: 700, color: getScoreColor(personAvg) }}>{personAvg > 0 ? personAvg : '—'}</span></div>
+                            </div>
+                          </div>
+                        </div>
                       );
                     })
                   )}
-                </tbody>
-              </table>
-            </div>
+                </div>
+
+                {/* 选中人员的能力项评分 */}
+                <div style={{ overflow: 'auto' }}>
+                  {!selectedPerson ? (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#64748b', fontSize: 13 }}>
+                      请在左侧选择人员查看其能力评分
+                    </div>
+                  ) : personScores.length === 0 ? (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#64748b', fontSize: 13 }}>
+                      该人员暂无评分数据
+                    </div>
+                  ) : (
+                    <div>
+                      {/* 人员概览 */}
+                      <div style={{
+                        padding: '12px 16px', borderRadius: 8, marginBottom: 12,
+                        background: 'rgba(15,23,42,0.6)', border: '1px solid rgba(148,163,184,0.1)',
+                        display: 'flex', alignItems: 'center', gap: 12,
+                      }}>
+                        <div style={{
+                          width: 36, height: 36, borderRadius: '50%',
+                          background: 'linear-gradient(135deg,#667eea,#764ba2)',
+                          color: '#fff', fontSize: 14, fontWeight: 700,
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                        }}>{selectedPerson.charAt(0)}</div>
+                        <div>
+                          <div style={{ fontSize: 14, fontWeight: 600, color: '#f1f5f9' }}>{selectedPerson}</div>
+                          <div style={{ fontSize: 11, color: '#64748b' }}>
+                            {(() => {
+                              const p = allPersons.find(x => x.name === selectedPerson);
+                              return p ? p.department : '';
+                            })()}
+                            {' · '}已评 {personScores.length} 项
+                            {' · '}均分 <span style={{ fontWeight: 700, color: getScoreColor(personScores.reduce((s, p) => s + p.score, 0) / personScores.length) }}>
+                              {(personScores.reduce((s, p) => s + p.score, 0) / personScores.length).toFixed(1)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 按大类分组显示 */}
+                      {(() => {
+                        const grouped = new Map<string, typeof personScores>();
+                        for (const ps of personScores) {
+                          if (!grouped.has(ps.majorCategory)) grouped.set(ps.majorCategory, []);
+                          grouped.get(ps.majorCategory)!.push(ps);
+                        }
+                        return Array.from(grouped.entries()).map(([major, items]) => {
+                          const theme = MAJOR_THEMES[major];
+                          const majorAvg = items.reduce((s, p) => s + p.score, 0) / items.length;
+                          return (
+                            <div key={major} style={{ marginBottom: 12 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                                <span style={{ width: 6, height: 6, borderRadius: '50%', background: theme?.primary || '#667eea' }} />
+                                <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{major}</span>
+                                <span style={{ fontSize: 11, color: '#64748b' }}>均分 <span style={{ fontWeight: 700, color: getScoreColor(majorAvg) }}>{majorAvg.toFixed(1)}</span></span>
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                                {items.map(item => (
+                                  <div key={item.questionId} style={{
+                                    display: 'flex', alignItems: 'center', gap: 8,
+                                    padding: '5px 10px', borderRadius: 4,
+                                    background: 'rgba(15,23,42,0.4)',
+                                  }}>
+                                    <span style={{ flex: 1, fontSize: 11, color: '#cbd5e1' }}>{item.title}</span>
+                                    <span style={{ fontSize: 10, color: '#64748b' }}>{item.category}</span>
+                                    <span style={{ fontSize: 13, fontWeight: 700, color: getScoreColor(item.score), flexShrink: 0 }}>{item.score}</span>
+                                    <span style={{ fontSize: 10, color: getScoreColor(item.score) }}>{SCORE_LABELS[item.score] || ''}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 评分标准 */}
@@ -415,4 +706,9 @@ export default function CapabilityAnalysisPage() {
       )}
     </div>
   );
+}
+
+// Fragment 辅助（避免 import React）
+function Fragment({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
 }
