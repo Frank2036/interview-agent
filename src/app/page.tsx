@@ -224,13 +224,15 @@ export default function DashboardPage() {
   // 动态测量中列可用空间，灰色框本身就是正方形
   const techWrapperRef = useRef<HTMLDivElement>(null);
   const [techSquarePx, setTechSquarePx] = useState(500);
+  const [debugInfo, setDebugInfo] = useState('waiting...');
 
   useEffect(() => {
     const measure = () => {
       if (techWrapperRef.current) {
         const rect = techWrapperRef.current.getBoundingClientRect();
-        // 中列的可用宽高，取较小值就是正方形边长
-        setTechSquarePx(Math.max(200, Math.min(rect.width, rect.height)));
+        const sq = Math.max(200, Math.min(rect.width, rect.height));
+        setTechSquarePx(sq);
+        setDebugInfo(`w=${Math.round(rect.width)} h=${Math.round(rect.height)} sq=${Math.round(sq)}`);
       }
     };
     measure();
@@ -369,7 +371,7 @@ export default function DashboardPage() {
             }}>
               {/* DEBUG: 显示实际数值 */}
               <div style={{ position: 'absolute', top: 2, right: 6, fontSize: 10, color: '#f87171', zIndex: 999 }}>
-                sq={techSquarePx}
+                {debugInfo}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 6px', marginBottom: 4, flexShrink: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
