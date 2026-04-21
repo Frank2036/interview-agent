@@ -339,7 +339,6 @@ export default function DashboardPage() {
             display: 'flex', flexDirection: 'column', alignItems: 'center',
             padding: '10px 10px 6px',
             overflow: 'hidden',
-            position: 'relative',
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '0 6px', marginBottom: 4, flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -351,23 +350,14 @@ export default function DashboardPage() {
                 均分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.avgScore > 0 ? getScoreColor(techChart.avgScore) : '#64748b' }}>{techChart.avgScore > 0 ? techChart.avgScore : '—'}</span>
               </div>
             </div>
-            {/* 正方形容器：高度约束宽度，确保正方形 */}
+            {/* 正方形容器：用 calc 显式撑高，aspect-ratio 锁正方形 */}
             <div style={{
-              flex: 1,
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              overflow: 'hidden',
+              height: 'calc(100vh - 186px)',
+              aspectRatio: '1 / 1',
+              maxWidth: '100%',
+              flexShrink: 0,
             }}>
-              <div style={{
-                height: '100%',
-                aspectRatio: '1 / 1',
-                maxWidth: '100%',
-                flexShrink: 0,
-              }}>
-                <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
-              </div>
+              <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
             </div>
           </div>
         )}
