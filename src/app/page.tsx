@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import ReactECharts from 'echarts-for-react';
 import { request } from '@/lib/api';
+import { useAuth } from '@/hooks/use-auth';
 import { CapabilityDetailPanel } from '@/components/portal/capability-detail-panel';
 
 // === 类型 ===
@@ -148,8 +149,9 @@ function RingProgress({ value, size = 48, stroke = 4, color }: { value: number; 
 
 // === 主页面 ===
 export default function DashboardPage() {
+  const { authenticated, loading: authLoading } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
 
@@ -162,7 +164,12 @@ export default function DashboardPage() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { loadDashboard(); }, [loadDashboard]);
+  // 登录完成后自动加载数据
+  useEffect(() => {
+    if (authenticated && !authLoading) {
+      loadDashboard();
+    }
+  }, [authenticated, authLoading, loadDashboard]);
 
   const handleSunburstClick = useCallback((params: { data: SunburstChild }) => {
     if (params.data?.questionId) setSelectedQuestionId(params.data.questionId);
@@ -172,6 +179,15 @@ export default function DashboardPage() {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#94a3b8' }}>
         加载中...
+      </div>
+    );
+  }
+
+  // 未登录时显示等待状态（登录弹窗由AuthProvider自动弹出）
+  if (!authenticated) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#64748b' }}>
+        请先登录...
       </div>
     );
   }

@@ -42,7 +42,7 @@ export async function request<T>(
         localStorage.removeItem(AUTH_TOKEN_KEY);
         window.dispatchEvent(new CustomEvent('auth:unauthorized'));
       }
-      return { success: false, error: '未登录，请重新输入密码' };
+      return { success: false, error: '登录已过期，请重新登录' };
     }
 
     if (!response.ok) {

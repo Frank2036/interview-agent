@@ -3,13 +3,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { questionApi, exportQuestionsJson } from '../api';
 import type { InterviewQuestion } from '@/lib/types';
+import { useAuth } from '@/hooks/use-auth';
 import '../interview.css';
 
 export default function ManagePage() {
+  const { authenticated, loading: authLoading } = useAuth();
   const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
   const [groupedQuestions, setGroupedQuestions] = useState<Record<string, InterviewQuestion[]>>({});
   const [categoryOrders, setCategoryOrders] = useState<Record<string, number>>({});
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<InterviewQuestion | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [selectedQuestion, setSelectedQuestion] = useState<InterviewQuestion | null>(null);
@@ -41,8 +43,10 @@ export default function ManagePage() {
   }, []);
 
   useEffect(() => {
-    loadQuestions();
-  }, [loadQuestions]);
+    if (authenticated && !authLoading) {
+      loadQuestions();
+    }
+  }, [authenticated, authLoading, loadQuestions]);
 
   useEffect(() => {
     const grouped: Record<string, InterviewQuestion[]> = {};

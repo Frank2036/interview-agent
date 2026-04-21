@@ -5,6 +5,7 @@ import { interviewApi } from '../api';
 import { downloadFile } from '@/lib/api';
 import '../interview.css';
 import { renderMarkdownToHtml } from '@/lib/markdown';
+import { useAuth } from '@/hooks/use-auth';
 import type { InterviewRecord } from '@/lib/types';
 
 // === 打分表数据解析 ===
@@ -109,9 +110,10 @@ function getLevelShort(score: number): string {
 }
 
 export default function RecordsPage() {
+  const { authenticated, loading: authLoading } = useAuth();
   const [records, setRecords] = useState<InterviewRecord[]>([]);
   const [filteredRecords, setFilteredRecords] = useState<InterviewRecord[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<InterviewRecord | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [previewType, setPreviewType] = useState<'summary' | 'score'>('summary');
@@ -140,7 +142,11 @@ export default function RecordsPage() {
     }
   }, []);
 
-  useEffect(() => { loadRecords(); }, [loadRecords]);
+  useEffect(() => {
+    if (authenticated && !authLoading) {
+      loadRecords();
+    }
+  }, [authenticated, authLoading, loadRecords]);
 
   useEffect(() => {
     const filtered = records.filter((record) => {

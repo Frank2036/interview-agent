@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import ReactECharts from 'echarts-for-react';
 import { request } from '@/lib/api';
+import { useAuth } from '@/hooks/use-auth';
 
 // === 类型 ===
 interface SunburstChild {
@@ -137,9 +138,10 @@ function getFullSunburstOption(charts: SunburstChart[]): Record<string, unknown>
 
 // === 主页面 ===
 export default function CapabilityAnalysisPage() {
+  const { authenticated, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<TabKey>('employee');
   const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [selectedMajor, setSelectedMajor] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
@@ -149,12 +151,25 @@ export default function CapabilityAnalysisPage() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => {
+    if (authenticated && !authLoading) {
+      loadData();
+    }
+  }, [authenticated, authLoading, loadData]);
 
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#94a3b8' }}>
         加载中...
+      </div>
+    );
+  }
+
+  // 未登录时显示等待状态
+  if (!authenticated) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#64748b' }}>
+        请先登录...
       </div>
     );
   }

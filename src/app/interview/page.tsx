@@ -7,6 +7,7 @@ import './interview.css';
 import type { InterviewRecord, InterviewQuestion, QuestionAnswer } from '@/lib/types';
 import { RATING_DESCRIPTIONS } from '@/lib/types';
 import { useRecording } from '@/hooks/use-recording';
+import { useAuth } from '@/hooks/use-auth';
 import { QuestionNav } from '@/components/interview/question-nav';
 import { BasicInfoForm } from '@/components/interview/basic-info-form';
 import { QuestionDetail } from '@/components/interview/question-detail';
@@ -23,6 +24,7 @@ const INITIAL_FORM = {
 };
 
 export default function InterviewPage() {
+  const { authenticated, loading: authLoading } = useAuth();
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [currentRecord, setCurrentRecord] = useState<InterviewRecord | null>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -53,8 +55,10 @@ export default function InterviewPage() {
   }, []);
 
   useEffect(() => {
-    loadQuestions();
-  }, [loadQuestions]);
+    if (authenticated && !authLoading) {
+      loadQuestions();
+    }
+  }, [authenticated, authLoading, loadQuestions]);
 
   const currentQuestion = questions[currentQuestionIndex];
 
