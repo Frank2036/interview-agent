@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/hooks/use-auth';
+import { PortalNav } from '@/components/portal-nav';
 
 export const metadata: Metadata = {
   title: {
-    default: '员工访谈调研系统',
-    template: '%s | 员工访谈调研系统',
+    default: '天智院技术管理门户',
+    template: '%s | 天智院技术管理门户',
   },
-  description: '员工访谈调研辅助工具，帮助高效开展员工访谈工作',
-  keywords: ['员工访谈', '调研系统', '能力评估', '访谈纪要'],
+  description: '技术能力全景可视化，员工能力评估与知识管理平台',
+  keywords: ['技术图谱', '能力评估', '员工访谈', '知识管理'],
 };
 
 export default function RootLayout({
@@ -18,8 +19,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN">
-      <body className="antialiased">
-        <AuthProvider>{children}</AuthProvider>
+      <body className="antialiased" style={{ margin: 0, padding: 0 }}>
+        <AuthProvider>
+          <PortalNav />
+          <main>{children}</main>
+        </AuthProvider>
       </body>
     </html>
   );

@@ -1,574 +1,580 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import Link from 'next/link';
-import { interviewApi, questionApi, audioApi } from '@/lib/api';
-import type { InterviewRecord, InterviewQuestion, QuestionAnswer } from '@/lib/types';
-import { RATING_DESCRIPTIONS } from '@/lib/types';
-import { useRecording } from '@/hooks/use-recording';
-import { QuestionNav } from '@/components/interview/question-nav';
-import { BasicInfoForm } from '@/components/interview/basic-info-form';
-import { QuestionDetail } from '@/components/interview/question-detail';
-import { CompleteModal } from '@/components/interview/complete-modal';
+import { useState, useEffect, useCallback } from 'react';
+import ReactECharts from 'echarts-for-react';
+import { request } from '@/lib/api';
+import { CapabilityDetailPanel } from '@/components/portal/capability-detail-panel';
 
-// 初始表单数据
-const INITIAL_FORM = {
-  employeeName: '',
-  department: '',
-  position: '',
-  joinDate: '',
-  interviewDate: new Date().toISOString().split('T')[0],
-  interviewer: '',
+// === 类型定义 ===
+interface OverviewData {
+  totalInterviewed: number;
+  avgScore: number;
+  gapCount: number;
+  uncoveredCount: number;
+  totalCapabilities: number;
+}
+
+interface SunburstItem {
+  name: string;
+  value?: number;
+  questionId?: string;
+  avgScore?: number;
+  ratingCount?: number;
+  children?: SunburstItem[];
+}
+
+interface GapItem {
+  questionId: string;
+  title: string;
+  category: string;
+  avgScore: number;
+  count: number;
+}
+
+interface RecentActivity {
+  id: string;
+  employeeName: string;
+  department: string;
+  interviewDate: string;
+  createdAt: string;
+}
+
+interface DepartmentItem {
+  name: string;
+  count: number;
+}
+
+interface CategoryScore {
+  name: string;
+  avgScore: number;
+  ratingCount: number;
+  type: 'major' | 'sub';
+}
+
+interface QuestionScoreDetail {
+  avgScore: number;
+  ratingCount: number;
+  distribution: Record<number, number>;
+  employees: { name: string; department: string; score: number }[];
+}
+
+interface CategoryItem {
+  id: string;
+  title: string;
+  concept: string;
+  hasRating: boolean;
+  questionOrder: number;
+}
+
+interface Category {
+  name: string;
+  order: number;
+  majorCategory: string;
+  items: CategoryItem[];
+}
+
+interface DashboardData {
+  overview: OverviewData;
+  categories: Category[];
+  sunburstData: SunburstItem[];
+  gapTop5: GapItem[];
+  recentActivity: RecentActivity[];
+  departmentDistribution: DepartmentItem[];
+  questionScores: Record<string, QuestionScoreDetail>;
+  categoryScores: CategoryScore[];
+}
+
+// === 评分颜色映射 ===
+function getScoreColor(score: number, alpha = 1): string {
+  if (score === 0) return `rgba(200, 200, 200, ${alpha})`; // 灰色=无数据
+  if (score <= 1.5) return `rgba(239, 68, 68, ${alpha})`;   // 红色=很差
+  if (score <= 2.5) return `rgba(249, 115, 22, ${alpha})`;   // 橙色=较差
+  if (score <= 3.5) return `rgba(234, 179, 8, ${alpha})`;    // 黄色=一般
+  if (score <= 4.5) return `rgba(34, 197, 94, ${alpha})`;    // 绿色=良好
+  return `rgba(16, 185, 129, ${alpha})`;                      // 深绿=优秀
+}
+
+// 大类配色
+const MAJOR_COLORS: Record<string, { base: string; light: string }> = {
+  '规划设计咨询': { base: '#8b5cf6', light: '#c4b5fd' },
+  '技术服务': { base: '#06b6d4', light: '#67e8f9' },
+  '运营运维服务': { base: '#f59e0b', light: '#fcd34d' },
 };
 
-export default function InterviewPage() {
-  const [formData, setFormData] = useState(INITIAL_FORM);
-  const [currentRecord, setCurrentRecord] = useState<InterviewRecord | null>(null);
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});
-  const [isInterviewStarted, setIsInterviewStarted] = useState(false);
-  const [activeTab, setActiveTab] = useState<'basic' | 'questions'>('basic');
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [showCompleteModal, setShowCompleteModal] = useState(false);
-  const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
-  const [isLoadingQuestions, setIsLoadingQuestions] = useState(false);
+function getMajorColor(name: string): { base: string; light: string } {
+  return MAJOR_COLORS[name] || { base: '#667eea', light: '#a5b4fc' };
+}
 
-  const recording = useRecording();
+// === 旭日图配置 ===
+function getSunburstOption(data: SunburstItem[]): Record<string, unknown> {
+  return {
+    tooltip: {
+      trigger: 'item',
+      formatter: (params: { name: string; data: SunburstItem; treePathInfo: { name: string }[] }) => {
+        const d = params.data;
+        if (d.avgScore !== undefined) {
+          return `<b>${params.name}</b><br/>平均评分: ${d.avgScore > 0 ? d.avgScore + '分' : '暂无数据'}<br/>已评人数: ${d.ratingCount || 0}`;
+        }
+        return `<b>${params.name}</b>`;
+      },
+    },
+    series: {
+      type: 'sunburst',
+      data: data.map(major => {
+        const colors = getMajorColor(major.name);
+        // 判断是2层还是3层结构
+        const hasThreeLevels = major.children?.some(child => child.children && child.children.length > 0);
 
-  // 用 ref 缓存录音 blob，绕过 React setState 异步问题
-  const audioBlobRef = useRef<Blob | null>(null);
-  // 加载问题列表
-  const loadQuestions = useCallback(async () => {
-    setIsLoadingQuestions(true);
-    try {
-      const res = await questionApi.list();
-      if (res.success && res.data) {
-        setQuestions(res.data);
-      }
-    } finally {
-      setIsLoadingQuestions(false);
+        if (!hasThreeLevels) {
+          // 2层结构：大类 → 能力项
+          return {
+            ...major,
+            itemStyle: {
+              color: colors.base,
+              borderColor: '#fff',
+              borderWidth: 2,
+            },
+            children: major.children?.map(item => ({
+              ...item,
+              itemStyle: {
+                color: getScoreColor(item.avgScore || 0, 0.85),
+                borderColor: '#fff',
+                borderWidth: 1,
+              },
+              label: {
+                show: true,
+                fontSize: 10,
+                color: '#333',
+                formatter: '{b}',
+              },
+            })),
+          };
+        }
+
+        // 3层结构：大类 → 子类 → 能力项
+        return {
+          ...major,
+          itemStyle: {
+            color: colors.base,
+            borderColor: '#fff',
+            borderWidth: 2,
+          },
+          children: major.children?.map(sub => ({
+            ...sub,
+            itemStyle: {
+              color: colors.light,
+              borderColor: '#fff',
+              borderWidth: 1,
+            },
+            children: sub.children?.map(item => ({
+              ...item,
+              itemStyle: {
+                color: getScoreColor(item.avgScore || 0, 0.85),
+                borderColor: '#fff',
+                borderWidth: 1,
+              },
+              label: {
+                show: true,
+                fontSize: 10,
+                color: '#333',
+                formatter: '{b}',
+              },
+            })),
+          })),
+        };
+      }),
+      radius: ['12%', '90%'],
+      sort: undefined,
+      emphasis: {
+        focus: 'ancestor',
+      },
+      levels: [
+        {},
+        {
+          // 第一环 - 大类
+          r0: '12%',
+          r: '38%',
+          label: {
+            fontSize: 14,
+            fontWeight: 'bold',
+            color: '#fff',
+          },
+          itemStyle: {
+            borderWidth: 2,
+            borderColor: '#fff',
+          },
+        },
+        {
+          // 第二环 - 子类
+          r0: '38%',
+          r: '65%',
+          label: {
+            fontSize: 12,
+            color: '#fff',
+          },
+          itemStyle: {
+            borderWidth: 1,
+            borderColor: '#fff',
+          },
+        },
+        {
+          // 第三环 - 能力项
+          r0: '65%',
+          r: '90%',
+          label: {
+            fontSize: 10,
+            color: '#333',
+            position: 'outside',
+            padding: 3,
+            silent: false,
+            rotate: 'radial',
+          },
+          itemStyle: {
+            borderWidth: 1,
+            borderColor: '#fff',
+          },
+        },
+      ],
+    },
+  };
+}
+
+// === 概览指标卡片 ===
+function MetricCard({ label, value, unit, color }: { label: string; value: string | number; unit?: string; color: string }) {
+  return (
+    <div style={{
+      background: '#fff',
+      borderRadius: '12px',
+      padding: '20px 24px',
+      boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+      borderLeft: `4px solid ${color}`,
+      flex: '1 1 0',
+      minWidth: '140px',
+    }}>
+      <div style={{ fontSize: '13px', color: '#6b7280', marginBottom: '8px' }}>{label}</div>
+      <div style={{ fontSize: '28px', fontWeight: 700, color: color }}>
+        {value}
+        {unit && <span style={{ fontSize: '14px', fontWeight: 400, marginLeft: '2px' }}>{unit}</span>}
+      </div>
+    </div>
+  );
+}
+
+// === 缺口TOP5卡片 ===
+function GapTop5Card({ items }: { items: GapItem[] }) {
+  return (
+    <div style={{
+      background: '#fff',
+      borderRadius: '12px',
+      padding: '20px 24px',
+      boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+    }}>
+      <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 600, color: '#374151' }}>
+        ⚠ 能力缺口 TOP5
+      </h3>
+      {items.length === 0 ? (
+        <div style={{ color: '#9ca3af', fontSize: '14px' }}>暂无缺口数据</div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {items.map((item, i) => (
+            <div key={item.questionId} style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '8px 12px',
+              borderRadius: '8px',
+              background: i < 2 ? 'rgba(239, 68, 68, 0.06)' : 'rgba(249, 115, 22, 0.06)',
+            }}>
+              <span style={{
+                width: '22px',
+                height: '22px',
+                borderRadius: '50%',
+                background: i < 2 ? '#ef4444' : '#f97316',
+                color: '#fff',
+                fontSize: '12px',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}>
+                {i + 1}
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '13px', fontWeight: 500, color: '#1f2937', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {item.title}
+                </div>
+                <div style={{ fontSize: '11px', color: '#9ca3af' }}>{item.category}</div>
+              </div>
+              <div style={{
+                fontSize: '16px',
+                fontWeight: 700,
+                color: item.avgScore <= 1.5 ? '#ef4444' : '#f97316',
+                flexShrink: 0,
+              }}>
+                {item.avgScore}分
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// === 最新动态卡片 ===
+function RecentActivityCard({ items }: { items: RecentActivity[] }) {
+  return (
+    <div style={{
+      background: '#fff',
+      borderRadius: '12px',
+      padding: '20px 24px',
+      boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+    }}>
+      <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 600, color: '#374151' }}>
+        📋 最新动态
+      </h3>
+      {items.length === 0 ? (
+        <div style={{ color: '#9ca3af', fontSize: '14px' }}>暂无动态</div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {items.map(item => (
+            <div key={item.id} style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '8px 12px',
+              borderRadius: '8px',
+              background: 'rgba(102, 126, 234, 0.05)',
+            }}>
+              <span style={{
+                width: '8px',
+                height: '8px',
+                borderRadius: '50%',
+                background: '#667eea',
+                flexShrink: 0,
+              }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '13px', color: '#1f2937' }}>
+                  <span style={{ fontWeight: 500 }}>{item.employeeName}</span>
+                  <span style={{ color: '#6b7280' }}> 完成调研</span>
+                </div>
+                <div style={{ fontSize: '11px', color: '#9ca3af' }}>
+                  {item.department} · {item.interviewDate}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// === 大类评分概览 ===
+function CategoryOverviewCard({ items }: { items: CategoryScore[] }) {
+  const majorItems = items.filter(i => i.type === 'major');
+  return (
+    <div style={{
+      background: '#fff',
+      borderRadius: '12px',
+      padding: '20px 24px',
+      boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+    }}>
+      <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 600, color: '#374151' }}>
+        📊 大类评分概览
+      </h3>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {majorItems.map(item => {
+          const colors = getMajorColor(item.name);
+          const pct = (item.avgScore / 5) * 100;
+          return (
+            <div key={item.name}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <span style={{ fontSize: '13px', fontWeight: 500, color: '#374151' }}>{item.name}</span>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: colors.base }}>{item.avgScore}分</span>
+              </div>
+              <div style={{
+                height: '8px',
+                borderRadius: '4px',
+                background: '#f3f4f6',
+                overflow: 'hidden',
+              }}>
+                <div style={{
+                  height: '100%',
+                  width: `${pct}%`,
+                  borderRadius: '4px',
+                  background: `linear-gradient(90deg, ${colors.light}, ${colors.base})`,
+                  transition: 'width 0.6s ease',
+                }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// === 主页面 ===
+export default function DashboardPage() {
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const res = await request<DashboardData>('/dashboard');
+    if (res.success && res.data) {
+      setData(res.data);
+    } else {
+      setError(res.error || '加载失败');
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    loadQuestions();
-  }, [loadQuestions]);
+    loadDashboard();
+  }, [loadDashboard]);
 
-  const currentQuestion = questions[currentQuestionIndex];
-
-  // 按分类组织问题
-  const groupedQuestions = questions.reduce<Record<string, InterviewQuestion[]>>((acc, q) => {
-    const category = q.category || q.section || '未分类';
-    if (!acc[category]) acc[category] = [];
-    acc[category].push(q);
-    return acc;
-  }, {});
-
-  const sections = Object.keys(groupedQuestions);
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { id, value } = e.target;
-    setFormData(prev => ({ ...prev, [id]: value }));
-  };
-
-  const toggleSection = (section: string) => {
-    setCollapsedSections(prev => ({ ...prev, [section]: !prev[section] }));
-  };
-
-  // 点击分类标题切换到该分类第一题
-  const handleSectionClick = (section: string) => {
-    const sectionQuestions = groupedQuestions[section];
-    if (sectionQuestions && sectionQuestions.length > 0) {
-      const firstQuestion = sectionQuestions[0];
-      const globalIndex = questions.findIndex(q => q.id === firstQuestion.id);
-      if (globalIndex >= 0) {
-        setCurrentQuestionIndex(globalIndex);
-        setActiveTab('questions');
-      }
+  // 旭日图点击事件
+  const handleSunburstClick = useCallback((params: { data: SunburstItem }) => {
+    if (params.data?.questionId) {
+      setSelectedQuestionId(params.data.questionId);
     }
-  };
+  }, []);
 
-  const handleStartInterview = async () => {
-    if (!formData.employeeName || !formData.department || !formData.position) {
-      alert('请填写员工姓名、部门、职位信息');
-      return;
-    }
-
-    // 尝试开始录音
-    console.info(`[Interview] 开始调研 | 员工: ${formData.employeeName} | 部门: ${formData.department}`);
-    const recordingStarted = await recording.start();
-
-    if (!recordingStarted) {
-      console.error('[Interview] 录音启动失败，本次访谈将无录音');
-      alert('录音启动失败（可能未授权麦克风），本次访谈将无录音，但仍可继续');
-    } else {
-      console.info('[Interview] 录音已启动');
-    }
-
-    setIsInterviewStarted(true);
-    setCurrentQuestionIndex(0);
-    setAnswers({});
-
-    // 创建访谈记录
-    const res = await interviewApi.create({
-      employeeName: formData.employeeName,
-      department: formData.department,
-      position: formData.position,
-      interviewDate: formData.interviewDate,
-      interviewer: formData.interviewer || undefined,
-    });
-
-    if (res.success && res.data) {
-      setCurrentRecord(res.data);
-    }
-  };
-
-  const handleEndInterview = async () => {
-    console.info('[Interview] 结束调研，准备保存录音数据');
-    // 无论 isRecording 状态如何，都尝试获取录音数据
-    // 长时间录音时 MediaRecorder 可能中途停止，但 audioChunks 中仍有数据
-    if (recording.isRecording) {
-      const blob = await recording.stop();
-      audioBlobRef.current = blob;
-      if (blob) {
-        console.info(`[Interview] 录音停止成功 | size: ${(blob.size / 1024 / 1024).toFixed(2)}MB`);
-      } else {
-        console.error('[Interview] 录音停止后blob为null');
-      }
-    } else if (recording.audioBlob) {
-      // MediaRecorder 中途停止了，但已有录音数据
-      audioBlobRef.current = recording.audioBlob;
-      console.info(`[Interview] 录音曾中途停止，使用已有数据 | size: ${(recording.audioBlob.size / 1024 / 1024).toFixed(2)}MB`);
-    } else {
-      // 检查是否录音从未启动
-      console.warn('[Interview] 结束访谈时无录音数据，isRecording=false, audioBlob=null');
-    }
-    setShowCompleteModal(true);
-  };
-
-  const handleRatingChange = (rating: number) => {
-    if (!currentQuestion) return;
-    setAnswers(prev => ({
-      ...prev,
-      [currentQuestion.id]: {
-        ...prev[currentQuestion.id],
-        rating,
-        knowledgeExperience: prev[currentQuestion.id]?.knowledgeExperience || '',
-      },
-    }));
-  };
-
-  const handleKnowledgeChange = (value: string) => {
-    if (!currentQuestion) return;
-    setAnswers(prev => ({
-      ...prev,
-      [currentQuestion.id]: {
-        ...prev[currentQuestion.id],
-        rating: prev[currentQuestion.id]?.rating ?? null,
-        knowledgeExperience: value,
-      },
-    }));
-  };
-
-  const saveCurrentAnswer = async () => {
-    if (!currentRecord || !currentQuestion) return;
-
-    const answer = answers[currentQuestion.id];
-
-    await interviewApi.update(currentRecord.id, {
-      answers: {
-        ...answers,
-        [currentQuestion.id]: answer,
-      },
-    });
-  };
-
-  const handlePrevious = () => {
-    if (currentQuestionIndex > 0) {
-      saveCurrentAnswer();
-      setCurrentQuestionIndex(prev => prev - 1);
-    }
-  };
-
-  const handleNext = () => {
-    if (currentQuestionIndex < questions.length - 1) {
-      saveCurrentAnswer();
-      setCurrentQuestionIndex(prev => prev + 1);
-    }
-  };
-
-  const handleQuestionSelect = (globalIndex: number) => {
-    saveCurrentAnswer();
-    setCurrentQuestionIndex(globalIndex);
-  };
-
-  const handleGenerateSummary = async () => {
-    if (!currentRecord) return;
-
-    setIsGenerating(true);
-
-    try {
-      // 上传完整录音（如果有）—— 从 ref 读取，避免 React setState 异步问题
-      const audioBlob = audioBlobRef.current;
-      if (audioBlob && audioBlob.size > 0) {
-        const fileName = `${formData.employeeName}_${formData.interviewDate}_完整录音.webm`;
-        const file = new File([audioBlob], fileName, { type: 'audio/webm' });
-        console.info(`[Interview] 上传录音 | 文件: ${fileName} | 大小: ${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`);
-        const uploadResult = await audioApi.upload(file, currentRecord.id, 'complete');
-        if (!uploadResult.success) {
-          console.error('[Interview] 录音上传失败:', uploadResult.error);
-        } else {
-          console.info('[Interview] 录音上传成功');
-        }
-      } else if (recording.isRecording || recording.audioError) {
-        console.warn('[Interview] 无录音数据可供上传，录音可能未成功启动');
-      }
-
-      // 保存所有答案
-      await interviewApi.update(currentRecord.id, { answers });
-
-      // 调用生成API (SSE流式)
-      const token = localStorage.getItem('interview_auth_token');
-      const res = await fetch('/api/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          recordId: currentRecord.id,
-          useAudio: !!audioBlobRef.current,
-        }),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || `请求失败 (${res.status})`);
-      }
-
-      // 检查是否为SSE流
-      const contentType = res.headers.get('content-type') || '';
-      if (contentType.includes('text/event-stream')) {
-        // 流式读取
-        const reader = res.body?.getReader();
-        if (!reader) throw new Error('无法读取流');
-
-        const decoder = new TextDecoder();
-        let summaryMd = '';
-        let scoreTableMd = '';
-        let buffer = ''; // 缓冲不完整的行
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          // 最后一个元素可能是不完整的行，保留到下次
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const jsonStr = line.slice(6);
-              if (jsonStr === '[DONE]') continue;
-
-              try {
-                const data = JSON.parse(jsonStr);
-                if (data.type === 'summary_chunk' && data.content) {
-                  summaryMd += data.content;
-                } else if (data.type === 'score_chunk' && data.content) {
-                  scoreTableMd += data.content;
-                } else if (data.type === 'score_table' && data.content) {
-                  scoreTableMd = data.content;
-                } else if (data.type === 'complete') {
-                  // complete事件包含最终完整内容，以此为准
-                  summaryMd = data.summaryMd || summaryMd;
-                  scoreTableMd = data.scoreTableMd || scoreTableMd;
-                } else if (data.type === 'error') {
-                  throw new Error(data.error || '生成失败');
-                }
-                // status类型仅做进度提示，不处理数据
-              } catch (e) {
-                if (e instanceof Error && e.message === '生成失败') throw e;
-                if (e instanceof Error && !e.message.includes('JSON')) throw e;
-              }
-            }
-          }
-        }
-
-        alert('访谈纪要生成成功！');
-      } else {
-        // 非流式响应（兼容）
-        const result = await res.json();
-        if (result.success) {
-          alert('访谈纪要生成成功！');
-        } else {
-          throw new Error(result.error || '生成失败');
-        }
-      }
-
-      setShowCompleteModal(false);
-      // 重置状态
-      setCurrentRecord(null);
-      setIsInterviewStarted(false);
-      setAnswers({});
-      setCurrentQuestionIndex(0);
-      setFormData(INITIAL_FORM);
-    } catch (error) {
-      alert('生成失败: ' + (error instanceof Error ? error.message : '未知错误'));
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  const handleCloseModal = () => {
-    setShowCompleteModal(false);
-    // 关闭弹窗时重置回开始页面
-    setIsInterviewStarted(false);
-    setCurrentRecord(null);
-    setAnswers({});
-    setCurrentQuestionIndex(0);
-    setFormData(INITIAL_FORM);
-  };
-
-  // 渲染访谈页面
-  const interviewView = isInterviewStarted ? (
-    <>
-      <header className="app-header">
-        <h1>员工访谈调研辅助工具</h1>
-        <div className="header-controls">
-          {recording.isRecording ? (
-            <span style={{ fontSize: '0.85rem', color: '#e53e3e', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#e53e3e', display: 'inline-block', animation: 'pulse 1.5s infinite' }} />
-              录音中 {recording.formatTime(recording.recordingTime)}
-            </span>
-          ) : recording.audioError ? (
-            <span style={{ fontSize: '0.85rem', color: '#e53e3e' }}>录音未启动</span>
-          ) : null}
-          <span style={{ fontSize: '0.85rem', color: '#666' }}>
-            {formData.employeeName} - {formData.position}
-          </span>
-        </div>
-      </header>
-
-      <div className="main-content">
-        <aside className="left-panel">
-          <div className="panel-header">
-            <h2>调研问卷</h2>
-          </div>
-
-          <div className="tabs">
-            <button
-              className={`tab-btn ${activeTab === 'basic' ? 'active' : ''}`}
-              onClick={() => setActiveTab('basic')}
-            >
-              基础信息
-            </button>
-            <button
-              className={`tab-btn ${activeTab === 'questions' ? 'active' : ''}`}
-              onClick={() => setActiveTab('questions')}
-            >
-              调研问题
-            </button>
-          </div>
-
-          {activeTab === 'basic' && (
-            <BasicInfoForm formData={formData} disabled />
-          )}
-
-          {activeTab === 'questions' && (
-            <QuestionNav
-              questions={questions}
-              groupedQuestions={groupedQuestions}
-              sections={sections}
-              currentQuestionIndex={currentQuestionIndex}
-              answers={answers}
-              collapsedSections={collapsedSections}
-              onToggleSection={toggleSection}
-              onSectionClick={handleSectionClick}
-              onQuestionSelect={handleQuestionSelect}
-            />
-          )}
-
-          <div className="start-controls">
-            {recording.audioError && (
-              <div className="audio-error-hint">{recording.audioError}</div>
-            )}
-            <button
-              className="btn btn-danger btn-large"
-              onClick={handleEndInterview}
-            >
-              结束调研
-            </button>
-          </div>
-        </aside>
-
-        <main className="right-panel">
-          {currentQuestion ? (
-            <QuestionDetail
-              question={currentQuestion}
-              questionIndex={currentQuestionIndex}
-              totalQuestions={questions.length}
-              answer={answers[currentQuestion.id] || { knowledgeExperience: '', rating: null }}
-              isRecording={recording.isRecording}
-              recordingTime={recording.recordingTime}
-              formatTime={recording.formatTime}
-              onRatingChange={handleRatingChange}
-              onKnowledgeChange={handleKnowledgeChange}
-              onPrevious={handlePrevious}
-              onNext={handleNext}
-              hasPrevious={currentQuestionIndex > 0}
-              hasNext={currentQuestionIndex < questions.length - 1}
-            />
-          ) : (
-            <div className="right-panel">
-              <div className="top-section" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <p style={{ color: '#888' }}>
-                  {isLoadingQuestions ? '加载问题中...' : '暂无问题数据，请先在管理页面添加问题'}
-                </p>
-              </div>
-            </div>
-          )}
-        </main>
+  // 加载状态
+  if (loading) {
+    return (
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '60vh',
+        color: '#6b7280',
+        fontSize: '16px',
+      }}>
+        加载中...
       </div>
-    </>
-  ) : (
-    <>
-      <header className="app-header">
-        <h1>员工访谈调研辅助工具</h1>
-        <div className="header-controls">
-          <Link href="/records" className="btn btn-secondary">
-            管理记录
-          </Link>
-          <Link href="/manage" className="btn btn-secondary">
-            管理问题
-          </Link>
-        </div>
-      </header>
+    );
+  }
 
-      <div className="main-content">
-        <aside className="left-panel">
-          <div className="panel-header">
-            <h2>调研问卷</h2>
-          </div>
-
-          <div className="tabs">
-            <button
-              className={`tab-btn ${activeTab === 'basic' ? 'active' : ''}`}
-              onClick={() => setActiveTab('basic')}
-            >
-              基础信息
-            </button>
-            <button
-              className={`tab-btn ${activeTab === 'questions' ? 'active' : ''}`}
-              onClick={() => setActiveTab('questions')}
-            >
-              调研问题
-            </button>
-          </div>
-
-          {activeTab === 'basic' && (
-            <BasicInfoForm formData={formData} onChange={handleInputChange} />
-          )}
-
-          {activeTab === 'questions' && (
-            <QuestionNav
-              questions={questions}
-              groupedQuestions={groupedQuestions}
-              sections={sections}
-              currentQuestionIndex={-1}
-              answers={answers}
-              collapsedSections={collapsedSections}
-              onToggleSection={toggleSection}
-              onSectionClick={handleSectionClick}
-              onQuestionSelect={() => {}}
-              readOnly
-            />
-          )}
-
-          <div className="start-controls">
-            <button
-              className="btn btn-primary btn-large"
-              onClick={handleStartInterview}
-            >
-              开始调研
-            </button>
-          </div>
-        </aside>
-
-        <main className="right-panel">
-          <div className="top-section">
-            <div className="panel-header">
-              <div className="current-question-info">
-                <span className="question-badge">问题预览</span>
-                <h2>访谈调研辅助工具</h2>
-              </div>
-              <div className="recording-controls">
-                <span className="btn btn-secondary" style={{ opacity: 0.5 }}>
-                  录音
-                </span>
-                <span className="recording-time">00:00</span>
-              </div>
-            </div>
-
-            <div className="question-content">
-              <div className="info-row">
-                <div className="question-box" style={{ flex: 2 }}>
-                  <h4>当前问题</h4>
-                  <p>请在左侧填写员工基础信息，然后点击&ldquo;开始调研&rdquo;按钮启动访谈。</p>
-                </div>
-              </div>
-              <div className="info-row">
-                <div className="concept-box">
-                  <h4>相关概念</h4>
-                  <p>系统将引导您逐题完成能力评估问题的访谈记录。</p>
-                </div>
-                <div className="example-box">
-                  <h4>回答示例</h4>
-                  <p>访谈过程中可随时录音，结束调研后可AI生成访谈纪要。</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="bottom-section">
-            <div className="panel-header">
-              <h3>访谈记录</h3>
-              <div className="record-controls">
-                <button className="btn btn-secondary" disabled>
-                  上一题
-                </button>
-                <button className="btn btn-primary" disabled>
-                  下一题
-                </button>
-              </div>
-            </div>
-
-            <div className="record-content">
-              <div className="form-group full-width">
-                <label>知识及经验描述</label>
-                <textarea
-                  rows={12}
-                  placeholder="访谈开始后，此处将显示当前问题的回答区域..."
-                  disabled
-                />
-              </div>
-            </div>
-          </div>
-        </main>
+  if (error || !data) {
+    return (
+      <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '60vh',
+        gap: '16px',
+      }}>
+        <div style={{ color: '#ef4444', fontSize: '16px' }}>{error || '数据为空'}</div>
+        <button
+          onClick={loadDashboard}
+          style={{
+            padding: '8px 20px',
+            borderRadius: '8px',
+            border: 'none',
+            background: 'linear-gradient(135deg, #667eea, #764ba2)',
+            color: '#fff',
+            cursor: 'pointer',
+            fontSize: '14px',
+          }}
+        >
+          重试
+        </button>
       </div>
-    </>
-  );
+    );
+  }
+
+  const { overview, sunburstData, gapTop5, recentActivity, categoryScores, questionScores, categories } = data;
 
   return (
-    <div className="app-container">
-      {interviewView}
-      <CompleteModal
-        show={showCompleteModal}
-        isGenerating={isGenerating}
-        onGenerate={handleGenerateSummary}
-        onClose={handleCloseModal}
+    <div style={{
+      minHeight: 'calc(100vh - 56px)',
+      background: '#f8f9fb',
+      padding: '24px',
+      position: 'relative',
+    }}>
+      {/* 概览指标 */}
+      <div style={{
+        display: 'flex',
+        gap: '16px',
+        marginBottom: '24px',
+        flexWrap: 'wrap',
+      }}>
+        <MetricCard label="已调研员工" value={overview.totalInterviewed} unit="人" color="#667eea" />
+        <MetricCard label="团队平均分" value={overview.avgScore} unit="/5" color="#06b6d4" />
+        <MetricCard label="能力缺口" value={overview.gapCount} unit="项" color="#ef4444" />
+        <MetricCard label="未覆盖能力" value={overview.uncoveredCount} unit="项" color="#f97316" />
+        <MetricCard label="能力项总数" value={overview.totalCapabilities} unit="项" color="#8b5cf6" />
+      </div>
+
+      {/* 旭日图 */}
+      <div style={{
+        background: '#fff',
+        borderRadius: '12px',
+        padding: '24px',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+        marginBottom: '24px',
+      }}>
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '16px',
+        }}>
+          <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600, color: '#1f2937' }}>
+            技术能力全景图
+          </h2>
+          <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: '#6b7280' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '12px', height: '12px', borderRadius: '2px', background: getScoreColor(5), display: 'inline-block' }} />
+              优秀(4-5)
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '12px', height: '12px', borderRadius: '2px', background: getScoreColor(3), display: 'inline-block' }} />
+              一般(2-3)
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '12px', height: '12px', borderRadius: '2px', background: getScoreColor(1), display: 'inline-block' }} />
+              较差(1-2)
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '12px', height: '12px', borderRadius: '2px', background: getScoreColor(0), display: 'inline-block' }} />
+              暂无数据
+            </span>
+          </div>
+        </div>
+        <ReactECharts
+          option={getSunburstOption(sunburstData)}
+          style={{ height: '460px' }}
+          onEvents={{ click: handleSunburstClick }}
+          opts={{ renderer: 'canvas' }}
+        />
+      </div>
+
+      {/* 下方三栏 */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr 1fr',
+        gap: '24px',
+      }}>
+        <CategoryOverviewCard items={categoryScores} />
+        <GapTop5Card items={gapTop5} />
+        <RecentActivityCard items={recentActivity} />
+      </div>
+
+      {/* 能力项详情面板（侧边栏） */}
+      <CapabilityDetailPanel
+        questionId={selectedQuestionId}
+        scores={selectedQuestionId ? questionScores[selectedQuestionId] : undefined}
+        categories={categories}
+        onClose={() => setSelectedQuestionId(null)}
       />
     </div>
   );

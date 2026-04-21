@@ -272,7 +272,7 @@ export default function RecordsPage() {
     <div className="records-page">
       <header className="records-page-header">
         <div className="header-left">
-          <Link href="/" className="back-link">← 返回</Link>
+          <Link href="/interview" className="back-link">← 返回</Link>
           <h1>访谈记录</h1>
         </div>
         <div className="header-filters">

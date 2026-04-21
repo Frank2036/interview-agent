@@ -30,7 +30,7 @@ function authHeaders(customHeaders?: Record<string, string>): Record<string, str
 }
 
 // 通用请求函数
-async function request<T>(
+export async function request<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<ApiResponse<T>> {

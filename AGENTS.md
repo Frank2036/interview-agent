@@ -1,14 +1,29 @@
-# 员工访谈调研系统
+# 天智院技术管理门户
 
-**版本**: 1.1.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/) (MAJOR.MINOR.PATCH)
+**版本**: 1.2.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/) (MAJOR.MINOR.PATCH)
 
 ## 项目概述
 
-员工访谈调研辅助系统，帮助企业高效开展员工能力评估访谈工作。系统包含3大类共43道能力评估问题，每道问题都配有详细的概念说明和回答示例，支持录音、AI生成访谈纪要和能力打分表。
+天智院技术管理门户，基于公司技术能力图谱（43项能力评估体系），提供技术能力全景可视化、员工能力评估、缺口分析等核心功能。系统包含3大类9子类共43道能力评估问题，每道问题都配有详细的概念说明和回答示例，支持录音、AI生成访谈纪要和能力打分表。
 
 ## 功能特点
 
-### 主页面 (/)
+### 技术图谱首页 (/)
+- 技术能力全景旭日图：3大类→9子类→43能力项层级可视化
+- 评分颜色映射：深色=高分，浅色=低分，灰色=无数据
+- 概览指标：已调研人数、平均分、能力缺口、未覆盖能力
+- 大类评分概览：进度条可视化
+- 能力缺口TOP5：最低评分能力项红色警示
+- 最新动态：最近完成的访谈记录
+- 能力详情面板：点击能力项弹出侧边栏（评分分布、员工列表、评分标准）
+
+### 缺口分析页 (/gap-analysis)
+- 缺口统计：平均分<3的能力项 + 未覆盖能力项
+- 按大类筛选
+- 每个缺口项显示建议行动（内部培养/引入专家/采购供应商）
+- 评分标准说明
+
+### 访谈调研页 (/interview)
 - 新建访谈：填写员工基础信息（访谈日期、员工姓名、部门、职位、入职时间、访谈人）
 - 开始调研：点击后自动启动录音，录制整个访谈过程
 - 结束调研：停止录音，弹出生成纪要对话框
@@ -16,24 +31,30 @@
 - LLM生成：基于录音和记录自动生成专业访谈纪要、能力打分表
 - 问题列表：可折叠的分类树形导航
 
-### 记录管理页面 (/records)
+### 访谈记录页 (/interview/records)
 - 简洁表格布局，员工信息一行展示
 - 按录音→纪要→打分表顺序排列操作链接
 - 预览/编辑弹窗支持Markdown渲染和在线编辑
 - 筛选：按员工姓名/部门/日期
 - 操作：播放/下载录音、查看/编辑/下载纪要和打分表、删除
 
-### 问题管理页面 (/manage)
+### 问题管理页 (/interview/manage)
 - 查看和编辑问题列表（按分类组织）
 - 一级分类：支持重命名、删除、上下移动排序
 - 二级问题：支持添加、删除、上下移动排序
 - 每个分类下方直接提供"添加问题"入口
 - 点击问题进入右侧编辑面板
 
+### 登录认证
+- 密码验证弹窗，登录后token存储在localStorage
+- Authorization: Bearer header方式传递token
+- 防暴力破解：5次失败锁定15分钟
+
 ## 界面风格
 
-- **主题色**：紫色渐变背景（#667eea → #764ba2）
-- **布局**：左侧280px问卷导航面板 + 右侧问题详情/访谈记录面板
+- **全局导航**：紫色渐变顶部导航栏（#667eea → #764ba2）
+- **首页风格**：白色卡片 + 浅灰背景(#f8f9fb)
+- **访谈页面**：紫色渐变背景（#667eea → #764ba2）
 - **卡片样式**：
   - 问题卡片：粉橙渐变背景
   - 概念卡片：青粉渐变背景
@@ -114,6 +135,9 @@
 - `GET /api/auth/session` - 检查当前登录状态
 - `POST /api/auth/logout` - 登出（清除cookie）
 
+### 仪表盘
+- `GET /api/dashboard` - 首页仪表盘数据（概览指标、旭日图数据、缺口TOP5、最新动态、评分详情）
+
 ### 访谈记录
 - `GET /api/interviews` - 获取访谈记录列表（支持筛选）
 - `POST /api/interviews` - 创建访谈记录
@@ -150,6 +174,7 @@
 - **Core**: React 19
 - **Language**: TypeScript 5
 - **UI**: Tailwind CSS 4 + 原生CSS（第一版风格）
+- **可视化**: ECharts (echarts-for-react)
 - **数据库**: Supabase (PostgreSQL)
 - **存储**: Supabase Storage
 - **LLM**: coze-coding-dev-sdk (豆包模型 doubao-seed-2-0-pro-260215)
@@ -194,21 +219,46 @@
 ├── scripts/                # 构建与启动脚本
 ├── src/
 │   ├── app/                # 页面路由与布局
-│   │   ├── page.tsx       # 主页（访谈界面）
-│   │   ├── records/        # 记录管理页面
-│   │   ├── manage/         # 问题管理页面
+│   │   ├── page.tsx       # 首页（技术图谱仪表盘）
+│   │   ├── layout.tsx     # 全局布局（PortalNav）
+│   │   ├── gap-analysis/   # 缺口分析页面
+│   │   ├── interview/      # 访谈相关页面
+│   │   │   ├── page.tsx   # 访谈调研
+│   │   │   ├── records/   # 访谈记录
+│   │   │   └── manage/    # 问题管理
 │   │   └── api/            # API路由
-│   ├── components/ui/      # Shadcn UI 组件库
+│   │       ├── dashboard/  # 仪表盘数据API
+│   │       ├── auth/       # 认证API
+│   │       ├── interviews/ # 访谈记录API
+│   │       ├── questions/  # 问题管理API
+│   │       ├── audios/     # 录音管理API
+│   │       └── generate/   # 生成API
+│   ├── components/
+│   │   ├── ui/             # Shadcn UI 组件库
+│   │   ├── portal/         # 门户组件
+│   │   │   └── capability-detail-panel.tsx
+│   │   ├── interview/      # 访谈组件
+│   │   └── portal-nav.tsx  # 全局导航
 │   ├── hooks/              # 自定义 Hooks
 │   ├── lib/                # 工具库
 │   │   ├── utils.ts       # 通用工具函数 (cn)
-│   │   ├── api.ts         # API客户端
-│   │   └── types.ts       # TypeScript类型定义
+│   │   ├── api.ts         # API客户端（含导出request函数）
+│   │   ├── auth.ts        # 认证工具库
+│   │   ├── types.ts       # TypeScript类型定义
+│   │   └── markdown.ts    # Markdown渲染
 │   └── storage/            # 存储相关
 ├── next.config.ts          # Next.js 配置
 ├── package.json            # 项目依赖管理
 └── tsconfig.json           # TypeScript 配置
 ```
+
+## 数据库命名差异
+
+开发和生产环境的数据库category字段命名不同：
+- **开发环境**：子类无前缀（如"基础设施"、"数据管理"）
+- **生产环境**：子类带"技术能力-"前缀（如"技术能力-基础设施"），另有"工作背景与职责"和"其他"分类
+
+Dashboard API的`getMajorCategory`函数同时兼容两种命名。
 
 ## 包管理规范
 

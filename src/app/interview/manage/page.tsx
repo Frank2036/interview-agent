@@ -262,7 +262,7 @@ export default function ManagePage() {
       <header className="app-header">
         <h1>问题管理</h1>
         <div className="header-controls">
-          <Link href="/" className="btn btn-secondary">
+          <Link href="/interview" className="btn btn-secondary">
             返回主页面
           </Link>
         </div>

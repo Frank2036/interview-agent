@@ -4,10 +4,15 @@
   box-sizing: border-box;
 }
 
+/* 侧边栏滑入动画 */
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
 body {
   font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  background-attachment: fixed;
+  background: #f8f9fb;
   min-height: 100vh;
   color: #333;
 }
