@@ -365,7 +365,12 @@ export default function DashboardPage() {
               display: 'flex', flexDirection: 'column',
               padding: '10px 10px 6px',
               overflow: 'hidden',
+              position: 'relative',
             }}>
+              {/* DEBUG: 显示实际数值 */}
+              <div style={{ position: 'absolute', top: 2, right: 6, fontSize: 10, color: '#f87171', zIndex: 999 }}>
+                sq={techSquarePx}
+              </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 6px', marginBottom: 4, flexShrink: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES['技术服务'].primary }} />
