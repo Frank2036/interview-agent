@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import ReactECharts from 'echarts-for-react';
 import { request } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
@@ -72,7 +72,7 @@ function getScoreColor(score: number, alpha = 1): string {
 }
 
 // === 大旭日图配置（技术服务 - 灰色正方形框内，直径=80%边长） ===
-function getLargeSunburstOption(chart: SunburstChart, squarePx: number): Record<string, unknown> {
+function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
   const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
 
@@ -90,9 +90,7 @@ function getLargeSunburstOption(chart: SunburstChart, squarePx: number): Record<
         })),
       }));
 
-  // 标题栏+padding约46px，轮子中心下移补偿，让轮子在剩余空间居中
-  // 标题占46px，剩余高度=squarePx-46，轮子中心=46+(squarePx-46)/2
-  const centerYPercent = ((46 + (squarePx - 46) / 2) / squarePx * 100).toFixed(1);
+  // 标题浮层覆盖在图表上方，轮子中心略下移(52%)以避开标题区域
 
   return {
     tooltip: {
@@ -113,7 +111,7 @@ function getLargeSunburstOption(chart: SunburstChart, squarePx: number): Record<
       data: seriesData,
       // 外半径80% → 直径=80%×正方形边长
       radius: ['2%', '80%'],
-      center: ['50%', `${centerYPercent}%`],
+      center: ['50%', '52%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
@@ -221,25 +219,6 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
 
-  // 动态测量中列可用空间，灰色框本身就是正方形
-  const techWrapperRef = useRef<HTMLDivElement>(null);
-  const [techSquarePx, setTechSquarePx] = useState(500);
-  const [debugInfo, setDebugInfo] = useState('waiting...');
-
-  useEffect(() => {
-    const measure = () => {
-      if (techWrapperRef.current) {
-        const rect = techWrapperRef.current.getBoundingClientRect();
-        const sq = Math.max(200, Math.min(rect.width, rect.height));
-        setTechSquarePx(sq);
-        setDebugInfo(`w=${Math.round(rect.width)} h=${Math.round(rect.height)} sq=${Math.round(sq)}`);
-      }
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [data]); // data变化后重新测量
-
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -311,7 +290,7 @@ export default function DashboardPage() {
       </div>
 
       {/* ===== 主区域：左(规划+运营) + 中(技术服务正方形大轮子) + 右(信息面板+知识库预留) ===== */}
-      <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr 230px', gap: 12, height: 'calc(100vh - 140px)', minHeight: 500 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 12, height: 'calc(100vh - 140px)', minHeight: 500 }}>
         
         {/* 左列：规划 + 运营 上下堆叠 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -355,25 +334,21 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* 中列：测量wrapper → 灰色正方形框 → ECharts直接渲染 */}
-        <div ref={techWrapperRef} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {techChart && (
-            <div style={{
-              // 灰色框本身就是正方形
-              width: techSquarePx,
-              height: techSquarePx,
-              background: 'rgba(30,41,59,0.6)', borderRadius: 12,
-              border: `1px solid ${MAJOR_THEMES['技术服务'].primary}33`,
-              display: 'flex', flexDirection: 'column',
-              padding: '10px 10px 6px',
-              overflow: 'hidden',
-              position: 'relative',
-            }}>
-              {/* DEBUG: 显示实际数值 */}
-              <div style={{ position: 'absolute', top: 2, right: 6, fontSize: 10, color: '#f87171', zIndex: 999 }}>
-                {debugInfo}
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 6px', marginBottom: 4, flexShrink: 0 }}>
+        {/* 中列：aspect-ratio让grid自动算出正方形宽度，ECharts铺满灰色框 */}
+        {techChart && (
+          <div style={{
+            aspectRatio: '1/1',
+            background: 'rgba(30,41,59,0.6)', borderRadius: 12,
+            border: `1px solid ${MAJOR_THEMES['技术服务'].primary}33`,
+            position: 'relative', overflow: 'hidden',
+          }}>
+            {/* ECharts绝对定位铺满整个灰色框 → radius基准=灰色框边长 → 直径=80%边长 */}
+            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+              <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
+            </div>
+            {/* 标题浮层：渐变半透明背景，浮在图表上方 */}
+            <div style={{ position: 'relative', zIndex: 10, padding: '10px 14px 8px', background: 'linear-gradient(180deg, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0.5) 70%, transparent 100%)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES['技术服务'].primary }} />
                   <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{techChart.name}</span>
@@ -383,13 +358,9 @@ export default function DashboardPage() {
                   均分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.avgScore > 0 ? getScoreColor(techChart.avgScore) : '#64748b' }}>{techChart.avgScore > 0 ? techChart.avgScore : '—'}</span>
                 </div>
               </div>
-              {/* ECharts直接占满灰色框剩余空间，radius基准=灰色框 */}
-              <div style={{ flex: 1, width: '100%' }}>
-                <ReactECharts option={getLargeSunburstOption(techChart, techSquarePx)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
-              </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* 右列：信息面板 + 知识库预留 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
