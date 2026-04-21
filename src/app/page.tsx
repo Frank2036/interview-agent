@@ -71,7 +71,7 @@ function getScoreColor(score: number, alpha = 1): string {
   return `rgba(16,185,129,${alpha})`;
 }
 
-// === 大旭日图配置（技术服务） ===
+// === 大旭日图配置（技术服务 - 正方形内最大化） ===
 function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
   const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
@@ -107,24 +107,24 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
     series: {
       type: 'sunburst',
       data: seriesData,
-      radius: ['6%', '94%'],
+      radius: ['4%', '96%'],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '6%', r: hasTwoLevels ? '94%' : '30%',
-          label: { fontSize: 9, color: '#fff', fontWeight: 600 },
+          r0: '4%', r: hasTwoLevels ? '96%' : '28%',
+          label: { fontSize: 8, color: '#fff', fontWeight: 600 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '30%', r: '54%',
-          label: { fontSize: 8, color: '#e2e8f0' },
+          r0: '28%', r: '52%',
+          label: { fontSize: 7, color: '#e2e8f0' },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
-          r0: '54%', r: '94%',
+          r0: '52%', r: '96%',
           label: { show: false },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },
@@ -286,8 +286,8 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* ===== 主区域：左(规划+运营) + 中(技术服务大轮子) + 右(信息面板) ===== */}
-      <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr 220px', gap: 12, height: 'calc(100vh - 140px)', minHeight: 500 }}>
+      {/* ===== 主区域：左(规划+运营) + 中(技术服务正方形大轮子) + 右(信息面板+知识库预留) ===== */}
+      <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr 230px', gap: 12, height: 'calc(100vh - 140px)', minHeight: 500 }}>
         
         {/* 左列：规划 + 运营 上下堆叠 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -331,14 +331,16 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* 中列：技术服务大轮子 */}
+        {/* 中列：技术服务正方形大轮子 */}
         {techChart && (
           <div style={{
-            background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: '10px 10px 4px',
+            background: 'rgba(30,41,59,0.6)', borderRadius: 12,
             border: `1px solid ${MAJOR_THEMES['技术服务'].primary}33`,
-            display: 'flex', flexDirection: 'column',
+            display: 'flex', flexDirection: 'column', alignItems: 'center',
+            padding: '10px 10px 6px',
+            overflow: 'hidden',
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 6px', marginBottom: 2 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '0 6px', marginBottom: 4 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES['技术服务'].primary }} />
                 <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{techChart.name}</span>
@@ -348,13 +350,24 @@ export default function DashboardPage() {
                 均分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.avgScore > 0 ? getScoreColor(techChart.avgScore) : '#64748b' }}>{techChart.avgScore > 0 ? techChart.avgScore : '—'}</span>
               </div>
             </div>
-            <div style={{ flex: 1 }}>
-              <ReactECharts option={getLargeSunburstOption(techChart)} style={{ height: '100%', minHeight: 400 }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
+            {/* 正方形容器：轮子居中，不超出正方形边界 */}
+            <div style={{
+              flex: 1, width: '100%',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <div style={{
+                aspectRatio: '1 / 1',
+                maxHeight: '100%',
+                width: 'auto',
+                maxWidth: '100%',
+              }}>
+                <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
+              </div>
             </div>
           </div>
         )}
 
-        {/* 右列：信息面板 */}
+        {/* 右列：信息面板 + 知识库预留 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* 缺口TOP5 */}
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
@@ -398,7 +411,7 @@ export default function DashboardPage() {
           </div>
 
           {/* 最新动态 */}
-          <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)', flex: 1 }}>
+          <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
             <div style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>📋 最新动态</div>
             {recentActivity.length === 0 ? (
               <div style={{ color: '#64748b', fontSize: 11 }}>暂无动态</div>
@@ -415,6 +428,17 @@ export default function DashboardPage() {
                 ))}
               </div>
             )}
+          </div>
+
+          {/* 知识库（预留位置） */}
+          <div style={{
+            flex: 1, background: 'rgba(30,41,59,0.35)', borderRadius: 10, padding: '14px 12px',
+            border: '1px dashed rgba(148,163,184,0.2)',
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6,
+          }}>
+            <span style={{ fontSize: 22, opacity: 0.3 }}>📚</span>
+            <span style={{ fontSize: 10, color: '#475569', fontWeight: 500 }}>知识库</span>
+            <span style={{ fontSize: 9, color: '#334155' }}>即将上线</span>
           </div>
         </div>
       </div>
