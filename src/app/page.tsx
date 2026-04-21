@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import ReactECharts from 'echarts-for-react';
 import { request } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
@@ -71,7 +71,7 @@ function getScoreColor(score: number, alpha = 1): string {
   return `rgba(16,185,129,${alpha})`;
 }
 
-// === 大旭日图配置（技术服务 - 正方形内最大化） ===
+// === 大旭日图配置（技术服务 - 正方形内直径=80%边长） ===
 function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
   const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
@@ -107,24 +107,24 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
     series: {
       type: 'sunburst',
       data: seriesData,
-      radius: ['3%', '40%'],
+      radius: ['5%', '80%'],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '3%', r: hasTwoLevels ? '40%' : '12%',
+          r0: '5%', r: hasTwoLevels ? '80%' : '22%',
           label: { fontSize: 8, color: '#fff', fontWeight: 600 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '12%', r: '22%',
+          r0: '22%', r: '40%',
           label: { fontSize: 7, color: '#e2e8f0' },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
-          r0: '22%', r: '40%',
+          r0: '40%', r: '80%',
           label: { show: false },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },
@@ -215,6 +215,25 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
+
+  // 动态测量技术服务正方形尺寸
+  const techCellRef = useRef<HTMLDivElement>(null);
+  const [techSquarePx, setTechSquarePx] = useState(500);
+
+  useEffect(() => {
+    const measure = () => {
+      if (techCellRef.current) {
+        const rect = techCellRef.current.getBoundingClientRect();
+        // 减去标题栏(约36px)和padding(16px)的开销
+        const availH = rect.height - 52;
+        const availW = rect.width - 20;
+        setTechSquarePx(Math.max(200, Math.min(availH, availW)));
+      }
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [data]); // data变化后重新测量
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -331,36 +350,37 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* 中列：技术服务正方形大轮子 */}
-        {techChart && (
-          <div style={{
-            background: 'rgba(30,41,59,0.6)', borderRadius: 12,
-            border: `1px solid ${MAJOR_THEMES['技术服务'].primary}33`,
-            display: 'flex', flexDirection: 'column', alignItems: 'center',
-            padding: '10px 10px 6px',
-            overflow: 'hidden',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '0 6px', marginBottom: 4, flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES['技术服务'].primary }} />
-                <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{techChart.name}</span>
-                <span style={{ fontSize: 10, color: '#64748b' }}>({techChart.itemCount}项能力)</span>
+        {/* 中列：技术服务正方形大轮子 - 用ref测量后动态设尺寸 */}
+        <div ref={techCellRef} style={{
+          background: 'rgba(30,41,59,0.6)', borderRadius: 12,
+          border: `1px solid ${MAJOR_THEMES['技术服务'].primary}33`,
+          display: 'flex', flexDirection: 'column', alignItems: 'center',
+          padding: '10px 10px 6px',
+          overflow: 'hidden',
+        }}>
+          {techChart && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '0 6px', marginBottom: 4, flexShrink: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES['技术服务'].primary }} />
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{techChart.name}</span>
+                  <span style={{ fontSize: 10, color: '#64748b' }}>({techChart.itemCount}项能力)</span>
+                </div>
+                <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                  均分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.avgScore > 0 ? getScoreColor(techChart.avgScore) : '#64748b' }}>{techChart.avgScore > 0 ? techChart.avgScore : '—'}</span>
+                </div>
               </div>
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                均分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.avgScore > 0 ? getScoreColor(techChart.avgScore) : '#64748b' }}>{techChart.avgScore > 0 ? techChart.avgScore : '—'}</span>
+              {/* 灰色正方形框 - 用测量的像素值确保是正方形 */}
+              <div style={{
+                width: techSquarePx,
+                height: techSquarePx,
+                flexShrink: 0,
+              }}>
+                <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
               </div>
-            </div>
-            {/* 正方形容器：用 calc 显式撑高，aspect-ratio 锁正方形 */}
-            <div style={{
-              height: 'calc(100vh - 186px)',
-              aspectRatio: '1 / 1',
-              maxWidth: '100%',
-              flexShrink: 0,
-            }}>
-              <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </div>
 
         {/* 右列：信息面板 + 知识库预留 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
