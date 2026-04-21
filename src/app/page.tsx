@@ -109,25 +109,25 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
     series: {
       type: 'sunburst',
       data: seriesData,
-      // 外半径120% → 直径=1.2×正方形边长，轮子超出框体
-      radius: ['2%', '120%'],
+      // 外半径150% → 直径=1.5×正方形边长
+      radius: ['2%', '150%'],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '2%', r: hasTwoLevels ? '120%' : '30%',
+          r0: '2%', r: hasTwoLevels ? '150%' : '38%',
           label: { fontSize: 8, color: '#fff', fontWeight: 400 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '30%', r: '60%',
+          r0: '38%', r: '75%',
           label: { fontSize: 7, color: '#e2e8f0', fontWeight: 400 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
-          r0: '60%', r: '120%',
+          r0: '75%', r: '150%',
           label: { show: false },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },

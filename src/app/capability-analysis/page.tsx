@@ -112,24 +112,24 @@ function getSingleMajorSunburstOption(chart: SunburstChart): Record<string, unkn
     series: {
       type: 'sunburst',
       data,
-      radius: ['8%', '90%'],
+      radius: ['8%', '120%'],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '8%', r: hasTwoLevels ? '90%' : '30%',
+          r0: '8%', r: hasTwoLevels ? '120%' : '40%',
           label: { fontSize: 10, color: '#fff', fontWeight: 400 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '30%', r: '55%',
+          r0: '40%', r: '72%',
           label: { fontSize: 9, color: '#e2e8f0', fontWeight: 400 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
-          r0: '55%', r: '90%',
+          r0: '72%', r: '120%',
           label: { show: false },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },
