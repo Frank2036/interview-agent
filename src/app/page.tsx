@@ -71,8 +71,75 @@ function getScoreColor(score: number, alpha = 1): string {
   return `rgba(16,185,129,${alpha})`;
 }
 
-// === 旭日图配置 ===
-function getSunburstOption(chart: SunburstChart): Record<string, unknown> {
+// === 综合旭日图配置（单图包含三大类） ===
+function getCombinedSunburstOption(charts: SunburstChart[]): Record<string, unknown> {
+  const themeColors = ['#a78bfa', '#22d3ee', '#fb923c'];
+  const data = charts.map((chart, idx) => {
+    const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
+    return {
+      name: chart.name,
+      itemStyle: { color: themeColors[idx] + '44', borderColor: themeColors[idx] + '99', borderWidth: 2 },
+      children: hasTwoLevels
+        ? chart.children.map(item => ({
+            ...item,
+            itemStyle: { color: getScoreColor(item.avgScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.5)', borderWidth: 1 },
+          }))
+        : chart.children.map(sub => ({
+            ...sub,
+            itemStyle: { color: themeColors[idx] + '55', borderColor: 'rgba(255,255,255,0.3)', borderWidth: 1 },
+            children: sub.children?.map(item => ({
+              ...item,
+              itemStyle: { color: getScoreColor(item.avgScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.5)', borderWidth: 1 },
+            })),
+          })),
+    };
+  });
+
+  return {
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: 'rgba(15,23,42,0.9)',
+      borderColor: 'transparent',
+      textStyle: { color: '#e2e8f0', fontSize: 13 },
+      formatter: (params: { name: string; data: SunburstChild }) => {
+        const d = params.data;
+        if (d.avgScore !== undefined) {
+          return `<b>${params.name}</b><br/>评分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
+        }
+        return `<b>${params.name}</b>`;
+      },
+    },
+    series: {
+      type: 'sunburst',
+      data,
+      radius: ['10%', '93%'],
+      center: ['50%', '50%'],
+      sort: undefined,
+      emphasis: { focus: 'ancestor' },
+      levels: [
+        {},
+        {
+          r0: '10%', r: '35%',
+          label: { fontSize: 13, color: '#fff', fontWeight: 700 },
+          itemStyle: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.6)' },
+        },
+        {
+          r0: '35%', r: '58%',
+          label: { fontSize: 11, color: '#e2e8f0' },
+          itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+        },
+        {
+          r0: '58%', r: '93%',
+          label: { fontSize: 10, color: '#cbd5e1', rotate: 'tangential' },
+          itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+        },
+      ],
+    },
+  };
+}
+
+// === 单个大类旭日图配置 ===
+function getSingleSunburstOption(chart: SunburstChart): Record<string, unknown> {
   const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
 
@@ -107,32 +174,32 @@ function getSunburstOption(chart: SunburstChart): Record<string, unknown> {
     series: {
       type: 'sunburst',
       data: seriesData,
-      radius: ['18%', '88%'],
+      radius: ['15%', '90%'],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '18%', r: hasTwoLevels ? '88%' : '48%',
+          r0: '15%', r: hasTwoLevels ? '90%' : '42%',
           label: { fontSize: 11, color: '#fff', fontWeight: 600 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
         },
         ...(hasTwoLevels ? [] : [{
-          r0: '48%', r: '68%',
+          r0: '42%', r: '62%',
           label: { fontSize: 10, color: '#e2e8f0' },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
         }, {
-          r0: '68%', r: '88%',
+          r0: '62%', r: '90%',
           label: { show: false },
-          itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+          itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         }]),
       ],
     },
   };
 }
 
-// === 环形进度条（完成率）===
+// === 环形进度条 ===
 function RingProgress({ value, size = 48, stroke = 4, color }: { value: number; size?: number; stroke?: number; color: string }) {
   const r = (size - stroke) / 2;
   const circumference = 2 * Math.PI * r;
@@ -154,6 +221,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
+  const [activeSunburst, setActiveSunburst] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -164,7 +232,6 @@ export default function DashboardPage() {
     setLoading(false);
   }, []);
 
-  // 登录完成后自动加载数据
   useEffect(() => {
     if (authenticated && !authLoading) {
       loadDashboard();
@@ -183,7 +250,6 @@ export default function DashboardPage() {
     );
   }
 
-  // 未登录时显示等待状态（登录弹窗由AuthProvider自动弹出）
   if (!authenticated) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#64748b' }}>
@@ -205,36 +271,32 @@ export default function DashboardPage() {
 
   const { overview, sunburstCharts, questionScores, categories, gapTop5, recentActivity } = data;
 
+  // 找到当前选中的旭日图
+  const selectedChart = activeSunburst
+    ? sunburstCharts.find(c => c.name === activeSunburst)
+    : null;
+
   return (
     <div style={{
       minHeight: 'calc(100vh - 56px)',
       background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
       color: '#e2e8f0',
       padding: '20px 24px',
+      overflowX: 'hidden',
     }}>
       {/* ===== 顶部指标栏 ===== */}
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(4, 1fr)',
         gap: 16,
-        marginBottom: 24,
+        marginBottom: 20,
       }}>
         {/* 能力项总数 */}
         <div style={{
-          background: 'rgba(30,41,59,0.8)',
-          borderRadius: 12,
-          padding: '16px 20px',
-          border: '1px solid rgba(148,163,184,0.12)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 16,
+          background: 'rgba(30,41,59,0.8)', borderRadius: 12, padding: '16px 20px',
+          border: '1px solid rgba(148,163,184,0.12)', display: 'flex', alignItems: 'center', gap: 16,
         }}>
-          <div style={{
-            width: 42, height: 42, borderRadius: 10,
-            background: 'linear-gradient(135deg,#667eea,#764ba2)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 20, flexShrink: 0,
-          }}>◈</div>
+          <div style={{ width: 42, height: 42, borderRadius: 10, background: 'linear-gradient(135deg,#667eea,#764ba2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flexShrink: 0 }}>◈</div>
           <div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2 }}>能力项总数</div>
             <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}>{overview.totalCapabilities}</div>
@@ -243,13 +305,8 @@ export default function DashboardPage() {
 
         {/* 员工调研 */}
         <div style={{
-          background: 'rgba(30,41,59,0.8)',
-          borderRadius: 12,
-          padding: '16px 20px',
-          border: '1px solid rgba(148,163,184,0.12)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 14,
+          background: 'rgba(30,41,59,0.8)', borderRadius: 12, padding: '16px 20px',
+          border: '1px solid rgba(148,163,184,0.12)', display: 'flex', alignItems: 'center', gap: 14,
         }}>
           <div style={{ position: 'relative', width: 48, height: 48, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <RingProgress value={overview.employeeCompletionRate} size={48} stroke={4} color="#22d3ee" />
@@ -258,21 +315,15 @@ export default function DashboardPage() {
           <div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2 }}>已调研员工</div>
             <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}>
-              {overview.totalInterviewed}
-              <span style={{ fontSize: 13, fontWeight: 400, color: '#64748b', marginLeft: 4 }}>/ 30</span>
+              {overview.totalInterviewed}<span style={{ fontSize: 13, fontWeight: 400, color: '#64748b', marginLeft: 4 }}>/ 30</span>
             </div>
           </div>
         </div>
 
         {/* 供应商调研 */}
         <div style={{
-          background: 'rgba(30,41,59,0.8)',
-          borderRadius: 12,
-          padding: '16px 20px',
-          border: '1px solid rgba(148,163,184,0.12)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 14,
+          background: 'rgba(30,41,59,0.8)', borderRadius: 12, padding: '16px 20px',
+          border: '1px solid rgba(148,163,184,0.12)', display: 'flex', alignItems: 'center', gap: 14,
         }}>
           <div style={{ position: 'relative', width: 48, height: 48, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <RingProgress value={0} size={48} stroke={4} color="#fb923c" />
@@ -280,21 +331,14 @@ export default function DashboardPage() {
           </div>
           <div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2 }}>已调研供应商</div>
-            <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1, color: '#64748b' }}>
-              0
-            </div>
+            <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1, color: '#64748b' }}>0</div>
           </div>
         </div>
 
         {/* 外部专家调研 */}
         <div style={{
-          background: 'rgba(30,41,59,0.8)',
-          borderRadius: 12,
-          padding: '16px 20px',
-          border: '1px solid rgba(148,163,184,0.12)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 14,
+          background: 'rgba(30,41,59,0.8)', borderRadius: 12, padding: '16px 20px',
+          border: '1px solid rgba(148,163,184,0.12)', display: 'flex', alignItems: 'center', gap: 14,
         }}>
           <div style={{ position: 'relative', width: 48, height: 48, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <RingProgress value={0} size={48} stroke={4} color="#a78bfa" />
@@ -302,57 +346,95 @@ export default function DashboardPage() {
           </div>
           <div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2 }}>已调研外部专家</div>
-            <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1, color: '#64748b' }}>
-              0
-            </div>
+            <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1, color: '#64748b' }}>0</div>
           </div>
         </div>
       </div>
 
-      {/* ===== 三个旭日图 ===== */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(3, 1fr)',
-        gap: 16,
-        marginBottom: 24,
-      }}>
-        {sunburstCharts.map(chart => {
-          const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
-          return (
-            <div key={chart.name} style={{
-              background: 'rgba(30,41,59,0.6)',
-              borderRadius: 14,
-              padding: '16px 16px 8px',
-              border: `1px solid ${theme.glow}`,
-              position: 'relative',
-            }}>
-              {/* 标题栏 */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, padding: '0 8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: theme.primary, display: 'inline-block' }} />
-                  <span style={{ fontSize: 14, fontWeight: 600, color: '#f1f5f9' }}>{chart.name}</span>
-                  <span style={{ fontSize: 11, color: '#64748b' }}>({chart.itemCount}项)</span>
+      {/* ===== 主区域：旭日图 + 侧栏 ===== */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 16, marginBottom: 20 }}>
+        {/* 左侧：综合旭日图 */}
+        <div style={{
+          background: 'rgba(30,41,59,0.6)', borderRadius: 14, padding: 16,
+          border: '1px solid rgba(148,163,184,0.12)', position: 'relative',
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: '#f1f5f9' }}>技术能力图谱</div>
+            {/* 三大类快速筛选按钮 */}
+            <div style={{ display: 'flex', gap: 6 }}>
+              {sunburstCharts.map(chart => {
+                const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
+                const isActive = activeSunburst === chart.name;
+                return (
+                  <button key={chart.name} onClick={() => setActiveSunburst(isActive ? null : chart.name)} style={{
+                    padding: '4px 12px', borderRadius: 6, cursor: 'pointer',
+                    fontSize: 11, fontWeight: 600,
+                    background: isActive ? theme.primary + '33' : 'rgba(148,163,184,0.08)',
+                    color: isActive ? theme.primary : '#94a3b8',
+                    border: `1px solid ${isActive ? theme.primary + '66' : 'rgba(148,163,184,0.12)'}`,
+                    transition: 'all 0.2s',
+                  }}>
+                    {chart.name} ({chart.itemCount})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <ReactECharts
+            option={selectedChart ? getSingleSunburstOption(selectedChart) : getCombinedSunburstOption(sunburstCharts)}
+            style={{ height: '440px' }}
+            onEvents={{ click: handleSunburstClick }}
+            opts={{ renderer: 'canvas' }}
+          />
+        </div>
+
+        {/* 右侧：三大类概览卡片 */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {sunburstCharts.map(chart => {
+            const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
+            const isActive = activeSunburst === chart.name;
+            return (
+              <div key={chart.name} onClick={() => setActiveSunburst(isActive ? null : chart.name)} style={{
+                background: isActive ? theme.bg : 'rgba(30,41,59,0.6)',
+                borderRadius: 12, padding: '16px 18px',
+                border: `1px solid ${isActive ? theme.primary + '44' : 'rgba(148,163,184,0.12)'}`,
+                cursor: 'pointer', transition: 'all 0.2s',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: theme.primary, display: 'inline-block', flexShrink: 0 }} />
+                  <span style={{ fontSize: 14, fontWeight: 600, color: '#f1f5f9', flex: 1 }}>{chart.name}</span>
+                  <span style={{ fontSize: 20, fontWeight: 700, color: chart.avgScore > 0 ? getScoreColor(chart.avgScore) : '#64748b' }}>
+                    {chart.avgScore > 0 ? chart.avgScore : '—'}
+                  </span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12 }}>
-                  <span style={{ color: '#94a3b8' }}>均分
-                    <span style={{ fontWeight: 700, color: chart.avgScore > 0 ? getScoreColor(chart.avgScore) : '#64748b', marginLeft: 4, fontSize: 14 }}>
-                      {chart.avgScore > 0 ? chart.avgScore : '—'}
-                    </span>
+                <div style={{ display: 'flex', gap: 12, fontSize: 11, color: '#94a3b8' }}>
+                  <span>{chart.itemCount} 项能力</span>
+                  <span>{chart.ratingCount} 人已评</span>
+                  <span style={{ color: chart.avgScore >= 3 ? '#22c55e' : chart.avgScore > 0 ? '#f97316' : '#64748b' }}>
+                    {chart.avgScore >= 3 ? '达标' : chart.avgScore > 0 ? '待提升' : '未评估'}
                   </span>
-                  <span style={{ color: '#94a3b8' }}>已评
-                    <span style={{ fontWeight: 600, color: '#e2e8f0', marginLeft: 4 }}>{chart.ratingCount}</span>
-                  </span>
+                </div>
+                {/* 子类评分条 */}
+                <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {chart.children.map(sub => {
+                    const subAvg = sub.children
+                      ? sub.children.reduce((s, c) => s + (c.avgScore || 0), 0) / sub.children.length
+                      : (sub.avgScore || 0);
+                    return (
+                      <div key={sub.name} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ fontSize: 10, color: '#94a3b8', width: 56, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub.name}</span>
+                        <div style={{ flex: 1, height: 3, background: 'rgba(148,163,184,0.1)', borderRadius: 2, overflow: 'hidden' }}>
+                          <div style={{ height: '100%', width: `${(subAvg / 5) * 100}%`, background: getScoreColor(subAvg), borderRadius: 2, transition: 'width 0.5s ease' }} />
+                        </div>
+                        <span style={{ fontSize: 10, fontWeight: 600, color: getScoreColor(subAvg), width: 18, textAlign: 'right', flexShrink: 0 }}>{subAvg > 0 ? subAvg.toFixed(1) : '—'}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-              <ReactECharts
-                option={getSunburstOption(chart)}
-                style={{ height: '280px' }}
-                onEvents={{ click: handleSunburstClick }}
-                opts={{ renderer: 'canvas' }}
-              />
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
       {/* ===== 底部信息栏 ===== */}
@@ -379,7 +461,7 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* 未覆盖统计 */}
+        {/* 覆盖情况 */}
         <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: '16px 20px', border: '1px solid rgba(148,163,184,0.12)' }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9', marginBottom: 12 }}>
             📊 覆盖情况

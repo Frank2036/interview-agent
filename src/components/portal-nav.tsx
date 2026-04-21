@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/hooks/use-auth';
 
 const NAV_ITEMS = [
   { href: '/', label: '技术图谱', icon: '◈', matchPrefixes: ['/'] },
@@ -11,6 +12,7 @@ const NAV_ITEMS = [
 
 export function PortalNav() {
   const pathname = usePathname();
+  const { authenticated, logout } = useAuth();
 
   const isActive = (item: typeof NAV_ITEMS[number]) => {
     if (item.href === '/') return pathname === '/';
@@ -94,9 +96,34 @@ export function PortalNav() {
         })}
       </div>
 
-      {/* 右侧版本号 */}
-      <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>
-        v1.2.0
+      {/* 右侧：登出 + 版本号 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        {authenticated && (
+          <button
+            onClick={logout}
+            style={{
+              padding: '6px 14px',
+              borderRadius: 6,
+              border: '1px solid rgba(255,255,255,0.3)',
+              background: 'rgba(255,255,255,0.1)',
+              color: 'rgba(255,255,255,0.8)',
+              fontSize: 12,
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.background = 'rgba(255,255,255,0.2)';
+              e.currentTarget.style.color = '#fff';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
+              e.currentTarget.style.color = 'rgba(255,255,255,0.8)';
+            }}
+          >
+            退出登录
+          </button>
+        )}
+        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.2.0</span>
       </div>
     </nav>
   );
