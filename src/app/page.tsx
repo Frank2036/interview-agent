@@ -387,6 +387,27 @@ export default function DashboardPage() {
             </div>
           </div>
 
+          {/* 评分等级图例 */}
+          <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>📊 评分等级</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {[
+                { score: 0, label: '未覆盖', color: '#64748b' },
+                { score: 1, label: '未知', color: '#ef4444' },
+                { score: 2, label: '了解级', color: '#f97316' },
+                { score: 3, label: '应用级', color: '#eab308' },
+                { score: 4, label: '熟练级', color: '#22c55e' },
+                { score: 5, label: '专家级', color: '#10b981' },
+              ].map(item => (
+                <div key={item.score} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: 2, background: item.color, flexShrink: 0 }} />
+                  <span style={{ fontSize: 9, color: '#94a3b8' }}>{item.score}</span>
+                  <span style={{ fontSize: 9, color: '#64748b' }}>{item.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* 最新动态 */}
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
             <div style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>📋 最新动态</div>

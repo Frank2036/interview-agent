@@ -654,10 +654,16 @@ export default function CapabilityAnalysisPage() {
                                     padding: '5px 10px', borderRadius: 4,
                                     background: 'rgba(15,23,42,0.4)',
                                   }}>
-                                    <span style={{ flex: 1, fontSize: 11, color: '#cbd5e1' }}>{item.title}</span>
-                                    <span style={{ fontSize: 10, color: '#64748b' }}>{item.category}</span>
-                                    <span style={{ fontSize: 13, fontWeight: 700, color: getScoreColor(item.score), flexShrink: 0 }}>{item.score}</span>
-                                    <span style={{ fontSize: 10, color: getScoreColor(item.score) }}>{SCORE_LABELS[item.score] || ''}</span>
+                                    <span style={{ flex: 1, fontSize: 11, color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</span>
+                                    <span style={{
+                                      fontSize: 10, color: 'rgba(148,163,184,0.5)', flexShrink: 0,
+                                      padding: '1px 5px', borderRadius: 3,
+                                      background: 'rgba(148,163,184,0.06)',
+                                    }}>{item.category}</span>
+                                    <span style={{
+                                      fontSize: 13, fontWeight: 700, color: getScoreColor(item.score), flexShrink: 0,
+                                      width: 18, textAlign: 'center',
+                                    }}>{item.score}</span>
                                   </div>
                                 ))}
                               </div>
