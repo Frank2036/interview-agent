@@ -107,24 +107,24 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
     series: {
       type: 'sunburst',
       data: seriesData,
-      radius: ['4%', '96%'],
+      radius: ['3%', '40%'],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '4%', r: hasTwoLevels ? '96%' : '28%',
+          r0: '3%', r: hasTwoLevels ? '40%' : '12%',
           label: { fontSize: 8, color: '#fff', fontWeight: 600 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '28%', r: '52%',
+          r0: '12%', r: '22%',
           label: { fontSize: 7, color: '#e2e8f0' },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
-          r0: '52%', r: '96%',
+          r0: '22%', r: '40%',
           label: { show: false },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },
@@ -339,8 +339,9 @@ export default function DashboardPage() {
             display: 'flex', flexDirection: 'column', alignItems: 'center',
             padding: '10px 10px 6px',
             overflow: 'hidden',
+            position: 'relative',
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '0 6px', marginBottom: 4 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '0 6px', marginBottom: 4, flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES['技术服务'].primary }} />
                 <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{techChart.name}</span>
@@ -350,16 +351,20 @@ export default function DashboardPage() {
                 均分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.avgScore > 0 ? getScoreColor(techChart.avgScore) : '#64748b' }}>{techChart.avgScore > 0 ? techChart.avgScore : '—'}</span>
               </div>
             </div>
-            {/* 正方形容器：轮子居中，不超出正方形边界 */}
+            {/* 正方形容器：高度约束宽度，确保正方形 */}
             <div style={{
-              flex: 1, width: '100%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              flex: 1,
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
             }}>
               <div style={{
+                height: '100%',
                 aspectRatio: '1 / 1',
-                maxHeight: '100%',
-                width: 'auto',
                 maxWidth: '100%',
+                flexShrink: 0,
               }}>
                 <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
               </div>
