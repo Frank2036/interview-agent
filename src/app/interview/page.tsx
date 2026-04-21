@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { interviewApi, questionApi, audioApi } from '@/lib/api';
+import { interviewApi, questionApi, audioApi } from './api';
+import './interview.css';
 import type { InterviewRecord, InterviewQuestion, QuestionAnswer } from '@/lib/types';
 import { RATING_DESCRIPTIONS } from '@/lib/types';
 import { useRecording } from '@/hooks/use-recording';
@@ -335,22 +336,19 @@ export default function InterviewPage() {
   // 渲染访谈页面
   const interviewView = isInterviewStarted ? (
     <>
-      <header className="app-header">
-        <h1>员工访谈调研辅助工具</h1>
-        <div className="header-controls">
-          {recording.isRecording ? (
-            <span style={{ fontSize: '0.85rem', color: '#e53e3e', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#e53e3e', display: 'inline-block', animation: 'pulse 1.5s infinite' }} />
-              录音中 {recording.formatTime(recording.recordingTime)}
-            </span>
-          ) : recording.audioError ? (
-            <span style={{ fontSize: '0.85rem', color: '#e53e3e' }}>录音未启动</span>
-          ) : null}
-          <span style={{ fontSize: '0.85rem', color: '#666' }}>
-            {formData.employeeName} - {formData.position}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 16px', background: 'rgba(255,255,255,0.95)', flexShrink: 0 }}>
+        <span style={{ fontSize: '0.85rem', color: '#666' }}>
+          {formData.employeeName} - {formData.position}
+        </span>
+        {recording.isRecording ? (
+          <span style={{ fontSize: '0.85rem', color: '#e53e3e', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#e53e3e', display: 'inline-block', animation: 'pulse 1.5s infinite' }} />
+            录音中 {recording.formatTime(recording.recordingTime)}
           </span>
-        </div>
-      </header>
+        ) : recording.audioError ? (
+          <span style={{ fontSize: '0.85rem', color: '#e53e3e' }}>录音未启动</span>
+        ) : null}
+      </div>
 
       <div className="main-content">
         <aside className="left-panel">
@@ -435,19 +433,7 @@ export default function InterviewPage() {
     </>
   ) : (
     <>
-      <header className="app-header">
-        <h1>员工访谈调研辅助工具</h1>
-        <div className="header-controls">
-          <Link href="/interview/records" className="btn btn-secondary">
-            管理记录
-          </Link>
-          <Link href="/interview/manage" className="btn btn-secondary">
-            管理问题
-          </Link>
-        </div>
-      </header>
-
-      <div className="main-content">
+      <div className="main-content" style={{ paddingTop: 0 }}>
         <aside className="left-panel">
           <div className="panel-header">
             <h2>调研问卷</h2>

@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import Link from 'next/link';
-import { interviewApi, downloadFile } from '@/lib/api';
+import { interviewApi } from '../api';
+import { downloadFile } from '@/lib/api';
+import '../interview.css';
 import { renderMarkdownToHtml } from '@/lib/markdown';
 import type { InterviewRecord } from '@/lib/types';
 
@@ -270,11 +271,8 @@ export default function RecordsPage() {
 
   return (
     <div className="records-page">
-      <header className="records-page-header">
-        <div className="header-left">
-          <Link href="/interview" className="back-link">← 返回</Link>
-          <h1>访谈记录</h1>
-        </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 20px', background: 'rgba(255,255,255,0.95)', flexShrink: 0 }}>
+        <h1 style={{ fontSize: '1rem', color: '#2c3e50', fontWeight: 600, margin: 0 }}>访谈记录</h1>
         <div className="header-filters">
           <input
             type="text"
@@ -299,7 +297,7 @@ export default function RecordsPage() {
             className="filter-input"
           />
         </div>
-      </header>
+      </div>
 
       <div className="records-table-wrapper">
         {isLoading ? (

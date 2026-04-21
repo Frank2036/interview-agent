@@ -4,15 +4,18 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const NAV_ITEMS = [
-  { href: '/', label: '技术图谱', icon: '◈' },
-  { href: '/gap-analysis', label: '缺口分析', icon: '◈' },
-  { href: '/interview', label: '访谈调研', icon: '◉' },
-  { href: '/interview/records', label: '访谈记录', icon: '◧' },
-  { href: '/interview/manage', label: '问题管理', icon: '▦' },
+  { href: '/', label: '技术图谱', icon: '◈', matchPrefixes: ['/'] },
+  { href: '/capability-analysis', label: '能力分析', icon: '◉', matchPrefixes: ['/capability-analysis'] },
+  { href: '/survey', label: '调研管理', icon: '◧', matchPrefixes: ['/survey', '/interview'] },
 ];
 
 export function PortalNav() {
   const pathname = usePathname();
+
+  const isActive = (item: typeof NAV_ITEMS[number]) => {
+    if (item.href === '/') return pathname === '/';
+    return item.matchPrefixes.some(prefix => pathname.startsWith(prefix));
+  };
 
   return (
     <nav style={{
@@ -51,9 +54,7 @@ export function PortalNav() {
         flex: 1,
       }}>
         {NAV_ITEMS.map(item => {
-          const isActive = item.href === '/'
-            ? pathname === '/'
-            : pathname.startsWith(item.href);
+          const active = isActive(item);
 
           return (
             <Link
@@ -63,24 +64,24 @@ export function PortalNav() {
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '8px 16px',
+                padding: '8px 18px',
                 borderRadius: '8px',
                 fontSize: '14px',
-                fontWeight: isActive ? 600 : 400,
-                color: isActive ? '#fff' : 'rgba(255,255,255,0.75)',
-                background: isActive ? 'rgba(255,255,255,0.2)' : 'transparent',
+                fontWeight: active ? 600 : 400,
+                color: active ? '#fff' : 'rgba(255,255,255,0.75)',
+                background: active ? 'rgba(255,255,255,0.2)' : 'transparent',
                 textDecoration: 'none',
                 transition: 'all 0.2s',
-                border: isActive ? '1px solid rgba(255,255,255,0.3)' : '1px solid transparent',
+                border: active ? '1px solid rgba(255,255,255,0.3)' : '1px solid transparent',
               }}
               onMouseEnter={e => {
-                if (!isActive) {
+                if (!active) {
                   e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
                   e.currentTarget.style.color = '#fff';
                 }
               }}
               onMouseLeave={e => {
-                if (!isActive) {
+                if (!active) {
                   e.currentTarget.style.background = 'transparent';
                   e.currentTarget.style.color = 'rgba(255,255,255,0.75)';
                 }
@@ -93,7 +94,7 @@ export function PortalNav() {
         })}
       </div>
 
-      {/* 右侧预留 */}
+      {/* 右侧版本号 */}
       <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>
         v1.2.0
       </div>

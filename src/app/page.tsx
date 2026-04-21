@@ -5,50 +5,23 @@ import ReactECharts from 'echarts-for-react';
 import { request } from '@/lib/api';
 import { CapabilityDetailPanel } from '@/components/portal/capability-detail-panel';
 
-// === 类型定义 ===
-interface OverviewData {
-  totalInterviewed: number;
-  avgScore: number;
-  gapCount: number;
-  uncoveredCount: number;
-  totalCapabilities: number;
-}
-
-interface SunburstItem {
+// === 类型 ===
+interface SunburstChild {
   name: string;
   value?: number;
   questionId?: string;
   avgScore?: number;
   ratingCount?: number;
-  children?: SunburstItem[];
+  children?: SunburstChild[];
 }
 
-interface GapItem {
-  questionId: string;
-  title: string;
-  category: string;
-  avgScore: number;
-  count: number;
-}
-
-interface RecentActivity {
-  id: string;
-  employeeName: string;
-  department: string;
-  interviewDate: string;
-  createdAt: string;
-}
-
-interface DepartmentItem {
+interface SunburstChart {
   name: string;
-  count: number;
-}
-
-interface CategoryScore {
-  name: string;
+  order: number;
   avgScore: number;
   ratingCount: number;
-  type: 'major' | 'sub';
+  itemCount: number;
+  children: SunburstChild[];
 }
 
 interface QuestionScoreDetail {
@@ -58,361 +31,118 @@ interface QuestionScoreDetail {
   employees: { name: string; department: string; score: number }[];
 }
 
-interface CategoryItem {
-  id: string;
-  title: string;
-  concept: string;
-  hasRating: boolean;
-  questionOrder: number;
-}
-
-interface Category {
-  name: string;
-  order: number;
-  majorCategory: string;
-  items: CategoryItem[];
-}
+interface CategoryItem { id: string; title: string; concept: string; hasRating: boolean; questionOrder: number; }
+interface Category { name: string; order: number; majorCategory: string; items: CategoryItem[]; }
 
 interface DashboardData {
-  overview: OverviewData;
+  overview: {
+    totalCapabilities: number;
+    totalInterviewed: number;
+    employeeCompletionRate: number;
+    supplierCount: number;
+    supplierCompletionRate: number | null;
+    expertCount: number;
+    expertCompletionRate: number | null;
+    avgScore: number;
+    gapCount: number;
+    uncoveredCount: number;
+  };
+  sunburstCharts: SunburstChart[];
   categories: Category[];
-  sunburstData: SunburstItem[];
-  gapTop5: GapItem[];
-  recentActivity: RecentActivity[];
-  departmentDistribution: DepartmentItem[];
+  gapTop5: { questionId: string; title: string; category: string; avgScore: number; count: number }[];
+  recentActivity: { id: string; employeeName: string; department: string; interviewDate: string; createdAt: string }[];
   questionScores: Record<string, QuestionScoreDetail>;
-  categoryScores: CategoryScore[];
 }
 
-// === 评分颜色映射 ===
-function getScoreColor(score: number, alpha = 1): string {
-  if (score === 0) return `rgba(200, 200, 200, ${alpha})`; // 灰色=无数据
-  if (score <= 1.5) return `rgba(239, 68, 68, ${alpha})`;   // 红色=很差
-  if (score <= 2.5) return `rgba(249, 115, 22, ${alpha})`;   // 橙色=较差
-  if (score <= 3.5) return `rgba(234, 179, 8, ${alpha})`;    // 黄色=一般
-  if (score <= 4.5) return `rgba(34, 197, 94, ${alpha})`;    // 绿色=良好
-  return `rgba(16, 185, 129, ${alpha})`;                      // 深绿=优秀
-}
-
-// 大类配色
-const MAJOR_COLORS: Record<string, { base: string; light: string }> = {
-  '规划设计咨询': { base: '#8b5cf6', light: '#c4b5fd' },
-  '技术服务': { base: '#06b6d4', light: '#67e8f9' },
-  '运营运维服务': { base: '#f59e0b', light: '#fcd34d' },
+// === 颜色映射 ===
+const MAJOR_THEMES: Record<string, { primary: string; secondary: string; bg: string; glow: string }> = {
+  '规划设计咨询': { primary: '#a78bfa', secondary: '#c4b5fd', bg: 'rgba(167,139,250,0.08)', glow: 'rgba(167,139,250,0.25)' },
+  '技术服务':     { primary: '#22d3ee', secondary: '#67e8f9', bg: 'rgba(34,211,238,0.08)', glow: 'rgba(34,211,238,0.25)' },
+  '运营运维服务': { primary: '#fb923c', secondary: '#fdba74', bg: 'rgba(251,146,60,0.08)', glow: 'rgba(251,146,60,0.25)' },
 };
 
-function getMajorColor(name: string): { base: string; light: string } {
-  return MAJOR_COLORS[name] || { base: '#667eea', light: '#a5b4fc' };
+function getScoreColor(score: number, alpha = 1): string {
+  if (score === 0) return `rgba(100,116,139,${alpha})`;
+  if (score <= 1.5) return `rgba(239,68,68,${alpha})`;
+  if (score <= 2.5) return `rgba(249,115,22,${alpha})`;
+  if (score <= 3.5) return `rgba(234,179,8,${alpha})`;
+  if (score <= 4.5) return `rgba(34,197,94,${alpha})`;
+  return `rgba(16,185,129,${alpha})`;
 }
 
 // === 旭日图配置 ===
-function getSunburstOption(data: SunburstItem[]): Record<string, unknown> {
+function getSunburstOption(chart: SunburstChart): Record<string, unknown> {
+  const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
+  const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
+
+  const seriesData = hasTwoLevels
+    ? chart.children.map(item => ({
+        ...item,
+        itemStyle: { color: getScoreColor(item.avgScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.6)', borderWidth: 1 },
+      }))
+    : chart.children.map(sub => ({
+        ...sub,
+        itemStyle: { color: theme.secondary + '99', borderColor: 'rgba(255,255,255,0.4)', borderWidth: 1 },
+        children: sub.children?.map(item => ({
+          ...item,
+          itemStyle: { color: getScoreColor(item.avgScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.6)', borderWidth: 1 },
+        })),
+      }));
+
   return {
     tooltip: {
       trigger: 'item',
-      formatter: (params: { name: string; data: SunburstItem; treePathInfo: { name: string }[] }) => {
+      backgroundColor: 'rgba(15,23,42,0.9)',
+      borderColor: 'transparent',
+      textStyle: { color: '#e2e8f0', fontSize: 12 },
+      formatter: (params: { name: string; data: SunburstChild }) => {
         const d = params.data;
         if (d.avgScore !== undefined) {
-          return `<b>${params.name}</b><br/>平均评分: ${d.avgScore > 0 ? d.avgScore + '分' : '暂无数据'}<br/>已评人数: ${d.ratingCount || 0}`;
+          return `<b>${params.name}</b><br/>评分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
         }
         return `<b>${params.name}</b>`;
       },
     },
     series: {
       type: 'sunburst',
-      data: data.map(major => {
-        const colors = getMajorColor(major.name);
-        // 判断是2层还是3层结构
-        const hasThreeLevels = major.children?.some(child => child.children && child.children.length > 0);
-
-        if (!hasThreeLevels) {
-          // 2层结构：大类 → 能力项
-          return {
-            ...major,
-            itemStyle: {
-              color: colors.base,
-              borderColor: '#fff',
-              borderWidth: 2,
-            },
-            children: major.children?.map(item => ({
-              ...item,
-              itemStyle: {
-                color: getScoreColor(item.avgScore || 0, 0.85),
-                borderColor: '#fff',
-                borderWidth: 1,
-              },
-              label: {
-                show: true,
-                fontSize: 10,
-                color: '#333',
-                formatter: '{b}',
-              },
-            })),
-          };
-        }
-
-        // 3层结构：大类 → 子类 → 能力项
-        return {
-          ...major,
-          itemStyle: {
-            color: colors.base,
-            borderColor: '#fff',
-            borderWidth: 2,
-          },
-          children: major.children?.map(sub => ({
-            ...sub,
-            itemStyle: {
-              color: colors.light,
-              borderColor: '#fff',
-              borderWidth: 1,
-            },
-            children: sub.children?.map(item => ({
-              ...item,
-              itemStyle: {
-                color: getScoreColor(item.avgScore || 0, 0.85),
-                borderColor: '#fff',
-                borderWidth: 1,
-              },
-              label: {
-                show: true,
-                fontSize: 10,
-                color: '#333',
-                formatter: '{b}',
-              },
-            })),
-          })),
-        };
-      }),
-      radius: ['12%', '90%'],
+      data: seriesData,
+      radius: ['18%', '88%'],
+      center: ['50%', '50%'],
       sort: undefined,
-      emphasis: {
-        focus: 'ancestor',
-      },
+      emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          // 第一环 - 大类
-          r0: '12%',
-          r: '38%',
-          label: {
-            fontSize: 14,
-            fontWeight: 'bold',
-            color: '#fff',
-          },
-          itemStyle: {
-            borderWidth: 2,
-            borderColor: '#fff',
-          },
+          r0: '18%', r: hasTwoLevels ? '88%' : '48%',
+          label: { fontSize: 11, color: '#fff', fontWeight: 600 },
+          itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
         },
-        {
-          // 第二环 - 子类
-          r0: '38%',
-          r: '65%',
-          label: {
-            fontSize: 12,
-            color: '#fff',
-          },
-          itemStyle: {
-            borderWidth: 1,
-            borderColor: '#fff',
-          },
-        },
-        {
-          // 第三环 - 能力项
-          r0: '65%',
-          r: '90%',
-          label: {
-            fontSize: 10,
-            color: '#333',
-            position: 'outside',
-            padding: 3,
-            silent: false,
-            rotate: 'radial',
-          },
-          itemStyle: {
-            borderWidth: 1,
-            borderColor: '#fff',
-          },
-        },
+        ...(hasTwoLevels ? [] : [{
+          r0: '48%', r: '68%',
+          label: { fontSize: 10, color: '#e2e8f0' },
+          itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+        }, {
+          r0: '68%', r: '88%',
+          label: { show: false },
+          itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+        }]),
       ],
     },
   };
 }
 
-// === 概览指标卡片 ===
-function MetricCard({ label, value, unit, color }: { label: string; value: string | number; unit?: string; color: string }) {
+// === 环形进度条（完成率）===
+function RingProgress({ value, size = 48, stroke = 4, color }: { value: number; size?: number; stroke?: number; color: string }) {
+  const r = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * r;
+  const offset = circumference - (value / 100) * circumference;
   return (
-    <div style={{
-      background: '#fff',
-      borderRadius: '12px',
-      padding: '20px 24px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-      borderLeft: `4px solid ${color}`,
-      flex: '1 1 0',
-      minWidth: '140px',
-    }}>
-      <div style={{ fontSize: '13px', color: '#6b7280', marginBottom: '8px' }}>{label}</div>
-      <div style={{ fontSize: '28px', fontWeight: 700, color: color }}>
-        {value}
-        {unit && <span style={{ fontSize: '14px', fontWeight: 400, marginLeft: '2px' }}>{unit}</span>}
-      </div>
-    </div>
-  );
-}
-
-// === 缺口TOP5卡片 ===
-function GapTop5Card({ items }: { items: GapItem[] }) {
-  return (
-    <div style={{
-      background: '#fff',
-      borderRadius: '12px',
-      padding: '20px 24px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-    }}>
-      <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 600, color: '#374151' }}>
-        ⚠ 能力缺口 TOP5
-      </h3>
-      {items.length === 0 ? (
-        <div style={{ color: '#9ca3af', fontSize: '14px' }}>暂无缺口数据</div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {items.map((item, i) => (
-            <div key={item.questionId} style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '8px 12px',
-              borderRadius: '8px',
-              background: i < 2 ? 'rgba(239, 68, 68, 0.06)' : 'rgba(249, 115, 22, 0.06)',
-            }}>
-              <span style={{
-                width: '22px',
-                height: '22px',
-                borderRadius: '50%',
-                background: i < 2 ? '#ef4444' : '#f97316',
-                color: '#fff',
-                fontSize: '12px',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}>
-                {i + 1}
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '13px', fontWeight: 500, color: '#1f2937', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {item.title}
-                </div>
-                <div style={{ fontSize: '11px', color: '#9ca3af' }}>{item.category}</div>
-              </div>
-              <div style={{
-                fontSize: '16px',
-                fontWeight: 700,
-                color: item.avgScore <= 1.5 ? '#ef4444' : '#f97316',
-                flexShrink: 0,
-              }}>
-                {item.avgScore}分
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// === 最新动态卡片 ===
-function RecentActivityCard({ items }: { items: RecentActivity[] }) {
-  return (
-    <div style={{
-      background: '#fff',
-      borderRadius: '12px',
-      padding: '20px 24px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-    }}>
-      <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 600, color: '#374151' }}>
-        📋 最新动态
-      </h3>
-      {items.length === 0 ? (
-        <div style={{ color: '#9ca3af', fontSize: '14px' }}>暂无动态</div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {items.map(item => (
-            <div key={item.id} style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '8px 12px',
-              borderRadius: '8px',
-              background: 'rgba(102, 126, 234, 0.05)',
-            }}>
-              <span style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                background: '#667eea',
-                flexShrink: 0,
-              }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '13px', color: '#1f2937' }}>
-                  <span style={{ fontWeight: 500 }}>{item.employeeName}</span>
-                  <span style={{ color: '#6b7280' }}> 完成调研</span>
-                </div>
-                <div style={{ fontSize: '11px', color: '#9ca3af' }}>
-                  {item.department} · {item.interviewDate}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// === 大类评分概览 ===
-function CategoryOverviewCard({ items }: { items: CategoryScore[] }) {
-  const majorItems = items.filter(i => i.type === 'major');
-  return (
-    <div style={{
-      background: '#fff',
-      borderRadius: '12px',
-      padding: '20px 24px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-    }}>
-      <h3 style={{ margin: '0 0 16px 0', fontSize: '15px', fontWeight: 600, color: '#374151' }}>
-        📊 大类评分概览
-      </h3>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {majorItems.map(item => {
-          const colors = getMajorColor(item.name);
-          const pct = (item.avgScore / 5) * 100;
-          return (
-            <div key={item.name}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 500, color: '#374151' }}>{item.name}</span>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: colors.base }}>{item.avgScore}分</span>
-              </div>
-              <div style={{
-                height: '8px',
-                borderRadius: '4px',
-                background: '#f3f4f6',
-                overflow: 'hidden',
-              }}>
-                <div style={{
-                  height: '100%',
-                  width: `${pct}%`,
-                  borderRadius: '4px',
-                  background: `linear-gradient(90deg, ${colors.light}, ${colors.base})`,
-                  transition: 'width 0.6s ease',
-                }} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={stroke} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke}
+        strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round"
+        style={{ transition: 'stroke-dashoffset 1s ease' }} />
+    </svg>
   );
 }
 
@@ -427,36 +157,20 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     const res = await request<DashboardData>('/dashboard');
-    if (res.success && res.data) {
-      setData(res.data);
-    } else {
-      setError(res.error || '加载失败');
-    }
+    if (res.success && res.data) setData(res.data);
+    else setError(res.error || '加载失败');
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+  useEffect(() => { loadDashboard(); }, [loadDashboard]);
 
-  // 旭日图点击事件
-  const handleSunburstClick = useCallback((params: { data: SunburstItem }) => {
-    if (params.data?.questionId) {
-      setSelectedQuestionId(params.data.questionId);
-    }
+  const handleSunburstClick = useCallback((params: { data: SunburstChild }) => {
+    if (params.data?.questionId) setSelectedQuestionId(params.data.questionId);
   }, []);
 
-  // 加载状态
   if (loading) {
     return (
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: '60vh',
-        color: '#6b7280',
-        fontSize: '16px',
-      }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#94a3b8' }}>
         加载中...
       </div>
     );
@@ -464,112 +178,240 @@ export default function DashboardPage() {
 
   if (error || !data) {
     return (
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: '60vh',
-        gap: '16px',
-      }}>
-        <div style={{ color: '#ef4444', fontSize: '16px' }}>{error || '数据为空'}</div>
-        <button
-          onClick={loadDashboard}
-          style={{
-            padding: '8px 20px',
-            borderRadius: '8px',
-            border: 'none',
-            background: 'linear-gradient(135deg, #667eea, #764ba2)',
-            color: '#fff',
-            cursor: 'pointer',
-            fontSize: '14px',
-          }}
-        >
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 16 }}>
+        <div style={{ color: '#f87171', fontSize: 16 }}>{error || '数据为空'}</div>
+        <button onClick={loadDashboard} style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg,#667eea,#764ba2)', color: '#fff', cursor: 'pointer', fontSize: 14 }}>
           重试
         </button>
       </div>
     );
   }
 
-  const { overview, sunburstData, gapTop5, recentActivity, categoryScores, questionScores, categories } = data;
+  const { overview, sunburstCharts, questionScores, categories, gapTop5, recentActivity } = data;
 
   return (
     <div style={{
       minHeight: 'calc(100vh - 56px)',
-      background: '#f8f9fb',
-      padding: '24px',
-      position: 'relative',
+      background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
+      color: '#e2e8f0',
+      padding: '20px 24px',
     }}>
-      {/* 概览指标 */}
-      <div style={{
-        display: 'flex',
-        gap: '16px',
-        marginBottom: '24px',
-        flexWrap: 'wrap',
-      }}>
-        <MetricCard label="已调研员工" value={overview.totalInterviewed} unit="人" color="#667eea" />
-        <MetricCard label="团队平均分" value={overview.avgScore} unit="/5" color="#06b6d4" />
-        <MetricCard label="能力缺口" value={overview.gapCount} unit="项" color="#ef4444" />
-        <MetricCard label="未覆盖能力" value={overview.uncoveredCount} unit="项" color="#f97316" />
-        <MetricCard label="能力项总数" value={overview.totalCapabilities} unit="项" color="#8b5cf6" />
-      </div>
-
-      {/* 旭日图 */}
-      <div style={{
-        background: '#fff',
-        borderRadius: '12px',
-        padding: '24px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-        marginBottom: '24px',
-      }}>
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '16px',
-        }}>
-          <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600, color: '#1f2937' }}>
-            技术能力全景图
-          </h2>
-          <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: '#6b7280' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '12px', height: '12px', borderRadius: '2px', background: getScoreColor(5), display: 'inline-block' }} />
-              优秀(4-5)
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '12px', height: '12px', borderRadius: '2px', background: getScoreColor(3), display: 'inline-block' }} />
-              一般(2-3)
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '12px', height: '12px', borderRadius: '2px', background: getScoreColor(1), display: 'inline-block' }} />
-              较差(1-2)
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '12px', height: '12px', borderRadius: '2px', background: getScoreColor(0), display: 'inline-block' }} />
-              暂无数据
-            </span>
-          </div>
-        </div>
-        <ReactECharts
-          option={getSunburstOption(sunburstData)}
-          style={{ height: '460px' }}
-          onEvents={{ click: handleSunburstClick }}
-          opts={{ renderer: 'canvas' }}
-        />
-      </div>
-
-      {/* 下方三栏 */}
+      {/* ===== 顶部指标栏 ===== */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: '1fr 1fr 1fr',
-        gap: '24px',
+        gridTemplateColumns: 'repeat(4, 1fr)',
+        gap: 16,
+        marginBottom: 24,
       }}>
-        <CategoryOverviewCard items={categoryScores} />
-        <GapTop5Card items={gapTop5} />
-        <RecentActivityCard items={recentActivity} />
+        {/* 能力项总数 */}
+        <div style={{
+          background: 'rgba(30,41,59,0.8)',
+          borderRadius: 12,
+          padding: '16px 20px',
+          border: '1px solid rgba(148,163,184,0.12)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 16,
+        }}>
+          <div style={{
+            width: 42, height: 42, borderRadius: 10,
+            background: 'linear-gradient(135deg,#667eea,#764ba2)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 20, flexShrink: 0,
+          }}>◈</div>
+          <div>
+            <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2 }}>能力项总数</div>
+            <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}>{overview.totalCapabilities}</div>
+          </div>
+        </div>
+
+        {/* 员工调研 */}
+        <div style={{
+          background: 'rgba(30,41,59,0.8)',
+          borderRadius: 12,
+          padding: '16px 20px',
+          border: '1px solid rgba(148,163,184,0.12)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+        }}>
+          <div style={{ position: 'relative', width: 48, height: 48, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <RingProgress value={overview.employeeCompletionRate} size={48} stroke={4} color="#22d3ee" />
+            <span style={{ position: 'absolute', fontSize: 10, fontWeight: 700, color: '#22d3ee' }}>{overview.employeeCompletionRate}%</span>
+          </div>
+          <div>
+            <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2 }}>已调研员工</div>
+            <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}>
+              {overview.totalInterviewed}
+              <span style={{ fontSize: 13, fontWeight: 400, color: '#64748b', marginLeft: 4 }}>/ 30</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 供应商调研 */}
+        <div style={{
+          background: 'rgba(30,41,59,0.8)',
+          borderRadius: 12,
+          padding: '16px 20px',
+          border: '1px solid rgba(148,163,184,0.12)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+        }}>
+          <div style={{ position: 'relative', width: 48, height: 48, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <RingProgress value={0} size={48} stroke={4} color="#fb923c" />
+            <span style={{ position: 'absolute', fontSize: 10, fontWeight: 700, color: '#64748b' }}>—</span>
+          </div>
+          <div>
+            <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2 }}>已调研供应商</div>
+            <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1, color: '#64748b' }}>
+              0
+            </div>
+          </div>
+        </div>
+
+        {/* 外部专家调研 */}
+        <div style={{
+          background: 'rgba(30,41,59,0.8)',
+          borderRadius: 12,
+          padding: '16px 20px',
+          border: '1px solid rgba(148,163,184,0.12)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+        }}>
+          <div style={{ position: 'relative', width: 48, height: 48, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <RingProgress value={0} size={48} stroke={4} color="#a78bfa" />
+            <span style={{ position: 'absolute', fontSize: 10, fontWeight: 700, color: '#64748b' }}>—</span>
+          </div>
+          <div>
+            <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2 }}>已调研外部专家</div>
+            <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1, color: '#64748b' }}>
+              0
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* 能力项详情面板（侧边栏） */}
+      {/* ===== 三个旭日图 ===== */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, 1fr)',
+        gap: 16,
+        marginBottom: 24,
+      }}>
+        {sunburstCharts.map(chart => {
+          const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
+          return (
+            <div key={chart.name} style={{
+              background: 'rgba(30,41,59,0.6)',
+              borderRadius: 14,
+              padding: '16px 16px 8px',
+              border: `1px solid ${theme.glow}`,
+              position: 'relative',
+            }}>
+              {/* 标题栏 */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, padding: '0 8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: theme.primary, display: 'inline-block' }} />
+                  <span style={{ fontSize: 14, fontWeight: 600, color: '#f1f5f9' }}>{chart.name}</span>
+                  <span style={{ fontSize: 11, color: '#64748b' }}>({chart.itemCount}项)</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12 }}>
+                  <span style={{ color: '#94a3b8' }}>均分
+                    <span style={{ fontWeight: 700, color: chart.avgScore > 0 ? getScoreColor(chart.avgScore) : '#64748b', marginLeft: 4, fontSize: 14 }}>
+                      {chart.avgScore > 0 ? chart.avgScore : '—'}
+                    </span>
+                  </span>
+                  <span style={{ color: '#94a3b8' }}>已评
+                    <span style={{ fontWeight: 600, color: '#e2e8f0', marginLeft: 4 }}>{chart.ratingCount}</span>
+                  </span>
+                </div>
+              </div>
+              <ReactECharts
+                option={getSunburstOption(chart)}
+                style={{ height: '280px' }}
+                onEvents={{ click: handleSunburstClick }}
+                opts={{ renderer: 'canvas' }}
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ===== 底部信息栏 ===== */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+        {/* 缺口TOP5 */}
+        <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: '16px 20px', border: '1px solid rgba(148,163,184,0.12)' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9', marginBottom: 12 }}>
+            ⚠ 能力缺口 TOP5
+          </div>
+          {gapTop5.length === 0 ? (
+            <div style={{ color: '#64748b', fontSize: 13 }}>暂无缺口</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {gapTop5.map((item, i) => (
+                <div key={item.questionId} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ width: 18, height: 18, borderRadius: '50%', background: i < 2 ? '#ef4444' : '#f97316', color: '#fff', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    {i + 1}
+                  </span>
+                  <span style={{ flex: 1, fontSize: 12, color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: getScoreColor(item.avgScore), flexShrink: 0 }}>{item.avgScore}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 未覆盖统计 */}
+        <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: '16px 20px', border: '1px solid rgba(148,163,184,0.12)' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9', marginBottom: 12 }}>
+            📊 覆盖情况
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 12, color: '#94a3b8' }}>已覆盖能力</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#22c55e' }}>{overview.totalCapabilities - overview.uncoveredCount - overview.gapCount} 项</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 12, color: '#94a3b8' }}>能力缺口（&lt;3分）</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#f97316' }}>{overview.gapCount} 项</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 12, color: '#94a3b8' }}>未覆盖（无评分）</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8' }}>{overview.uncoveredCount} 项</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(148,163,184,0.12)', paddingTop: 8 }}>
+              <span style={{ fontSize: 12, color: '#94a3b8' }}>团队均分</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: getScoreColor(overview.avgScore) }}>{overview.avgScore > 0 ? overview.avgScore : '—'}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 最新动态 */}
+        <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: '16px 20px', border: '1px solid rgba(148,163,184,0.12)' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9', marginBottom: 12 }}>
+            📋 最新动态
+          </div>
+          {recentActivity.length === 0 ? (
+            <div style={{ color: '#64748b', fontSize: 13 }}>暂无动态</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {recentActivity.map(item => (
+                <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#667eea', flexShrink: 0 }} />
+                  <span style={{ fontSize: 12, color: '#cbd5e1', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <b>{item.employeeName}</b> 完成调研
+                  </span>
+                  <span style={{ fontSize: 11, color: '#64748b', flexShrink: 0 }}>{item.interviewDate}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 能力项详情面板 */}
       <CapabilityDetailPanel
         questionId={selectedQuestionId}
         scores={selectedQuestionId ? questionScores[selectedQuestionId] : undefined}

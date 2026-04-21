@@ -9,19 +9,27 @@
 ## 功能特点
 
 ### 技术图谱首页 (/)
-- 技术能力全景旭日图：3大类→9子类→43能力项层级可视化
+- 驾驶舱风格设计：深色背景（#0f172a → #1e293b）、环形进度指标
+- 三个独立旭日图并排：规划设计咨询(7项)/技术服务(33项)/运营运维服务(3项)
 - 评分颜色映射：深色=高分，浅色=低分，灰色=无数据
-- 概览指标：已调研人数、平均分、能力缺口、未覆盖能力
-- 大类评分概览：进度条可视化
+- 概览指标：能力项总数(43)、已调研员工数+完成率(÷30)、已调研供应商(0)、已调研外部专家(0)
 - 能力缺口TOP5：最低评分能力项红色警示
+- 覆盖情况：已覆盖/缺口(<3分)/未覆盖统计 + 团队均分
 - 最新动态：最近完成的访谈记录
 - 能力详情面板：点击能力项弹出侧边栏（评分分布、员工列表、评分标准）
 
-### 缺口分析页 (/gap-analysis)
-- 缺口统计：平均分<3的能力项 + 未覆盖能力项
-- 按大类筛选
+### 能力分析页 (/capability-analysis)
+- 三个一级Tab：员工能力分析/供应商能力分析/外部专家能力分析
+- 员工Tab：大类概览卡片、整体旭日图、缺口分析（缺口项+建议行动）、全部能力项评分表
+- 供应商/专家Tab：暂未开放（预留占位）
+- 按大类筛选缺口和评分列表
 - 每个缺口项显示建议行动（内部培养/引入专家/采购供应商）
 - 评分标准说明
+
+### 调研管理 (/survey)
+- 全局导航一级目录，含子导航栏（调研访谈/访谈记录/问题管理）
+- 子页面复用 /interview 下的页面组件（re-export方式）
+- /survey → 自动重定向到 /survey/interview
 
 ### 访谈调研页 (/interview)
 - 新建访谈：填写员工基础信息（访谈日期、员工姓名、部门、职位、入职时间、访谈人）
@@ -53,8 +61,10 @@
 ## 界面风格
 
 - **全局导航**：紫色渐变顶部导航栏（#667eea → #764ba2）
-- **首页风格**：白色卡片 + 浅灰背景(#f8f9fb)
-- **访谈页面**：紫色渐变背景（#667eea → #764ba2）
+- **首页风格**：驾驶舱深色背景（#0f172a → #1e293b）+ 环形进度指标
+- **能力分析**：驾驶舱深色背景，与首页风格一致
+- **调研管理**：子导航Tab栏 + 访谈页面紫色渐变背景
+- **全局导航**：紫色渐变顶部导航栏（#667eea → #764ba2），3个一级目录（技术图谱/能力分析/调研管理）
 - **卡片样式**：
   - 问题卡片：粉橙渐变背景
   - 概念卡片：青粉渐变背景
@@ -136,7 +146,13 @@
 - `POST /api/auth/logout` - 登出（清除cookie）
 
 ### 仪表盘
-- `GET /api/dashboard` - 首页仪表盘数据（概览指标、旭日图数据、缺口TOP5、最新动态、评分详情）
+- `GET /api/dashboard` - 首页仪表盘数据
+  - overview: 能力项总数、已调研员工数+完成率(÷30)、供应商数(0)、专家数(0)、均分、缺口数、未覆盖数
+  - sunburstCharts: 3个独立旭日图数据（规划设计咨询/技术服务/运营运维服务）
+  - categories: 分类列表（供详情面板等使用）
+  - gapTop5: 缺口TOP5
+  - recentActivity: 最新动态
+  - questionScores: 各问题评分详情（均分、分布、员工列表）
 
 ### 访谈记录
 - `GET /api/interviews` - 获取访谈记录列表（支持筛选）
@@ -219,15 +235,22 @@
 ├── scripts/                # 构建与启动脚本
 ├── src/
 │   ├── app/                # 页面路由与布局
-│   │   ├── page.tsx       # 首页（技术图谱仪表盘）
+│   │   ├── page.tsx       # 首页（技术图谱驾驶舱+三旭日图）
 │   │   ├── layout.tsx     # 全局布局（PortalNav）
-│   │   ├── gap-analysis/   # 缺口分析页面
-│   │   ├── interview/      # 访谈相关页面
+│   │   ├── capability-analysis/  # 能力分析页面（三Tab）
+│   │   ├── survey/         # 调研管理（子导航+re-export）
+│   │   │   ├── layout.tsx # 子导航布局
+│   │   │   ├── interview/ # 调研访谈（re-export自/interview）
+│   │   │   ├── records/   # 访谈记录（re-export自/interview/records）
+│   │   │   └── manage/    # 问题管理（re-export自/interview/manage）
+│   │   ├── interview/      # 访谈原始页面（survey复用）
 │   │   │   ├── page.tsx   # 访谈调研
+│   │   │   ├── api.ts     # 访谈模块API（独立于lib/api.ts）
+│   │   │   ├── interview.css # 访谈模块样式（独立于globals.css）
 │   │   │   ├── records/   # 访谈记录
 │   │   │   └── manage/    # 问题管理
 │   │   └── api/            # API路由
-│   │       ├── dashboard/  # 仪表盘数据API
+│   │       ├── dashboard/  # 仪表盘数据API（三旭日图+驾驶舱指标）
 │   │       ├── auth/       # 认证API
 │   │       ├── interviews/ # 访谈记录API
 │   │       ├── questions/  # 问题管理API
@@ -238,11 +261,11 @@
 │   │   ├── portal/         # 门户组件
 │   │   │   └── capability-detail-panel.tsx
 │   │   ├── interview/      # 访谈组件
-│   │   └── portal-nav.tsx  # 全局导航
+│   │   └── portal-nav.tsx  # 全局导航（3个一级目录）
 │   ├── hooks/              # 自定义 Hooks
 │   ├── lib/                # 工具库
 │   │   ├── utils.ts       # 通用工具函数 (cn)
-│   │   ├── api.ts         # API客户端（含导出request函数）
+│   │   ├── api.ts         # 通用API客户端（request+authHeaders+downloadFile）
 │   │   ├── auth.ts        # 认证工具库
 │   │   ├── types.ts       # TypeScript类型定义
 │   │   └── markdown.ts    # Markdown渲染
@@ -252,13 +275,38 @@
 └── tsconfig.json           # TypeScript 配置
 ```
 
+## 模块隔离架构
+
+项目按功能模块拆分，确保修改门户时不误伤访谈模块，修改访谈时不影响门户：
+
+### 全局基础层（修改范围：所有页面）
+- `globals.css` - 全局基础样式（~90行：reset、body、动画、markdown、scrollbar）
+- `lib/api.ts` - 通用API工具（request、authHeaders、downloadFile、formatDate、formatDateTime）
+- `lib/types.ts` - 全局类型定义
+- `components/portal-nav.tsx` - 全局导航
+
+### 技术图谱层（修改范围：首页+能力分析）
+- `app/page.tsx` - 首页驾驶舱
+- `app/api/dashboard/route.ts` - 仪表盘API
+- `app/capability-analysis/page.tsx` - 能力分析页
+- `components/portal/capability-detail-panel.tsx` - 能力详情面板
+
+### 调研管理层（修改范围：访谈相关）
+- `app/interview/page.tsx` - 访谈调研页
+- `app/interview/records/page.tsx` - 访谈记录页
+- `app/interview/manage/page.tsx` - 问题管理页
+- `app/interview/api.ts` - 访谈模块API（interviewApi、questionApi、audioApi）
+- `app/interview/interview.css` - 访谈模块样式（~800行）
+- `app/survey/` - 调研管理入口（子导航+re-export，不包含业务逻辑）
+
 ## 数据库命名差异
 
 开发和生产环境的数据库category字段命名不同：
 - **开发环境**：子类无前缀（如"基础设施"、"数据管理"）
 - **生产环境**：子类带"技术能力-"前缀（如"技术能力-基础设施"），另有"工作背景与职责"和"其他"分类
 
-Dashboard API的`getMajorCategory`函数同时兼容两种命名。
+Dashboard API的`getMajorCategory`函数同时兼容两种命名，使用`TECH_SERVICE_SUBS`数组匹配技术服务子类。
+`getSubCategoryName`函数处理"技术能力-"前缀的去除。
 
 ## 包管理规范
 

@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
-import { questionApi } from '@/lib/api';
+import { questionApi, exportQuestionsJson } from '../api';
 import type { InterviewQuestion } from '@/lib/types';
+import '../interview.css';
 
 export default function ManagePage() {
   const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
@@ -259,15 +259,6 @@ export default function ManagePage() {
 
   return (
     <div className="app-container">
-      <header className="app-header">
-        <h1>问题管理</h1>
-        <div className="header-controls">
-          <Link href="/interview" className="btn btn-secondary">
-            返回主页面
-          </Link>
-        </div>
-      </header>
-
       <div className="manage-main-content">
         <div className="left-panel">
           <div className="panel-header">

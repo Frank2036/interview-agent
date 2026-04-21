@@ -1,0 +1,166 @@
+/**
+ * 调研管理模块专属API
+ * 仅被 /interview 和 /survey 下的页面使用
+ */
+import type {
+  InterviewRecord,
+  InterviewQuestion,
+  InterviewAudio,
+  CreateInterviewRequest,
+  UpdateInterviewRequest,
+  CreateQuestionRequest,
+  UpdateQuestionRequest,
+} from '@/lib/types';
+import { request, authHeaders } from '@/lib/api';
+
+const API_BASE = '/api';
+
+// 访谈记录API
+export const interviewApi = {
+  list: (params?: {
+    employeeName?: string;
+    department?: string;
+    interviewDate?: string;
+  }) => {
+    const searchParams = new URLSearchParams();
+    if (params?.employeeName) searchParams.set('employeeName', params.employeeName);
+    if (params?.department) searchParams.set('department', params.department);
+    if (params?.interviewDate) searchParams.set('interviewDate', params.interviewDate);
+
+    const query = searchParams.toString();
+    return request<InterviewRecord[]>(`/interviews${query ? `?${query}` : ''}`);
+  },
+
+  get: (id: string) => {
+    return request<InterviewRecord>(`/interviews/${id}`);
+  },
+
+  create: (data: CreateInterviewRequest) => {
+    return request<InterviewRecord>('/interviews', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  update: (id: string, data: UpdateInterviewRequest) => {
+    return request<InterviewRecord>(`/interviews/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  delete: (id: string) => {
+    return request<InterviewRecord>(`/interviews/${id}`, {
+      method: 'DELETE',
+    });
+  },
+};
+
+// 问题API
+export const questionApi = {
+  list: () => {
+    return request<InterviewQuestion[]>('/questions');
+  },
+
+  get: (id: string) => {
+    return request<InterviewQuestion>(`/questions/${id}`);
+  },
+
+  create: (data: CreateQuestionRequest) => {
+    return request<InterviewQuestion>('/questions', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  update: (id: string, data: UpdateQuestionRequest) => {
+    return request<InterviewQuestion>(`/questions/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  delete: (id: string) => {
+    return request<InterviewQuestion>(`/questions/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  importQuestions: (questions: CreateQuestionRequest[]) => {
+    return request<{ message: string }>('/questions', {
+      method: 'PUT',
+      body: JSON.stringify({ questions }),
+    });
+  },
+
+  batchUpdate: (updates: Array<{ id: string; categoryOrder?: number; questionOrder?: number; category?: string; section?: string }>) => {
+    return request<Array<{ id: string; success: boolean }>>('/questions/batch', {
+      method: 'POST',
+      body: JSON.stringify({ updates }),
+    });
+  },
+
+  deleteCategory: (name: string) => {
+    return request<{ message: string }>(`/questions/category?name=${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  renameCategory: (oldName: string, newName: string) => {
+    return request<{ message: string }>('/questions/category', {
+      method: 'PUT',
+      body: JSON.stringify({ oldName, newName }),
+    });
+  },
+};
+
+// 录音API
+export const audioApi = {
+  upload: async (file: File, recordId: string, questionId: string) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('recordId', recordId);
+    formData.append('questionId', questionId);
+
+    const headers = authHeaders();
+
+    const response = await fetch(`${API_BASE}/audios`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (response.status === 401) {
+      if (typeof window !== 'undefined') {
+        const { AUTH_TOKEN_KEY } = await import('@/lib/auth');
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      }
+      return { success: false, error: '未登录，请重新输入密码' };
+    }
+
+    const data = await response.json();
+    return data as import('@/lib/types').ApiResponse<{
+      id: string;
+      fileName: string;
+      storagePath: string;
+      publicUrl: string;
+    }>;
+  },
+
+  listByRecord: (recordId: string) => {
+    return request<InterviewAudio[]>(`/audios/${recordId}`);
+  },
+};
+
+// 导出问题为JSON
+export function exportQuestionsJson(questions: InterviewQuestion[]) {
+  const dataStr = JSON.stringify(questions, null, 2);
+  const dataBlob = new Blob([dataStr], { type: 'application/json' });
+  const url = URL.createObjectURL(dataBlob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `interview_questions_${new Date().toISOString().split('T')[0]}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
