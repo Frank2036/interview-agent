@@ -71,8 +71,8 @@ function getScoreColor(score: number, alpha = 1): string {
   return `rgba(16,185,129,${alpha})`;
 }
 
-// === 大旭日图配置（技术服务 - 正方形内直径=80%边长） ===
-function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
+// === 大旭日图配置（技术服务 - 灰色正方形框内，直径=80%边长） ===
+function getLargeSunburstOption(chart: SunburstChart, squarePx: number): Record<string, unknown> {
   const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
 
@@ -89,6 +89,10 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
           itemStyle: { color: getScoreColor(item.avgScore || 0, 0.8), borderColor: 'rgba(255,255,255,0.35)', borderWidth: 1 },
         })),
       }));
+
+  // 标题栏+padding约46px，轮子中心下移补偿，让轮子在剩余空间居中
+  // 标题占46px，剩余高度=squarePx-46，轮子中心=46+(squarePx-46)/2
+  const centerYPercent = ((46 + (squarePx - 46) / 2) / squarePx * 100).toFixed(1);
 
   return {
     tooltip: {
@@ -107,9 +111,9 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
     series: {
       type: 'sunburst',
       data: seriesData,
-      // 直径=80%边长: 外半径=80%(基准=边长/2), 直径=80%×边长
+      // 外半径80% → 直径=80%×正方形边长
       radius: ['2%', '80%'],
-      center: ['50%', '50%'],
+      center: ['50%', `${centerYPercent}%`],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
@@ -217,18 +221,16 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
 
-  // 动态测量技术服务正方形尺寸
-  const techCellRef = useRef<HTMLDivElement>(null);
+  // 动态测量中列可用空间，灰色框本身就是正方形
+  const techWrapperRef = useRef<HTMLDivElement>(null);
   const [techSquarePx, setTechSquarePx] = useState(500);
 
   useEffect(() => {
     const measure = () => {
-      if (techCellRef.current) {
-        const rect = techCellRef.current.getBoundingClientRect();
-        // 减去标题栏(约36px)和padding(16px)的开销
-        const availH = rect.height - 52;
-        const availW = rect.width - 20;
-        setTechSquarePx(Math.max(200, Math.min(availH, availW)));
+      if (techWrapperRef.current) {
+        const rect = techWrapperRef.current.getBoundingClientRect();
+        // 中列的可用宽高，取较小值就是正方形边长
+        setTechSquarePx(Math.max(200, Math.min(rect.width, rect.height)));
       }
     };
     measure();
@@ -351,17 +353,20 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* 中列：技术服务正方形大轮子 - 用ref测量后动态设尺寸 */}
-        <div ref={techCellRef} style={{
-          background: 'rgba(30,41,59,0.6)', borderRadius: 12,
-          border: `1px solid ${MAJOR_THEMES['技术服务'].primary}33`,
-          display: 'flex', flexDirection: 'column', alignItems: 'center',
-          padding: '10px 10px 6px',
-          overflow: 'hidden',
-        }}>
+        {/* 中列：测量wrapper → 灰色正方形框 → ECharts直接渲染 */}
+        <div ref={techWrapperRef} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {techChart && (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '0 6px', marginBottom: 4, flexShrink: 0 }}>
+            <div style={{
+              // 灰色框本身就是正方形
+              width: techSquarePx,
+              height: techSquarePx,
+              background: 'rgba(30,41,59,0.6)', borderRadius: 12,
+              border: `1px solid ${MAJOR_THEMES['技术服务'].primary}33`,
+              display: 'flex', flexDirection: 'column',
+              padding: '10px 10px 6px',
+              overflow: 'hidden',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 6px', marginBottom: 4, flexShrink: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES['技术服务'].primary }} />
                   <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{techChart.name}</span>
@@ -371,15 +376,11 @@ export default function DashboardPage() {
                   均分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.avgScore > 0 ? getScoreColor(techChart.avgScore) : '#64748b' }}>{techChart.avgScore > 0 ? techChart.avgScore : '—'}</span>
                 </div>
               </div>
-              {/* 灰色正方形框 - 用测量的像素值确保是正方形 */}
-              <div style={{
-                width: techSquarePx,
-                height: techSquarePx,
-                flexShrink: 0,
-              }}>
-                <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
+              {/* ECharts直接占满灰色框剩余空间，radius基准=灰色框 */}
+              <div style={{ flex: 1, width: '100%' }}>
+                <ReactECharts option={getLargeSunburstOption(techChart, techSquarePx)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
               </div>
-            </>
+            </div>
           )}
         </div>
 
