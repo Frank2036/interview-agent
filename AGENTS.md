@@ -1,6 +1,6 @@
 # 天智院技术管理门户
 
-**版本**: 2.0.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
+**版本**: 2.1.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
 
 ## 项目概述
 
