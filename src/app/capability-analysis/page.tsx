@@ -80,6 +80,10 @@ const TABS: { key: TabKey; label: string; icon: string }[] = [
 function getSingleMajorSunburstOption(chart: SunburstChart): Record<string, unknown> {
   const theme = MAJOR_THEMES[chart.name];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
+  // 技术服务项目多用130%，规划/运维项目少用80%
+  const maxR = chart.name === '技术服务' ? '130%' : '80%';
+  const midR = chart.name === '技术服务' ? '43%' : '27%';
+  const innerR = chart.name === '技术服务' ? '78%' : '52%';
 
   const data = hasTwoLevels
     ? chart.children.map(item => ({
@@ -112,24 +116,24 @@ function getSingleMajorSunburstOption(chart: SunburstChart): Record<string, unkn
     series: {
       type: 'sunburst',
       data,
-      radius: ['8%', '130%'],
+      radius: ['8%', maxR],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '8%', r: hasTwoLevels ? '130%' : '43%',
+          r0: '8%', r: hasTwoLevels ? maxR : midR,
           label: { fontSize: 8, color: '#fff', fontWeight: 400 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '43%', r: '78%',
+          r0: midR, r: innerR,
           label: { fontSize: 7, color: '#e2e8f0', fontWeight: 400 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
-          r0: '78%', r: '130%',
+          r0: innerR, r: maxR,
           label: { show: false },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },

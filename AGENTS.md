@@ -76,10 +76,33 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts | S
 | 决策 | 说明 |
 |------|------|
 | 首页三列布局 | `grid: 1fr auto 1fr`，中列 `aspect-ratio: 1/1` 自动正方形，技术服务突出 |
-| 旭日图尺寸 | 首页技术服务 radius 150%，能力分析页 radius 130%，字体 8/7px |
+| 旭日图尺寸 | 首页技术服务 radius 150%；能力分析页技术服务 130%，规划/运维 80%；字体 8/7px |
 | 旭日图定位 | ECharts 绝对定位铺满灰色框，标题浮层半透明覆盖在图表上方 |
 | 能力分析双维度 | "按能力"表格内联人员评分+可展开详情；"按人员"左右分栏选人查分 |
 | 覆盖情况面板 | 未覆盖→已覆盖→团队均分→需提升（替代原"缺口"表述） |
+
+## 构建和测试命令
+
+| 命令 | 说明 |
+|------|------|
+| `pnpm install` | 安装依赖 |
+| `pnpm dev` | 启动开发服务器（端口 5000，HMR） |
+| `pnpm build` | 生产构建 |
+| `pnpm start` | 启动生产服务器 |
+| `pnpm lint` | ESLint 检查 |
+| `pnpm lint --quiet` | ESLint 仅输出 error |
+| `pnpm ts-check` | TypeScript 类型检查（`tsc -p tsconfig.json`） |
+
+## 代码风格指南
+
+- **组件**: 函数式组件 + `'use client'` 指令，不使用 class 组件
+- **样式**: 内联 `style={{}}` 为主，Tailwind CSS 类为辅（仅 layout.tsx 的 className）
+- **状态管理**: React `useState`/`useEffect`/`useCallback`/`useMemo`，不引入外部状态库
+- **API 请求**: 统一使用 `@/lib/api.ts` 的 `request<T>()` 函数，自动带 auth header
+- **类型**: 严格 TypeScript，禁止隐式 any，API 响应必须声明类型
+- **图表**: ECharts 通过 `echarts-for-react` 的 `<ReactECharts>` 组件使用
+- **导入路径**: 使用 `@/` 别名指向 `src/`
+- **包管理**: 仅 pnpm，严禁 npm/yarn
 
 ## 包管理规范
 
