@@ -97,8 +97,10 @@ export function PortalNav() {
       {/* 核心功能导航 */}
       <div style={{
         display: 'flex',
+        alignItems: 'center',
         gap: '4px',
       }}>
+        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginRight: 4, letterSpacing: '1px' }}>核心功能</span>
         {NAV_ITEMS.map(item => {
           const active = isActive(item);
 
@@ -140,14 +142,18 @@ export function PortalNav() {
         })}
       </div>
 
-      {/* 分隔线 */}
-      <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.2)', margin: '0 8px' }} />
+      {/* 分隔区域 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 6px' }}>
+        <div style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.15)' }} />
+      </div>
 
       {/* 常用工具区 */}
       <div style={{
         display: 'flex',
+        alignItems: 'center',
         gap: '2px',
       }}>
+        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginRight: 4, letterSpacing: '1px' }}>常用工具</span>
         {TOOL_ITEMS.map(item => {
           const active = !item.comingSoon && isActive(item);
 
