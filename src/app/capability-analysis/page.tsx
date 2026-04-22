@@ -5,6 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import ReactECharts from 'echarts-for-react';
 import { request } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
+import { ExpertTab } from '@/components/portal/expert-tab';
+import { VendorTab } from '@/components/portal/vendor-tab';
 
 // === 类型 ===
 interface SunburstChild {
@@ -73,8 +75,8 @@ const MAJOR_THEMES: Record<string, { primary: string; bg: string }> = {
 type TabKey = 'employee' | 'supplier' | 'expert';
 const TABS: { key: TabKey; label: string; icon: string; hidden?: boolean }[] = [
   { key: 'employee', label: '员工能力分析', icon: '👤' },
-  { key: 'supplier', label: '供应商能力分析', icon: '🏢', hidden: true },
-  { key: 'expert', label: '外部专家能力分析', icon: '🎓', hidden: true },
+  { key: 'supplier', label: '供应商清单', icon: '🏢' },
+  { key: 'expert', label: '专家资源', icon: '🎓' },
 ];
 
 // === 单大类旭日图配置 ===
@@ -706,24 +708,12 @@ function CapabilityAnalysisContent() {
 
       {/* === 供应商能力分析 === */}
       {activeTab === 'supplier' && (
-        <div style={{ textAlign: 'center', padding: '80px 20px' }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>🏢</div>
-          <div style={{ fontSize: 18, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>供应商能力分析</div>
-          <div style={{ fontSize: 14, color: '#64748b', maxWidth: 400, margin: '0 auto', lineHeight: 1.6 }}>
-            尚未开展供应商能力调研。完成供应商访谈后，将在此处展示供应商能力全景、缺口分析和对比数据。
-          </div>
-        </div>
+        <VendorTab categories={categories} />
       )}
 
-      {/* === 外部专家能力分析 === */}
+      {/* === 专家资源 === */}
       {activeTab === 'expert' && (
-        <div style={{ textAlign: 'center', padding: '80px 20px' }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>🎓</div>
-          <div style={{ fontSize: 18, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>外部专家能力分析</div>
-          <div style={{ fontSize: 14, color: '#64748b', maxWidth: 400, margin: '0 auto', lineHeight: 1.6 }}>
-            尚未开展外部专家能力调研。完成专家访谈后，将在此处展示外部专家能力全景、缺口分析和对比数据。
-          </div>
-        </div>
+        <ExpertTab categories={categories} />
       )}
     </div>
   );

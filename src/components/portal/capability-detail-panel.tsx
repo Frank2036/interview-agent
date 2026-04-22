@@ -1,6 +1,8 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { RATING_DESCRIPTIONS } from '@/lib/types';
+import { request } from '@/lib/api';
 
 interface QuestionScoreDetail {
   companyScore: number;
@@ -11,6 +13,20 @@ interface QuestionScoreDetail {
 
 interface CategoryItem { id: string; title: string; concept: string; hasRating: boolean; questionOrder: number; }
 interface Category { name: string; order: number; majorCategory: string; items: CategoryItem[]; }
+
+interface RelatedExpert {
+  id: string;
+  name: string;
+  organization: string | null;
+  title: string | null;
+  score: number;
+}
+
+interface RelatedVendor {
+  id: string;
+  company_name: string;
+  score: number;
+}
 
 interface CapabilityDetailPanelProps {
   questionId: string | null;
@@ -34,6 +50,61 @@ export function CapabilityDetailPanel({
   categories,
   onClose,
 }: CapabilityDetailPanelProps) {
+  const [relatedExperts, setRelatedExperts] = useState<RelatedExpert[]>([]);
+  const [relatedVendors, setRelatedVendors] = useState<RelatedVendor[]>([]);
+
+  // 当 questionId 变化时，获取关联的专家和供应商
+  useEffect(() => {
+    if (!questionId) {
+      setRelatedExperts([]);
+      setRelatedVendors([]);
+      return;
+    }
+    async function fetchRelated() {
+      const qId = questionId; // 闭包内引用，确保非null
+      if (!qId) return;
+      try {
+        const [expRes, venRes] = await Promise.all([
+          request<Array<Record<string, unknown>>>('/experts'),
+          request<Array<Record<string, unknown>>>('/vendors'),
+        ]);
+        if (expRes.success && expRes.data) {
+          const filtered = expRes.data
+            .filter(e => {
+              const ratings = e.ratings as Record<string, number> | undefined;
+              return ratings && ratings[qId] !== undefined;
+            })
+            .map(e => ({
+              id: e.id as string,
+              name: e.name as string,
+              organization: (e.organization as string | null) || null,
+              title: (e.title as string | null) || null,
+              score: (e.ratings as Record<string, number>)[qId],
+            }))
+            .sort((a, b) => b.score - a.score);
+          setRelatedExperts(filtered);
+        }
+        if (venRes.success && venRes.data) {
+          const filtered = venRes.data
+            .filter(v => {
+              const ratings = v.ratings as Record<string, number> | undefined;
+              return ratings && ratings[qId] !== undefined;
+            })
+            .map(v => ({
+              id: v.id as string,
+              company_name: v.company_name as string,
+              score: (v.ratings as Record<string, number>)[qId],
+            }))
+            .sort((a, b) => b.score - a.score);
+          setRelatedVendors(filtered);
+        }
+      } catch {
+        // 静默失败
+      }
+    }
+    fetchRelated();
+  }, [questionId]);
+
   if (!questionId) return null;
 
   let questionInfo: CategoryItem | null = null;
@@ -172,6 +243,64 @@ export function CapabilityDetailPanel({
                           <div style={{ fontSize: 10, color: '#64748b' }}>{emp.department}</div>
                         </div>
                         <span style={{ fontSize: 13, fontWeight: 700, color: getScoreColor(emp.score), flexShrink: 0 }}>{emp.score}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {/* 专家列表 */}
+              {relatedExperts.length > 0 && (
+                <div style={{ marginTop: 16 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>
+                    🎓 外部专家 ({relatedExperts.length})
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {relatedExperts.map(exp => (
+                      <div key={exp.id} style={{
+                        display: 'flex', alignItems: 'center', gap: 10,
+                        padding: '6px 10px', borderRadius: 6, background: 'rgba(15,23,42,0.5)',
+                      }}>
+                        <div style={{
+                          width: 24, height: 24, borderRadius: '50%',
+                          background: 'linear-gradient(135deg,#22d3ee,#06b6d4)',
+                          color: '#fff', fontSize: 10, fontWeight: 600,
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                        }}>{exp.name.charAt(0)}</div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 12, fontWeight: 500, color: '#e2e8f0' }}>{exp.name}</div>
+                          <div style={{ fontSize: 10, color: '#64748b' }}>
+                            {exp.organization || '—'}{exp.title ? ` · ${exp.title}` : ''}
+                          </div>
+                        </div>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: getScoreColor(exp.score), flexShrink: 0 }}>{exp.score}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 供应商列表 */}
+              {relatedVendors.length > 0 && (
+                <div style={{ marginTop: 16 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>
+                    🏢 供应商 ({relatedVendors.length})
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {relatedVendors.map(ven => (
+                      <div key={ven.id} style={{
+                        display: 'flex', alignItems: 'center', gap: 10,
+                        padding: '6px 10px', borderRadius: 6, background: 'rgba(15,23,42,0.5)',
+                      }}>
+                        <div style={{
+                          width: 24, height: 24, borderRadius: 6,
+                          background: 'linear-gradient(135deg,#f59e0b,#d97706)',
+                          color: '#fff', fontSize: 10, fontWeight: 600,
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                        }}>{ven.company_name.charAt(0)}</div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 12, fontWeight: 500, color: '#e2e8f0' }}>{ven.company_name}</div>
+                        </div>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: getScoreColor(ven.score), flexShrink: 0 }}>{ven.score}</span>
                       </div>
                     ))}
                   </div>
