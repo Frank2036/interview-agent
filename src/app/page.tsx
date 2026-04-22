@@ -351,35 +351,33 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* 中列：技术服务旭日图 + 评分等级图例 */}
+        {/* 中列：技术服务旭日图（评分等级图例浮在底部） */}
         {techChart && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{
-              aspectRatio: '1/1',
-              background: 'rgba(30,41,59,0.6)', borderRadius: 12,
-              border: `1px solid ${MAJOR_THEMES['技术服务'].primary}33`,
-              position: 'relative', overflow: 'hidden',
-            }}>
-              {/* ECharts绝对定位铺满整个灰色框 → radius基准=灰色框边长 → 直径=80%边长 */}
-              <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-                <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
-              </div>
-              {/* 标题浮层：渐变半透明背景，浮在图表上方 */}
-              <div style={{ position: 'relative', zIndex: 10, padding: '10px 14px 8px', background: 'linear-gradient(180deg, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0.5) 70%, transparent 100%)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES['技术服务'].primary }} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{techChart.name}</span>
-                    <span style={{ fontSize: 10, color: '#64748b' }}>({techChart.itemCount}项能力)</span>
-                  </div>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                    最高分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.companyScore > 0 ? getScoreColor(techChart.companyScore) : '#64748b' }}>{techChart.companyScore > 0 ? techChart.companyScore : '—'}</span>
-                  </div>
+          <div style={{
+            aspectRatio: '1/1',
+            background: 'rgba(30,41,59,0.6)', borderRadius: 12,
+            border: `1px solid ${MAJOR_THEMES['技术服务'].primary}33`,
+            position: 'relative', overflow: 'hidden',
+          }}>
+            {/* ECharts绝对定位铺满整个灰色框 */}
+            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+              <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
+            </div>
+            {/* 标题浮层：渐变半透明背景，浮在图表上方 */}
+            <div style={{ position: 'relative', zIndex: 10, padding: '10px 14px 8px', background: 'linear-gradient(180deg, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0.5) 70%, transparent 100%)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: MAJOR_THEMES['技术服务'].primary }} />
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{techChart.name}</span>
+                  <span style={{ fontSize: 10, color: '#64748b' }}>({techChart.itemCount}项能力)</span>
+                </div>
+                <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                  最高分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.companyScore > 0 ? getScoreColor(techChart.companyScore) : '#64748b' }}>{techChart.companyScore > 0 ? techChart.companyScore : '—'}</span>
                 </div>
               </div>
             </div>
-            {/* 评分等级图例 */}
-            <div style={{ background: 'rgba(30,41,59,0.5)', borderRadius: 8, padding: '6px 12px', border: '1px solid rgba(148,163,184,0.1)', display: 'flex', alignItems: 'center', gap: 12 }}>
+            {/* 评分等级图例：浮在图表底部 */}
+            <div style={{ position: 'absolute', bottom: 8, left: 12, right: 12, zIndex: 10, background: 'rgba(15,23,42,0.75)', borderRadius: 6, padding: '5px 10px', display: 'flex', alignItems: 'center', gap: 10, backdropFilter: 'blur(4px)' }}>
               {[
                 { score: 0, label: '未覆盖', color: '#64748b' },
                 { score: 1, label: '未知', color: '#ef4444' },
