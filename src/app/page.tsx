@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import ReactECharts from 'echarts-for-react';
 import { request } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
@@ -11,7 +12,7 @@ interface SunburstChild {
   name: string;
   value?: number;
   questionId?: string;
-  avgScore?: number;
+  companyScore?: number;
   ratingCount?: number;
   children?: SunburstChild[];
 }
@@ -19,14 +20,14 @@ interface SunburstChild {
 interface SunburstChart {
   name: string;
   order: number;
-  avgScore: number;
+  companyScore: number;
   ratingCount: number;
   itemCount: number;
   children: SunburstChild[];
 }
 
 interface QuestionScoreDetail {
-  avgScore: number;
+  companyScore: number;
   ratingCount: number;
   distribution: Record<number, number>;
   employees: { name: string; department: string; score: number }[];
@@ -44,13 +45,13 @@ interface DashboardData {
     supplierCompletionRate: number | null;
     expertCount: number;
     expertCompletionRate: number | null;
-    avgScore: number;
+    companyScore: number;
     gapCount: number;
     uncoveredCount: number;
   };
   sunburstCharts: SunburstChart[];
   categories: Category[];
-  gapTop5: { questionId: string; title: string; category: string; avgScore: number; count: number }[];
+  gapTop5: { questionId: string; title: string; category: string; companyScore: number; count: number }[];
   recentActivity: { id: string; employeeName: string; department: string; interviewDate: string; createdAt: string }[];
   questionScores: Record<string, QuestionScoreDetail>;
 }
@@ -79,14 +80,14 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
   const seriesData = hasTwoLevels
     ? chart.children.map(item => ({
         ...item,
-        itemStyle: { color: getScoreColor(item.avgScore || 0, 0.8), borderColor: 'rgba(255,255,255,0.35)', borderWidth: 1 },
+        itemStyle: { color: getScoreColor(item.companyScore || 0, 0.8), borderColor: 'rgba(255,255,255,0.35)', borderWidth: 1 },
       }))
     : chart.children.map(sub => ({
         ...sub,
         itemStyle: { color: theme.secondary + '55', borderColor: 'rgba(255,255,255,0.2)', borderWidth: 1 },
         children: sub.children?.map(item => ({
           ...item,
-          itemStyle: { color: getScoreColor(item.avgScore || 0, 0.8), borderColor: 'rgba(255,255,255,0.35)', borderWidth: 1 },
+          itemStyle: { color: getScoreColor(item.companyScore || 0, 0.8), borderColor: 'rgba(255,255,255,0.35)', borderWidth: 1 },
         })),
       }));
 
@@ -100,8 +101,8 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
       textStyle: { color: '#e2e8f0', fontSize: 12 },
       formatter: (params: { name: string; data: SunburstChild }) => {
         const d = params.data;
-        if (d.avgScore !== undefined) {
-          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
+        if (d.companyScore !== undefined) {
+          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.companyScore)};font-weight:700">${d.companyScore > 0 ? d.companyScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
         }
         return `<b>${params.name}</b>`;
       },
@@ -144,14 +145,14 @@ function getSmallSunburstOption(chart: SunburstChart): Record<string, unknown> {
   const seriesData = hasTwoLevels
     ? chart.children.map(item => ({
         ...item,
-        itemStyle: { color: getScoreColor(item.avgScore || 0, 0.8), borderColor: 'rgba(255,255,255,0.35)', borderWidth: 1 },
+        itemStyle: { color: getScoreColor(item.companyScore || 0, 0.8), borderColor: 'rgba(255,255,255,0.35)', borderWidth: 1 },
       }))
     : chart.children.map(sub => ({
         ...sub,
         itemStyle: { color: theme.secondary + '66', borderColor: 'rgba(255,255,255,0.25)', borderWidth: 1 },
         children: sub.children?.map(item => ({
           ...item,
-          itemStyle: { color: getScoreColor(item.avgScore || 0, 0.8), borderColor: 'rgba(255,255,255,0.35)', borderWidth: 1 },
+          itemStyle: { color: getScoreColor(item.companyScore || 0, 0.8), borderColor: 'rgba(255,255,255,0.35)', borderWidth: 1 },
         })),
       }));
 
@@ -163,8 +164,8 @@ function getSmallSunburstOption(chart: SunburstChart): Record<string, unknown> {
       textStyle: { color: '#e2e8f0', fontSize: 12 },
       formatter: (params: { name: string; data: SunburstChild }) => {
         const d = params.data;
-        if (d.avgScore !== undefined) {
-          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
+        if (d.companyScore !== undefined) {
+          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.companyScore)};font-weight:700">${d.companyScore > 0 ? d.companyScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
         }
         return `<b>${params.name}</b>`;
       },
@@ -218,6 +219,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
+  const router = useRouter();
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -232,9 +234,24 @@ export default function DashboardPage() {
     if (authenticated && !authLoading) loadDashboard();
   }, [authenticated, authLoading, loadDashboard]);
 
-  const handleSunburstClick = useCallback((params: { data: SunburstChild }) => {
-    if (params.data?.questionId) setSelectedQuestionId(params.data.questionId);
-  }, []);
+  // 大类名 → 能力分析页的 selectedMajor 参数映射
+  const MAJOR_PARAM_MAP: Record<string, string> = {
+    '规划设计咨询': '规划设计咨询',
+    '运营运维服务': '运营运维服务',
+    '技术服务': '技术服务',
+  };
+
+  const handleSunburstClick = useCallback((params: { data: SunburstChild; treeAncestors?: Array<{ name: string }> }) => {
+    if (params.data?.questionId) {
+      setSelectedQuestionId(params.data.questionId);
+    }
+    // 点击小旭日图（规划/运维）的任意扇区，跳转到能力分析页对应大类
+    const ancestors = params.treeAncestors || [];
+    const chartName = ancestors.length > 0 ? ancestors[ancestors.length - 1]?.name : params.data?.name;
+    if (chartName && MAJOR_PARAM_MAP[chartName] && chartName !== '技术服务') {
+      router.push(`/capability-analysis?major=${encodeURIComponent(MAJOR_PARAM_MAP[chartName])}`);
+    }
+  }, [router]);
 
   if (loading) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#94a3b8' }}>加载中...</div>;
   if (!authenticated) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#64748b' }}>请先登录...</div>;
@@ -306,7 +323,7 @@ export default function DashboardPage() {
                   <span style={{ fontSize: 10, fontWeight: 600, color: '#f1f5f9' }}>{planningChart.name}</span>
                   <span style={{ fontSize: 9, color: '#64748b' }}>({planningChart.itemCount}项)</span>
                 </div>
-                <span style={{ fontSize: 10, fontWeight: 700, color: planningChart.avgScore > 0 ? getScoreColor(planningChart.avgScore) : '#64748b' }}>{planningChart.avgScore > 0 ? planningChart.avgScore : '—'}</span>
+                <span style={{ fontSize: 10, fontWeight: 700, color: planningChart.companyScore > 0 ? getScoreColor(planningChart.companyScore) : '#64748b' }}>{planningChart.companyScore > 0 ? planningChart.companyScore : '—'}</span>
               </div>
               <div style={{ flex: 1 }}>
                 <ReactECharts option={getSmallSunburstOption(planningChart)} style={{ height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
@@ -325,7 +342,7 @@ export default function DashboardPage() {
                   <span style={{ fontSize: 10, fontWeight: 600, color: '#f1f5f9' }}>{opsChart.name}</span>
                   <span style={{ fontSize: 9, color: '#64748b' }}>({opsChart.itemCount}项)</span>
                 </div>
-                <span style={{ fontSize: 10, fontWeight: 700, color: opsChart.avgScore > 0 ? getScoreColor(opsChart.avgScore) : '#64748b' }}>{opsChart.avgScore > 0 ? opsChart.avgScore : '—'}</span>
+                <span style={{ fontSize: 10, fontWeight: 700, color: opsChart.companyScore > 0 ? getScoreColor(opsChart.companyScore) : '#64748b' }}>{opsChart.companyScore > 0 ? opsChart.companyScore : '—'}</span>
               </div>
               <div style={{ flex: 1 }}>
                 <ReactECharts option={getSmallSunburstOption(opsChart)} style={{ height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
@@ -355,15 +372,36 @@ export default function DashboardPage() {
                   <span style={{ fontSize: 10, color: '#64748b' }}>({techChart.itemCount}项能力)</span>
                 </div>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                  最高分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.avgScore > 0 ? getScoreColor(techChart.avgScore) : '#64748b' }}>{techChart.avgScore > 0 ? techChart.avgScore : '—'}</span>
+                  最高分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.companyScore > 0 ? getScoreColor(techChart.companyScore) : '#64748b' }}>{techChart.companyScore > 0 ? techChart.companyScore : '—'}</span>
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* 右列：信息面板 + 知识库预留 */}
+        {/* 右列：信息面板 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {/* 知识速览（最上方，知识库的门面） */}
+          <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9' }}>📚 知识速览</span>
+              <a href="/knowledge" style={{ fontSize: 10, color: '#667eea', textDecoration: 'none', fontWeight: 500 }}>
+                进入知识库 →
+              </a>
+            </div>
+            <div style={{ display: 'flex', gap: 12, marginBottom: 8 }}>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: 18, fontWeight: 700, color: '#667eea' }}>0</div>
+                <div style={{ fontSize: 9, color: '#64748b' }}>文档</div>
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: 18, fontWeight: 700, color: '#22c55e' }}>0<span style={{ fontSize: 10, color: '#64748b' }}>/43</span></div>
+                <div style={{ fontSize: 9, color: '#64748b' }}>能力项覆盖</div>
+              </div>
+            </div>
+            <div style={{ fontSize: 10, color: '#475569', fontStyle: 'italic' }}>知识库建设中，敬请期待</div>
+          </div>
+
           {/* 覆盖情况 */}
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
             <div style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>📊 覆盖情况</div>
@@ -378,7 +416,7 @@ export default function DashboardPage() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(148,163,184,0.1)', paddingTop: 5 }}>
                 <span style={{ fontSize: 10, color: '#94a3b8' }}>团队均分</span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: getScoreColor(overview.avgScore) }}>{overview.avgScore > 0 ? overview.avgScore : '—'}</span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: getScoreColor(overview.companyScore) }}>{overview.companyScore > 0 ? overview.companyScore : '—'}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 10, color: '#94a3b8' }}>需提升</span>
@@ -426,17 +464,6 @@ export default function DashboardPage() {
                 ))}
               </div>
             )}
-          </div>
-
-          {/* 知识库（预留位置） */}
-          <div style={{
-            flex: 1, background: 'rgba(30,41,59,0.35)', borderRadius: 10, padding: '14px 12px',
-            border: '1px dashed rgba(148,163,184,0.2)',
-            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6,
-          }}>
-            <span style={{ fontSize: 22, opacity: 0.3 }}>📚</span>
-            <span style={{ fontSize: 10, color: '#475569', fontWeight: 500 }}>知识库</span>
-            <span style={{ fontSize: 9, color: '#334155' }}>即将上线</span>
           </div>
         </div>
       </div>

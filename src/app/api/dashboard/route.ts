@@ -170,7 +170,7 @@ export async function GET() {
         children = subCats[0].items.map(item => {
           const scoreData = questionScoreMap.get(item.id);
           const maxScore = getMaxScore(scoreData);
-          return { name: item.title, value: 1, questionId: item.id, avgScore: maxScore, ratingCount: scoreData?.ratings.length || 0 };
+          return { name: item.title, value: 1, questionId: item.id, companyScore: maxScore, ratingCount: scoreData?.ratings.length || 0 };
         });
       } else {
         children = subCats.map(sub => ({
@@ -178,7 +178,7 @@ export async function GET() {
           children: sub.items.map(item => {
             const scoreData = questionScoreMap.get(item.id);
             const maxScore = getMaxScore(scoreData);
-            return { name: item.title, value: 1, questionId: item.id, avgScore: maxScore, ratingCount: scoreData?.ratings.length || 0 };
+            return { name: item.title, value: 1, questionId: item.id, companyScore: maxScore, ratingCount: scoreData?.ratings.length || 0 };
           }),
         }));
       }
@@ -195,7 +195,7 @@ export async function GET() {
       return {
         name: major.name,
         order: major.order,
-        avgScore: majorMaxScores.length > 0 ? Math.round((majorMaxScores.reduce((s, v) => s + v, 0) / majorMaxScores.length) * 10) / 10 : 0,
+        companyScore: majorMaxScores.length > 0 ? Math.round((majorMaxScores.reduce((s, v) => s + v, 0) / majorMaxScores.length) * 10) / 10 : 0,
         ratingCount: majorMaxScores.length,
         itemCount: subCats.reduce((sum, s) => sum + s.items.length, 0),
         children,
@@ -227,23 +227,23 @@ export async function GET() {
         if (maxScore > 0) allMaxScores.push(maxScore);
       }
     }
-    const avgScore = allMaxScores.length > 0
+    const companyScore = allMaxScores.length > 0
       ? Math.round((allMaxScores.reduce((s, v) => s + v, 0) / allMaxScores.length) * 10) / 10 : 0;
 
-    const gapItems: { questionId: string; title: string; category: string; avgScore: number; count: number }[] = [];
+    const gapItems: { questionId: string; title: string; category: string; companyScore: number; count: number }[] = [];
     let uncoveredCount = 0;
     for (const cat of categories) {
       for (const item of cat.items) {
         const scoreData = questionScoreMap.get(item.id);
         if (scoreData && scoreData.ratings.length > 0) {
           const itemMax = getMaxScore(scoreData);
-          if (itemMax < 3) gapItems.push({ questionId: item.id, title: item.title, category: cat.name, avgScore: itemMax, count: scoreData.ratings.length });
+          if (itemMax < 3) gapItems.push({ questionId: item.id, title: item.title, category: cat.name, companyScore: itemMax, count: scoreData.ratings.length });
         } else {
           uncoveredCount++;
         }
       }
     }
-    gapItems.sort((a, b) => a.avgScore - b.avgScore);
+    gapItems.sort((a, b) => a.companyScore - b.companyScore);
 
     // 完成率
     const employeeCompletionRate = totalInterviewed > 0 ? Math.round((totalInterviewed / TOTAL_EMPLOYEE_TARGET) * 100) : 0;
@@ -255,7 +255,7 @@ export async function GET() {
     }));
 
     // 各问题评分详情（保留所有员工评分，供能力分析页使用）
-    const questionScores: Record<string, { avgScore: number; ratingCount: number; distribution: Record<number, number>; employees: { name: string; department: string; score: number }[] }> = {};
+    const questionScores: Record<string, { companyScore: number; ratingCount: number; distribution: Record<number, number>; employees: { name: string; department: string; score: number }[] }> = {};
     for (const cat of categories) {
       for (const item of cat.items) {
         const scoreData = questionScoreMap.get(item.id);
@@ -263,11 +263,11 @@ export async function GET() {
         if (scoreData) {
           for (const r of scoreData.ratings) distribution[r] = (distribution[r] || 0) + 1;
           questionScores[item.id] = {
-            avgScore: getMaxScore(scoreData),
+            companyScore: getMaxScore(scoreData),
             ratingCount: scoreData.ratings.length, distribution, employees: scoreData.employees,
           };
         } else {
-          questionScores[item.id] = { avgScore: 0, ratingCount: 0, distribution, employees: [] };
+          questionScores[item.id] = { companyScore: 0, ratingCount: 0, distribution, employees: [] };
         }
       }
     }
@@ -283,7 +283,7 @@ export async function GET() {
           supplierCompletionRate: null,
           expertCount: 0,
           expertCompletionRate: null,
-          avgScore,
+          companyScore,
           gapCount: gapItems.length,
           uncoveredCount,
         },

@@ -8,7 +8,14 @@ import { useAuth } from '@/hooks/use-auth';
 const NAV_ITEMS = [
   { href: '/', label: '技术图谱', icon: '◈', matchPrefixes: ['/'] },
   { href: '/capability-analysis', label: '能力分析', icon: '◉', matchPrefixes: ['/capability-analysis'] },
-  { href: '/survey', label: '调研管理', icon: '◧', matchPrefixes: ['/survey', '/interview'] },
+  { href: '/knowledge', label: '知识库', icon: '▤', matchPrefixes: ['/knowledge'] },
+];
+
+const TOOL_ITEMS = [
+  { href: '/survey', label: '调研管理', icon: '◧', matchPrefixes: ['/survey', '/interview'], comingSoon: false },
+  { href: '', label: '智能问答', icon: '◈', matchPrefixes: [] as string[], comingSoon: true },
+  { href: '', label: '报告生成', icon: '▤', matchPrefixes: [] as string[], comingSoon: true },
+  { href: '', label: '知识搜索', icon: '◉', matchPrefixes: [] as string[], comingSoon: true },
 ];
 
 export function PortalNav() {
@@ -52,7 +59,7 @@ export function PortalNav() {
     }
   }, []);
 
-  const isActive = (item: typeof NAV_ITEMS[number]) => {
+  const isActive = (item: { href: string; matchPrefixes: string[] }) => {
     if (item.href === '/') return pathname === '/';
     return item.matchPrefixes.some(prefix => pathname.startsWith(prefix));
   };
@@ -87,11 +94,10 @@ export function PortalNav() {
         </span>
       </div>
 
-      {/* Nav Links */}
+      {/* 核心功能导航 */}
       <div style={{
         display: 'flex',
         gap: '4px',
-        flex: 1,
       }}>
         {NAV_ITEMS.map(item => {
           const active = isActive(item);
@@ -128,6 +134,77 @@ export function PortalNav() {
               }}
             >
               <span style={{ fontSize: '16px' }}>{item.icon}</span>
+              {item.label}
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* 分隔线 */}
+      <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.2)', margin: '0 8px' }} />
+
+      {/* 常用工具区 */}
+      <div style={{
+        display: 'flex',
+        gap: '2px',
+      }}>
+        {TOOL_ITEMS.map(item => {
+          const active = !item.comingSoon && isActive(item);
+
+          if (item.comingSoon) {
+            return (
+              <span
+                key={item.label}
+                title="即将上线"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '6px 10px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  color: 'rgba(255,255,255,0.35)',
+                  cursor: 'default',
+                  textDecoration: 'none',
+                }}
+              >
+                <span style={{ fontSize: '12px' }}>{item.icon}</span>
+                {item.label}
+              </span>
+            );
+          }
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 10px',
+                borderRadius: '6px',
+                fontSize: '11px',
+                fontWeight: active ? 600 : 400,
+                color: active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)',
+                background: active ? 'rgba(255,255,255,0.12)' : 'transparent',
+                textDecoration: 'none',
+                transition: 'all 0.2s',
+              }}
+              onMouseEnter={e => {
+                if (!active) {
+                  e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
+                  e.currentTarget.style.color = 'rgba(255,255,255,0.7)';
+                }
+              }}
+              onMouseLeave={e => {
+                if (!active) {
+                  e.currentTarget.style.background = 'transparent';
+                  e.currentTarget.style.color = 'rgba(255,255,255,0.5)';
+                }
+              }}
+            >
+              <span style={{ fontSize: '12px' }}>{item.icon}</span>
               {item.label}
             </Link>
           );

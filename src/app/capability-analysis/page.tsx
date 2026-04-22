@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import ReactECharts from 'echarts-for-react';
 import { request } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
@@ -10,7 +11,7 @@ interface SunburstChild {
   name: string;
   value?: number;
   questionId?: string;
-  avgScore?: number;
+  companyScore?: number;
   ratingCount?: number;
   children?: SunburstChild[];
 }
@@ -18,7 +19,7 @@ interface SunburstChild {
 interface SunburstChart {
   name: string;
   order: number;
-  avgScore: number;
+  companyScore: number;
   ratingCount: number;
   itemCount: number;
   children: SunburstChild[];
@@ -28,7 +29,7 @@ interface CategoryItem { id: string; title: string; concept: string; hasRating: 
 interface Category { name: string; order: number; majorCategory: string; items: CategoryItem[]; }
 
 interface QuestionScoreDetail {
-  avgScore: number;
+  companyScore: number;
   ratingCount: number;
   distribution: Record<number, number>;
   employees: { name: string; department: string; score: number }[];
@@ -39,13 +40,13 @@ interface DashboardData {
     totalCapabilities: number;
     totalInterviewed: number;
     employeeCompletionRate: number;
-    avgScore: number;
+    companyScore: number;
     gapCount: number;
     uncoveredCount: number;
   };
   sunburstCharts: SunburstChart[];
   categories: Category[];
-  gapTop5: { questionId: string; title: string; category: string; avgScore: number; count: number }[];
+  gapTop5: { questionId: string; title: string; category: string; companyScore: number; count: number }[];
   questionScores: Record<string, QuestionScoreDetail>;
 }
 
@@ -70,10 +71,10 @@ const MAJOR_THEMES: Record<string, { primary: string; bg: string }> = {
 
 // === Tab 配置 ===
 type TabKey = 'employee' | 'supplier' | 'expert';
-const TABS: { key: TabKey; label: string; icon: string }[] = [
+const TABS: { key: TabKey; label: string; icon: string; hidden?: boolean }[] = [
   { key: 'employee', label: '员工能力分析', icon: '👤' },
-  { key: 'supplier', label: '供应商能力分析', icon: '🏢' },
-  { key: 'expert', label: '外部专家能力分析', icon: '🎓' },
+  { key: 'supplier', label: '供应商能力分析', icon: '🏢', hidden: true },
+  { key: 'expert', label: '外部专家能力分析', icon: '🎓', hidden: true },
 ];
 
 // === 单大类旭日图配置 ===
@@ -88,14 +89,14 @@ function getSingleMajorSunburstOption(chart: SunburstChart): Record<string, unkn
   const data = hasTwoLevels
     ? chart.children.map(item => ({
         ...item,
-        itemStyle: { color: getScoreColor(item.avgScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.4)', borderWidth: 1 },
+        itemStyle: { color: getScoreColor(item.companyScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.4)', borderWidth: 1 },
       }))
     : chart.children.map(sub => ({
         ...sub,
         itemStyle: { color: theme ? theme.primary + '55' : 'rgba(100,149,237,0.33)', borderColor: 'rgba(255,255,255,0.3)', borderWidth: 1 },
         children: sub.children?.map(item => ({
           ...item,
-          itemStyle: { color: getScoreColor(item.avgScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.4)', borderWidth: 1 },
+          itemStyle: { color: getScoreColor(item.companyScore || 0, 0.85), borderColor: 'rgba(255,255,255,0.4)', borderWidth: 1 },
         })),
       }));
 
@@ -107,8 +108,8 @@ function getSingleMajorSunburstOption(chart: SunburstChart): Record<string, unkn
       textStyle: { color: '#e2e8f0', fontSize: 12 },
       formatter: (params: { name: string; data: SunburstChild }) => {
         const d = params.data;
-        if (d.avgScore !== undefined) {
-          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.avgScore)};font-weight:700">${d.avgScore > 0 ? d.avgScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
+        if (d.companyScore !== undefined) {
+          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.companyScore)};font-weight:700">${d.companyScore > 0 ? d.companyScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
         }
         return `<b>${params.name}</b>`;
       },
@@ -144,12 +145,22 @@ function getSingleMajorSunburstOption(chart: SunburstChart): Record<string, unkn
 
 // === 主页面 ===
 export default function CapabilityAnalysisPage() {
+  return (
+    <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#94a3b8' }}>加载中...</div>}>
+      <CapabilityAnalysisContent />
+    </Suspense>
+  );
+}
+
+function CapabilityAnalysisContent() {
   const { authenticated, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<TabKey>('employee');
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(false);
   // 默认选中"技术服务"
-  const [selectedMajor, setSelectedMajor] = useState<string>('技术服务');
+  const searchParams = useSearchParams();
+  const initialMajor = searchParams.get('major') || '技术服务';
+  const [selectedMajor, setSelectedMajor] = useState<string>(initialMajor);
   // 全部能力项查询维度
   const [queryDimension, setQueryDimension] = useState<'capability' | 'person'>('capability');
   // 按人员查看时选中的人
@@ -239,32 +250,32 @@ export default function CapabilityAnalysisPage() {
     : categories;
 
   // 缺口统计
-  const gapItems: { questionId: string; title: string; category: string; majorCategory: string; avgScore: number; count: number }[] = [];
+  const gapItems: { questionId: string; title: string; category: string; majorCategory: string; companyScore: number; count: number }[] = [];
   const uncoveredItems: { questionId: string; title: string; category: string; majorCategory: string }[] = [];
   for (const cat of filteredCategories) {
     for (const item of cat.items) {
       const sd = questionScores[item.id];
       if (sd && sd.ratingCount > 0) {
-        if (sd.avgScore < 3) gapItems.push({ questionId: item.id, title: item.title, category: cat.name, majorCategory: cat.majorCategory, avgScore: sd.avgScore, count: sd.ratingCount });
+        if (sd.companyScore < 3) gapItems.push({ questionId: item.id, title: item.title, category: cat.name, majorCategory: cat.majorCategory, companyScore: sd.companyScore, count: sd.ratingCount });
       } else {
         uncoveredItems.push({ questionId: item.id, title: item.title, category: cat.name, majorCategory: cat.majorCategory });
       }
     }
   }
-  gapItems.sort((a, b) => a.avgScore - b.avgScore);
+  gapItems.sort((a, b) => a.companyScore - b.companyScore);
 
   // 评分分布（按大类）
   const majorScoreData = sunburstCharts.map(chart => ({
     name: chart.name,
-    avgScore: chart.avgScore,
+    companyScore: chart.companyScore,
     ratingCount: chart.ratingCount,
     itemCount: chart.itemCount,
   }));
 
   // 建议行动
-  function getAction(avgScore: number): { label: string; type: 'cultivate' | 'expert' | 'purchase' } {
-    if (avgScore >= 2) return { label: '内部培养提升', type: 'cultivate' };
-    if (avgScore >= 1) return { label: '引入专家指导', type: 'expert' };
+  function getAction(companyScore: number): { label: string; type: 'cultivate' | 'expert' | 'purchase' } {
+    if (companyScore >= 2) return { label: '内部培养提升', type: 'cultivate' };
+    if (companyScore >= 1) return { label: '引入专家指导', type: 'expert' };
     return { label: '采购供应商服务', type: 'purchase' };
   }
 
@@ -287,7 +298,7 @@ export default function CapabilityAnalysisPage() {
     }}>
       {/* === Tab 栏 === */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 20, background: 'rgba(30,41,59,0.8)', borderRadius: 10, padding: 4, width: 'fit-content' }}>
-        {TABS.map(tab => (
+        {TABS.filter(t => !t.hidden).map(tab => (
           <button key={tab.key} onClick={() => setActiveTab(tab.key)} style={{
             padding: '10px 24px', borderRadius: 8, border: 'none', cursor: 'pointer',
             background: activeTab === tab.key ? 'linear-gradient(135deg,#667eea,#764ba2)' : 'transparent',
@@ -320,8 +331,8 @@ export default function CapabilityAnalysisPage() {
                     <span style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9' }}>{m.name}</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                    <span style={{ fontSize: 24, fontWeight: 700, color: m.avgScore > 0 ? getScoreColor(m.avgScore) : '#64748b' }}>
-                      {m.avgScore > 0 ? m.avgScore : '—'}
+                    <span style={{ fontSize: 24, fontWeight: 700, color: m.companyScore > 0 ? getScoreColor(m.companyScore) : '#64748b' }}>
+                      {m.companyScore > 0 ? m.companyScore : '—'}
                     </span>
                     <span style={{ fontSize: 11, color: '#64748b' }}>最高分 · {m.itemCount}项 · {m.ratingCount}人已评</span>
                   </div>
@@ -341,7 +352,7 @@ export default function CapabilityAnalysisPage() {
                   <span style={{ fontSize: 10, color: '#64748b' }}>({currentChart.itemCount}项能力)</span>
                 </div>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                  最高分 <span style={{ fontWeight: 700, fontSize: 14, color: currentChart.avgScore > 0 ? getScoreColor(currentChart.avgScore) : '#64748b' }}>{currentChart.avgScore > 0 ? currentChart.avgScore : '—'}</span>
+                  最高分 <span style={{ fontWeight: 700, fontSize: 14, color: currentChart.companyScore > 0 ? getScoreColor(currentChart.companyScore) : '#64748b' }}>{currentChart.companyScore > 0 ? currentChart.companyScore : '—'}</span>
                 </div>
               </div>
               <ReactECharts
@@ -380,15 +391,15 @@ export default function CapabilityAnalysisPage() {
                 ) : (
                   <>
                     {gapItems.map(item => {
-                      const action = getAction(item.avgScore);
+                      const action = getAction(item.companyScore);
                       return (
                         <div key={item.questionId} style={{
                           padding: '10px 12px', borderRadius: 8, marginBottom: 6,
-                          background: 'rgba(15,23,42,0.5)', borderLeft: '3px solid ' + getScoreColor(item.avgScore),
+                          background: 'rgba(15,23,42,0.5)', borderLeft: '3px solid ' + getScoreColor(item.companyScore),
                         }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                             <span style={{ fontSize: 12, fontWeight: 500, color: '#e2e8f0' }}>{item.title}</span>
-                            <span style={{ fontSize: 14, fontWeight: 700, color: getScoreColor(item.avgScore) }}>{item.avgScore}</span>
+                            <span style={{ fontSize: 14, fontWeight: 700, color: getScoreColor(item.companyScore) }}>{item.companyScore}</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <span style={{ fontSize: 10, color: '#64748b' }}>{item.category}</span>
@@ -460,7 +471,7 @@ export default function CapabilityAnalysisPage() {
                     {filteredCategories.flatMap(cat =>
                       cat.items.map(item => {
                         const sd = questionScores[item.id];
-                        const avg = sd?.avgScore ?? 0;
+                        const avg = sd?.companyScore ?? 0;
                         const cnt = sd?.ratingCount ?? 0;
                         const level = avg >= 4.5 ? 5 : avg >= 3.5 ? 4 : avg >= 2.5 ? 3 : avg >= 1.5 ? 2 : avg > 0 ? 1 : 0;
                         const isExpanded = expandedRows.has(item.id);

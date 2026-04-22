@@ -3,7 +3,7 @@
 import { RATING_DESCRIPTIONS } from '@/lib/types';
 
 interface QuestionScoreDetail {
-  avgScore: number;
+  companyScore: number;
   ratingCount: number;
   distribution: Record<number, number>;
   employees: { name: string; department: string; score: number }[];
@@ -107,16 +107,16 @@ export function CapabilityDetailPanel({
               }}>
                 <div style={{
                   width: 56, height: 56, borderRadius: '50%',
-                  background: `linear-gradient(135deg, ${getScoreColor(scores.avgScore)}, ${getScoreColor(scores.avgScore)}99)`,
+                  background: `linear-gradient(135deg, ${getScoreColor(scores.companyScore)}, ${getScoreColor(scores.companyScore)}99)`,
                   display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                   color: '#fff', flexShrink: 0,
                 }}>
-                  <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1 }}>{scores.avgScore}</span>
+                  <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1 }}>{scores.companyScore}</span>
                   <span style={{ fontSize: 9, opacity: 0.8 }}>满分5</span>
                 </div>
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: getScoreColor(scores.avgScore) }}>
-                    {scores.avgScore >= 4.5 ? '专家级' : scores.avgScore >= 3.5 ? '熟练级' : scores.avgScore >= 2.5 ? '应用级' : scores.avgScore >= 1.5 ? '了解级' : '未知'}
+                  <div style={{ fontSize: 14, fontWeight: 600, color: getScoreColor(scores.companyScore) }}>
+                    {scores.companyScore >= 4.5 ? '专家级' : scores.companyScore >= 3.5 ? '熟练级' : scores.companyScore >= 2.5 ? '应用级' : scores.companyScore >= 1.5 ? '了解级' : '未知'}
                   </div>
                   <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>共 {scores.ratingCount} 人评分</div>
                 </div>
