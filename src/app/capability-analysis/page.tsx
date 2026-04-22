@@ -654,7 +654,7 @@ function CapabilityAnalysisContent() {
                           const theme = MAJOR_THEMES[major];
                           const majorAvg = items.reduce((s, p) => s + p.score, 0) / items.length;
                           return (
-                            <div key={major} style={{ marginBottom: 12 }}>
+                            <div key={`person-${selectedPerson}-${major}`} style={{ marginBottom: 12 }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: theme?.primary || '#667eea' }} />
                                 <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{major}</span>
