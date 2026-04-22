@@ -14,7 +14,11 @@ interface SunburstChild {
   value?: number;
   questionId?: string;
   companyScore?: number;
+  expertScore?: number;
+  vendorScore?: number;
   ratingCount?: number;
+  expertRatingCount?: number;
+  vendorRatingCount?: number;
   children?: SunburstChild[];
 }
 
@@ -32,9 +36,15 @@ interface Category { name: string; order: number; majorCategory: string; items: 
 
 interface QuestionScoreDetail {
   companyScore: number;
+  expertScore: number;
+  vendorScore: number;
   ratingCount: number;
+  expertRatingCount: number;
+  vendorRatingCount: number;
   distribution: Record<number, number>;
   employees: { name: string; department: string; score: number }[];
+  experts: { name: string; organization: string | null; score: number }[];
+  vendors: { company_name: string; score: number }[];
 }
 
 interface DashboardData {
@@ -80,7 +90,7 @@ const TABS: { key: TabKey; label: string; icon: string; hidden?: boolean }[] = [
 ];
 
 // === 单大类旭日图配置 ===
-function getSingleMajorSunburstOption(chart: SunburstChart): Record<string, unknown> {
+function getSingleMajorSunburstOption(chart: SunburstChart, dataSources: { employee: boolean; vendor: boolean; expert: boolean }): Record<string, unknown> {
   const theme = MAJOR_THEMES[chart.name];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
   // 技术服务项目多用130%，规划/运维项目少用80%
@@ -111,7 +121,12 @@ function getSingleMajorSunburstOption(chart: SunburstChart): Record<string, unkn
       formatter: (params: { name: string; data: SunburstChild }) => {
         const d = params.data;
         if (d.companyScore !== undefined) {
-          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.companyScore)};font-weight:700">${d.companyScore > 0 ? d.companyScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
+          const parts = [`<b>${params.name}</b>`];
+          parts.push(`<span style="color:${getScoreColor(d.companyScore)};font-weight:700">${d.companyScore > 0 ? d.companyScore : '—'}</span> (最高分)`);
+          if (dataSources.employee && (d.ratingCount || 0) > 0) parts.push(`员工: ${d.ratingCount}人`);
+          if (dataSources.expert && (d.expertRatingCount || 0) > 0) parts.push(`专家: ${d.expertRatingCount}人`);
+          if (dataSources.vendor && (d.vendorRatingCount || 0) > 0) parts.push(`供应商: ${d.vendorRatingCount}人`);
+          return parts.join('<br/>');
         }
         return `<b>${params.name}</b>`;
       },
@@ -171,6 +186,8 @@ function CapabilityAnalysisContent() {
   const [personSearch, setPersonSearch] = useState('');
   // 展开的行（按能力查看时展示人员详情）
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  // 数据源多选
+  const [dataSources, setDataSources] = useState<{ employee: boolean; vendor: boolean; expert: boolean }>({ employee: true, vendor: false, expert: false });
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -217,6 +234,56 @@ function CapabilityAnalysisContent() {
     return result;
   }, [data, selectedPerson]);
 
+  // 叠加后的旭日图数据
+  const overlayedCharts = useMemo(() => {
+    if (!data) return [];
+    return data.sunburstCharts.map(chart => {
+      function overlayChild(child: SunburstChild): SunburstChild {
+        if (child.questionId) {
+          const scores: number[] = [];
+          if (dataSources.employee && child.companyScore) scores.push(child.companyScore);
+          if (dataSources.expert && child.expertScore) scores.push(child.expertScore);
+          if (dataSources.vendor && child.vendorScore) scores.push(child.vendorScore);
+          const overlayedScore = scores.length > 0 ? Math.max(...scores) : 0;
+          return { ...child, companyScore: overlayedScore };
+        }
+        if (child.children) {
+          return { ...child, children: child.children.map(overlayChild) };
+        }
+        return child;
+      }
+      const newChildren = chart.children.map(overlayChild);
+      const allScores: number[] = [];
+      function collectScores(children: SunburstChild[]) {
+        for (const c of children) {
+          if (c.questionId && c.companyScore && c.companyScore > 0) allScores.push(c.companyScore);
+          if (c.children) collectScores(c.children);
+        }
+      }
+      collectScores(newChildren);
+      return {
+        ...chart,
+        children: newChildren,
+        companyScore: allScores.length > 0 ? Math.round((allScores.reduce((s, v) => s + v, 0) / allScores.length) * 10) / 10 : 0,
+      };
+    });
+  }, [data, dataSources]);
+
+  // 叠加后的 questionScores（用于缺口分析、评分表等）
+  const overlayedQuestionScores = useMemo(() => {
+    if (!data) return {};
+    const result: Record<string, { companyScore: number; expertScore: number; vendorScore: number; ratingCount: number; expertRatingCount: number; vendorRatingCount: number; distribution: Record<number, number>; employees: { name: string; department: string; score: number }[]; experts: { name: string; organization: string | null; score: number }[]; vendors: { company_name: string; score: number }[] }> = {};
+    for (const [qId, sd] of Object.entries(data.questionScores)) {
+      const scores: number[] = [];
+      if (dataSources.employee && sd.companyScore > 0) scores.push(sd.companyScore);
+      if (dataSources.expert && sd.expertScore > 0) scores.push(sd.expertScore);
+      if (dataSources.vendor && sd.vendorScore > 0) scores.push(sd.vendorScore);
+      const overlayedScore = scores.length > 0 ? Math.max(...scores) : 0;
+      result[qId] = { ...sd, companyScore: overlayedScore };
+    }
+    return result;
+  }, [data, dataSources]);
+
   // 人员搜索过滤
   const filteredPersons = useMemo(() => {
     if (!personSearch) return allPersons;
@@ -241,7 +308,9 @@ function CapabilityAnalysisContent() {
 
   if (!data) return <div style={{ padding: 40, color: '#f87171' }}>加载失败</div>;
 
-  const { sunburstCharts, categories, questionScores, overview } = data;
+  const { categories, overview } = data;
+  const sunburstCharts = overlayedCharts;
+  const questionScores = overlayedQuestionScores;
 
   // 当前选中的旭日图数据
   const currentChart = sunburstCharts.find(c => c.name === selectedMajor) || sunburstCharts[0];
@@ -251,14 +320,15 @@ function CapabilityAnalysisContent() {
     ? categories.filter(c => c.majorCategory === selectedMajor)
     : categories;
 
-  // 缺口统计
+  // 缺口统计（基于叠加后的分数）
   const gapItems: { questionId: string; title: string; category: string; majorCategory: string; companyScore: number; count: number }[] = [];
   const uncoveredItems: { questionId: string; title: string; category: string; majorCategory: string }[] = [];
   for (const cat of filteredCategories) {
     for (const item of cat.items) {
       const sd = questionScores[item.id];
-      if (sd && sd.ratingCount > 0) {
-        if (sd.companyScore < 3) gapItems.push({ questionId: item.id, title: item.title, category: cat.name, majorCategory: cat.majorCategory, companyScore: sd.companyScore, count: sd.ratingCount });
+      const totalCount = (sd?.ratingCount || 0) + (sd?.expertRatingCount || 0) + (sd?.vendorRatingCount || 0);
+      if (sd && sd.companyScore > 0) {
+        if (sd.companyScore < 3) gapItems.push({ questionId: item.id, title: item.title, category: cat.name, majorCategory: cat.majorCategory, companyScore: sd.companyScore, count: totalCount });
       } else {
         uncoveredItems.push({ questionId: item.id, title: item.title, category: cat.name, majorCategory: cat.majorCategory });
       }
@@ -343,6 +413,30 @@ function CapabilityAnalysisContent() {
             })}
           </div>
 
+          {/* 数据源选择 */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 12 }}>
+            <span style={{ fontSize: 11, color: '#64748b', fontWeight: 500 }}>数据源</span>
+            {([
+              { key: 'employee' as const, label: '自有员工', color: '#22d3ee' },
+              { key: 'vendor' as const, label: '供应商', color: '#fb923c' },
+              { key: 'expert' as const, label: '外部专家', color: '#a78bfa' },
+            ]).map(ds => (
+              <label key={ds.key} style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', userSelect: 'none' }}>
+                <input
+                  type="checkbox"
+                  checked={dataSources[ds.key]}
+                  onChange={e => {
+                    const next = { ...dataSources, [ds.key]: e.target.checked };
+                    if (!next.employee && !next.vendor && !next.expert) return;
+                    setDataSources(next);
+                  }}
+                  style={{ accentColor: ds.color, width: 13, height: 13 }}
+                />
+                <span style={{ fontSize: 12, color: dataSources[ds.key] ? ds.color : '#64748b', fontWeight: dataSources[ds.key] ? 600 : 400, transition: 'all 0.15s' }}>{ds.label}</span>
+              </label>
+            ))}
+          </div>
+
           {/* 旭日图 + 缺口分析 */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
             {/* 单大类旭日图 */}
@@ -358,7 +452,7 @@ function CapabilityAnalysisContent() {
                 </div>
               </div>
               <ReactECharts
-                option={getSingleMajorSunburstOption(currentChart)}
+                option={getSingleMajorSunburstOption(currentChart, dataSources)}
                 style={{ height: '380px' }}
                 opts={{ renderer: 'canvas' }}
               />

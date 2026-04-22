@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import ReactECharts from 'echarts-for-react';
 import { request } from '@/lib/api';
@@ -13,7 +13,11 @@ interface SunburstChild {
   value?: number;
   questionId?: string;
   companyScore?: number;
+  expertScore?: number;
+  vendorScore?: number;
   ratingCount?: number;
+  expertRatingCount?: number;
+  vendorRatingCount?: number;
   children?: SunburstChild[];
 }
 
@@ -28,9 +32,15 @@ interface SunburstChart {
 
 interface QuestionScoreDetail {
   companyScore: number;
+  expertScore: number;
+  vendorScore: number;
   ratingCount: number;
+  expertRatingCount: number;
+  vendorRatingCount: number;
   distribution: Record<number, number>;
   employees: { name: string; department: string; score: number }[];
+  experts: { name: string; organization: string | null; score: number }[];
+  vendors: { company_name: string; score: number }[];
 }
 
 interface CategoryItem { id: string; title: string; concept: string; hasRating: boolean; questionOrder: number; }
@@ -73,7 +83,7 @@ function getScoreColor(score: number, alpha = 1): string {
 }
 
 // === 大旭日图配置（技术服务 - 灰色正方形框内，直径=80%边长） ===
-function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
+function getLargeSunburstOption(chart: SunburstChart, dataSources: { employee: boolean; vendor: boolean; expert: boolean }): Record<string, unknown> {
   const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
 
@@ -102,7 +112,12 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
       formatter: (params: { name: string; data: SunburstChild }) => {
         const d = params.data;
         if (d.companyScore !== undefined) {
-          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.companyScore)};font-weight:700">${d.companyScore > 0 ? d.companyScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
+          const parts = [`<b>${params.name}</b>`];
+          parts.push(`<span style="color:${getScoreColor(d.companyScore)};font-weight:700">${d.companyScore > 0 ? d.companyScore : '—'}</span> (最高分)`);
+          if (dataSources.employee && (d.ratingCount || 0) > 0) parts.push(`员工: ${d.ratingCount}人`);
+          if (dataSources.expert && (d.expertRatingCount || 0) > 0) parts.push(`专家: ${d.expertRatingCount}人`);
+          if (dataSources.vendor && (d.vendorRatingCount || 0) > 0) parts.push(`供应商: ${d.vendorRatingCount}人`);
+          return parts.join('<br/>');
         }
         return `<b>${params.name}</b>`;
       },
@@ -138,7 +153,7 @@ function getLargeSunburstOption(chart: SunburstChart): Record<string, unknown> {
 }
 
 // === 小旭日图配置（规划/运营） ===
-function getSmallSunburstOption(chart: SunburstChart): Record<string, unknown> {
+function getSmallSunburstOption(chart: SunburstChart, dataSources: { employee: boolean; vendor: boolean; expert: boolean }): Record<string, unknown> {
   const theme = MAJOR_THEMES[chart.name] || MAJOR_THEMES['技术服务'];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
 
@@ -165,7 +180,12 @@ function getSmallSunburstOption(chart: SunburstChart): Record<string, unknown> {
       formatter: (params: { name: string; data: SunburstChild }) => {
         const d = params.data;
         if (d.companyScore !== undefined) {
-          return `<b>${params.name}</b><br/>最高分: <span style="color:${getScoreColor(d.companyScore)};font-weight:700">${d.companyScore > 0 ? d.companyScore : '—'}</span><br/>人数: ${d.ratingCount || 0}`;
+          const parts = [`<b>${params.name}</b>`];
+          parts.push(`<span style="color:${getScoreColor(d.companyScore)};font-weight:700">${d.companyScore > 0 ? d.companyScore : '—'}</span> (最高分)`);
+          if (dataSources.employee && (d.ratingCount || 0) > 0) parts.push(`员工: ${d.ratingCount}人`);
+          if (dataSources.expert && (d.expertRatingCount || 0) > 0) parts.push(`专家: ${d.expertRatingCount}人`);
+          if (dataSources.vendor && (d.vendorRatingCount || 0) > 0) parts.push(`供应商: ${d.vendorRatingCount}人`);
+          return parts.join('<br/>');
         }
         return `<b>${params.name}</b>`;
       },
@@ -219,6 +239,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
+  const [dataSources, setDataSources] = useState<{ employee: boolean; vendor: boolean; expert: boolean }>({ employee: true, vendor: false, expert: false });
   const router = useRouter();
 
   const loadDashboard = useCallback(async () => {
@@ -253,6 +274,44 @@ export default function DashboardPage() {
     }
   }, [router]);
 
+  // 计算叠加后的旭日图数据（根据选中的数据源取最高分）
+  const overlayedCharts = useMemo(() => {
+    if (!data) return [];
+    return data.sunburstCharts.map(chart => {
+      function overlayChild(child: SunburstChild): SunburstChild {
+        if (child.questionId) {
+          // 叶子节点：根据选中数据源取最高分
+          const scores: number[] = [];
+          if (dataSources.employee && child.companyScore) scores.push(child.companyScore);
+          if (dataSources.expert && child.expertScore) scores.push(child.expertScore);
+          if (dataSources.vendor && child.vendorScore) scores.push(child.vendorScore);
+          const overlayedScore = scores.length > 0 ? Math.max(...scores) : 0;
+          return { ...child, companyScore: overlayedScore };
+        }
+        // 非叶子节点：递归
+        if (child.children) {
+          return { ...child, children: child.children.map(overlayChild) };
+        }
+        return child;
+      }
+      const newChildren = chart.children.map(overlayChild);
+      // 重算大类均分
+      const allScores: number[] = [];
+      function collectScores(children: SunburstChild[]) {
+        for (const c of children) {
+          if (c.questionId && c.companyScore && c.companyScore > 0) allScores.push(c.companyScore);
+          if (c.children) collectScores(c.children);
+        }
+      }
+      collectScores(newChildren);
+      return {
+        ...chart,
+        children: newChildren,
+        companyScore: allScores.length > 0 ? Math.round((allScores.reduce((s, v) => s + v, 0) / allScores.length) * 10) / 10 : 0,
+      };
+    });
+  }, [data, dataSources]);
+
   if (loading) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#94a3b8' }}>加载中...</div>;
   if (!authenticated) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: '#64748b' }}>请先登录...</div>;
   if (error || !data) return (
@@ -262,12 +321,12 @@ export default function DashboardPage() {
     </div>
   );
 
-  const { overview, sunburstCharts, questionScores, categories, recentActivity } = data;
+  const { overview, questionScores, categories, recentActivity } = data;
 
-  // 分类取出
-  const planningChart = sunburstCharts.find(c => c.name === '规划设计咨询');
-  const techChart = sunburstCharts.find(c => c.name === '技术服务');
-  const opsChart = sunburstCharts.find(c => c.name === '运营运维服务');
+  // 分类取出（使用叠加后的数据）
+  const planningChart = overlayedCharts.find(c => c.name === '规划设计咨询');
+  const techChart = overlayedCharts.find(c => c.name === '技术服务');
+  const opsChart = overlayedCharts.find(c => c.name === '运营运维服务');
 
   return (
     <div style={{
@@ -281,8 +340,8 @@ export default function DashboardPage() {
         {([
           { label: '能力项总数', value: String(overview.totalCapabilities), icon: '◈', color: '#667eea', ring: false, rv: 0, rc: '', sub: '' },
           { label: '已调研员工', value: String(overview.totalInterviewed), sub: `/30 ${overview.employeeCompletionRate}%`, ring: true, rv: overview.employeeCompletionRate, rc: '#22d3ee' },
-          { label: '已调研供应商', value: '0', sub: '', ring: true, rv: 0, rc: '#fb923c' },
-          { label: '已调研外部专家', value: '0', sub: '', ring: true, rv: 0, rc: '#a78bfa' },
+          { label: '已入库供应商', value: String(overview.supplierCount), sub: '', ring: true, rv: overview.supplierCount > 0 ? 100 : 0, rc: '#fb923c' },
+          { label: '已入库专家', value: String(overview.expertCount), sub: '', ring: true, rv: overview.expertCount > 0 ? 100 : 0, rc: '#a78bfa' },
         ] as const).map((item, i) => (
           <div key={i} style={{
             flex: 1, background: 'rgba(30,41,59,0.8)', borderRadius: 8, padding: '8px 12px',
@@ -306,6 +365,31 @@ export default function DashboardPage() {
         ))}
       </div>
 
+      {/* ===== 数据源选择 ===== */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 8, padding: '0 2px' }}>
+        <span style={{ fontSize: 10, color: '#64748b', fontWeight: 500 }}>数据源</span>
+        {([
+          { key: 'employee' as const, label: '自有员工', color: '#22d3ee' },
+          { key: 'vendor' as const, label: '供应商', color: '#fb923c' },
+          { key: 'expert' as const, label: '外部专家', color: '#a78bfa' },
+        ]).map(ds => (
+          <label key={ds.key} style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', userSelect: 'none' }}>
+            <input
+              type="checkbox"
+              checked={dataSources[ds.key]}
+              onChange={e => {
+                const next = { ...dataSources, [ds.key]: e.target.checked };
+                // 至少保留一个数据源
+                if (!next.employee && !next.vendor && !next.expert) return;
+                setDataSources(next);
+              }}
+              style={{ accentColor: ds.color, width: 13, height: 13 }}
+            />
+            <span style={{ fontSize: 11, color: dataSources[ds.key] ? ds.color : '#64748b', fontWeight: dataSources[ds.key] ? 600 : 400, transition: 'all 0.15s' }}>{ds.label}</span>
+          </label>
+        ))}
+      </div>
+
       {/* ===== 主区域：左(规划+运营) + 中(技术服务正方形大轮子) + 右(信息面板+知识库预留) ===== */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 12, height: 'calc(100vh - 140px)', minHeight: 500 }}>
         
@@ -326,7 +410,7 @@ export default function DashboardPage() {
                 <span style={{ fontSize: 10, fontWeight: 700, color: planningChart.companyScore > 0 ? getScoreColor(planningChart.companyScore) : '#64748b' }}>{planningChart.companyScore > 0 ? planningChart.companyScore : '—'}</span>
               </div>
               <div style={{ flex: 1 }}>
-                <ReactECharts option={getSmallSunburstOption(planningChart)} style={{ height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
+                <ReactECharts option={getSmallSunburstOption(planningChart, dataSources)} style={{ height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
               </div>
             </div>
           )}
@@ -345,7 +429,7 @@ export default function DashboardPage() {
                 <span style={{ fontSize: 10, fontWeight: 700, color: opsChart.companyScore > 0 ? getScoreColor(opsChart.companyScore) : '#64748b' }}>{opsChart.companyScore > 0 ? opsChart.companyScore : '—'}</span>
               </div>
               <div style={{ flex: 1 }}>
-                <ReactECharts option={getSmallSunburstOption(opsChart)} style={{ height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
+                <ReactECharts option={getSmallSunburstOption(opsChart, dataSources)} style={{ height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
               </div>
             </div>
           )}
@@ -361,7 +445,7 @@ export default function DashboardPage() {
           }}>
             {/* ECharts绝对定位铺满整个灰色框 */}
             <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-              <ReactECharts option={getLargeSunburstOption(techChart)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
+              <ReactECharts option={getLargeSunburstOption(techChart, dataSources)} style={{ width: '100%', height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
             </div>
             {/* 标题浮层：渐变半透明背景，浮在图表上方 */}
             <div style={{ position: 'relative', zIndex: 10, padding: '10px 14px 8px', background: 'linear-gradient(180deg, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0.5) 70%, transparent 100%)' }}>

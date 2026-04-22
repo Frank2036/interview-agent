@@ -1,32 +1,22 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { RATING_DESCRIPTIONS } from '@/lib/types';
-import { request } from '@/lib/api';
 
 interface QuestionScoreDetail {
   companyScore: number;
+  expertScore: number;
+  vendorScore: number;
   ratingCount: number;
+  expertRatingCount: number;
+  vendorRatingCount: number;
   distribution: Record<number, number>;
   employees: { name: string; department: string; score: number }[];
+  experts: { name: string; organization: string | null; score: number }[];
+  vendors: { company_name: string; score: number }[];
 }
 
 interface CategoryItem { id: string; title: string; concept: string; hasRating: boolean; questionOrder: number; }
 interface Category { name: string; order: number; majorCategory: string; items: CategoryItem[]; }
-
-interface RelatedExpert {
-  id: string;
-  name: string;
-  organization: string | null;
-  title: string | null;
-  score: number;
-}
-
-interface RelatedVendor {
-  id: string;
-  company_name: string;
-  score: number;
-}
 
 interface CapabilityDetailPanelProps {
   questionId: string | null;
@@ -50,60 +40,9 @@ export function CapabilityDetailPanel({
   categories,
   onClose,
 }: CapabilityDetailPanelProps) {
-  const [relatedExperts, setRelatedExperts] = useState<RelatedExpert[]>([]);
-  const [relatedVendors, setRelatedVendors] = useState<RelatedVendor[]>([]);
-
-  // 当 questionId 变化时，获取关联的专家和供应商
-  useEffect(() => {
-    if (!questionId) {
-      setRelatedExperts([]);
-      setRelatedVendors([]);
-      return;
-    }
-    async function fetchRelated() {
-      const qId = questionId; // 闭包内引用，确保非null
-      if (!qId) return;
-      try {
-        const [expRes, venRes] = await Promise.all([
-          request<Array<Record<string, unknown>>>('/experts'),
-          request<Array<Record<string, unknown>>>('/vendors'),
-        ]);
-        if (expRes.success && expRes.data) {
-          const filtered = expRes.data
-            .filter(e => {
-              const ratings = e.ratings as Record<string, number> | undefined;
-              return ratings && ratings[qId] !== undefined;
-            })
-            .map(e => ({
-              id: e.id as string,
-              name: e.name as string,
-              organization: (e.organization as string | null) || null,
-              title: (e.title as string | null) || null,
-              score: (e.ratings as Record<string, number>)[qId],
-            }))
-            .sort((a, b) => b.score - a.score);
-          setRelatedExperts(filtered);
-        }
-        if (venRes.success && venRes.data) {
-          const filtered = venRes.data
-            .filter(v => {
-              const ratings = v.ratings as Record<string, number> | undefined;
-              return ratings && ratings[qId] !== undefined;
-            })
-            .map(v => ({
-              id: v.id as string,
-              company_name: v.company_name as string,
-              score: (v.ratings as Record<string, number>)[qId],
-            }))
-            .sort((a, b) => b.score - a.score);
-          setRelatedVendors(filtered);
-        }
-      } catch {
-        // 静默失败
-      }
-    }
-    fetchRelated();
-  }, [questionId]);
+  // 直接从 scores 中获取关联的专家和供应商
+  const relatedExperts = scores?.experts || [];
+  const relatedVendors = scores?.vendors || [];
 
   if (!questionId) return null;
 
@@ -169,7 +108,7 @@ export function CapabilityDetailPanel({
             </div>
           )}
 
-          {scores && scores.ratingCount > 0 ? (
+          {scores && scores.companyScore > 0 ? (
             <>
               {/* 评分概览 */}
               <div style={{
@@ -189,7 +128,13 @@ export function CapabilityDetailPanel({
                   <div style={{ fontSize: 14, fontWeight: 600, color: getScoreColor(scores.companyScore) }}>
                     {scores.companyScore >= 4.5 ? '专家级' : scores.companyScore >= 3.5 ? '熟练级' : scores.companyScore >= 2.5 ? '应用级' : scores.companyScore >= 1.5 ? '了解级' : '未知'}
                   </div>
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>共 {scores.ratingCount} 人评分</div>
+                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                    {[
+                      scores.ratingCount > 0 ? `${scores.ratingCount}名员工` : '',
+                      (scores.expertRatingCount || 0) > 0 ? `${scores.expertRatingCount}名专家` : '',
+                      (scores.vendorRatingCount || 0) > 0 ? `${scores.vendorRatingCount}家供应商` : '',
+                    ].filter(Boolean).join(' · ')}
+                  </div>
                 </div>
               </div>
 
@@ -255,8 +200,8 @@ export function CapabilityDetailPanel({
                     🎓 外部专家 ({relatedExperts.length})
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {relatedExperts.map(exp => (
-                      <div key={exp.id} style={{
+                    {relatedExperts.sort((a, b) => b.score - a.score).map((exp, i) => (
+                      <div key={`expert-${i}`} style={{
                         display: 'flex', alignItems: 'center', gap: 10,
                         padding: '6px 10px', borderRadius: 6, background: 'rgba(15,23,42,0.5)',
                       }}>
@@ -269,7 +214,7 @@ export function CapabilityDetailPanel({
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 12, fontWeight: 500, color: '#e2e8f0' }}>{exp.name}</div>
                           <div style={{ fontSize: 10, color: '#64748b' }}>
-                            {exp.organization || '—'}{exp.title ? ` · ${exp.title}` : ''}
+                            {exp.organization || '—'}
                           </div>
                         </div>
                         <span style={{ fontSize: 13, fontWeight: 700, color: getScoreColor(exp.score), flexShrink: 0 }}>{exp.score}</span>
@@ -286,8 +231,8 @@ export function CapabilityDetailPanel({
                     🏢 供应商 ({relatedVendors.length})
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {relatedVendors.map(ven => (
-                      <div key={ven.id} style={{
+                    {relatedVendors.sort((a, b) => b.score - a.score).map((ven, i) => (
+                      <div key={`vendor-${i}`} style={{
                         display: 'flex', alignItems: 'center', gap: 10,
                         padding: '6px 10px', borderRadius: 6, background: 'rgba(15,23,42,0.5)',
                       }}>

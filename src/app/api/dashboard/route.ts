@@ -71,7 +71,7 @@ export async function GET() {
   try {
     const client = getSupabaseClient();
 
-    const [questionsResult, recordsResult] = await Promise.all([
+    const [questionsResult, recordsResult, expertsResult, vendorsResult] = await Promise.all([
       client
         .from('interview_questions')
         .select('id, category, section, category_order, question_order, title, concept, has_rating')
@@ -82,13 +82,23 @@ export async function GET() {
         .select('id, employee_name, department, position, answers, score_table_md, status, interview_date, created_at')
         .eq('status', 'completed')
         .order('created_at', { ascending: false }),
+      client
+        .from('experts')
+        .select('id, name, organization, ratings'),
+      client
+        .from('vendors')
+        .select('id, company_name, ratings'),
     ]);
 
     if (questionsResult.error) throw new Error(`查询问题失败: ${questionsResult.error.message}`);
     if (recordsResult.error) throw new Error(`查询记录失败: ${recordsResult.error.message}`);
+    if (expertsResult.error) throw new Error(`查询专家失败: ${expertsResult.error.message}`);
+    if (vendorsResult.error) throw new Error(`查询供应商失败: ${vendorsResult.error.message}`);
 
     const allQuestions = questionsResult.data || [];
     const records = recordsResult.data || [];
+    const experts = expertsResult.data || [];
+    const vendors = vendorsResult.data || [];
     const questions = allQuestions.filter(q => !EXCLUDED_CATEGORIES.includes(q.category));
 
     // 构建 title → questionId 映射（用于 score_table_md 回退）
@@ -132,6 +142,34 @@ export async function GET() {
       }
     }
 
+    // === 计算各能力项专家评分 ===
+    const expertScoreMap = new Map<string, { ratings: number[]; experts: { name: string; organization: string | null; score: number }[] }>();
+    for (const expert of experts) {
+      if (!expert.ratings || typeof expert.ratings !== 'object') continue;
+      for (const [qId, score] of Object.entries(expert.ratings)) {
+        if (typeof score === 'number' && score >= 1 && score <= 5) {
+          if (!expertScoreMap.has(qId)) expertScoreMap.set(qId, { ratings: [], experts: [] });
+          const entry = expertScoreMap.get(qId)!;
+          entry.ratings.push(score);
+          entry.experts.push({ name: expert.name, organization: expert.organization, score });
+        }
+      }
+    }
+
+    // === 计算各能力项供应商评分 ===
+    const vendorScoreMap = new Map<string, { ratings: number[]; vendors: { company_name: string; score: number }[] }>();
+    for (const vendor of vendors) {
+      if (!vendor.ratings || typeof vendor.ratings !== 'object') continue;
+      for (const [qId, score] of Object.entries(vendor.ratings)) {
+        if (typeof score === 'number' && score >= 1 && score <= 5) {
+          if (!vendorScoreMap.has(qId)) vendorScoreMap.set(qId, { ratings: [], vendors: [] });
+          const entry = vendorScoreMap.get(qId)!;
+          entry.ratings.push(score);
+          entry.vendors.push({ company_name: vendor.company_name, score });
+        }
+      }
+    }
+
     // === 构建三大类数据 ===
     const majorGroups = new Map<string, {
       name: string; order: number;
@@ -159,6 +197,16 @@ export async function GET() {
       if (!scoreData || scoreData.ratings.length === 0) return 0;
       return Math.max(...scoreData.ratings);
     }
+    // 辅助：获取专家最高分
+    function getExpertMaxScore(qId: string): number {
+      const sd = expertScoreMap.get(qId);
+      return sd && sd.ratings.length > 0 ? Math.max(...sd.ratings) : 0;
+    }
+    // 辅助：获取供应商最高分
+    function getVendorMaxScore(qId: string): number {
+      const sd = vendorScoreMap.get(qId);
+      return sd && sd.ratings.length > 0 ? Math.max(...sd.ratings) : 0;
+    }
 
     // === 三个独立的旭日图数据 ===
     const sunburstCharts = sortedMajors.map(major => {
@@ -170,7 +218,7 @@ export async function GET() {
         children = subCats[0].items.map(item => {
           const scoreData = questionScoreMap.get(item.id);
           const maxScore = getMaxScore(scoreData);
-          return { name: item.title, value: 1, questionId: item.id, companyScore: maxScore, ratingCount: scoreData?.ratings.length || 0 };
+          return { name: item.title, value: 1, questionId: item.id, companyScore: maxScore, expertScore: getExpertMaxScore(item.id), vendorScore: getVendorMaxScore(item.id), ratingCount: scoreData?.ratings.length || 0, expertRatingCount: expertScoreMap.get(item.id)?.ratings.length || 0, vendorRatingCount: vendorScoreMap.get(item.id)?.ratings.length || 0 };
         });
       } else {
         children = subCats.map(sub => ({
@@ -178,7 +226,7 @@ export async function GET() {
           children: sub.items.map(item => {
             const scoreData = questionScoreMap.get(item.id);
             const maxScore = getMaxScore(scoreData);
-            return { name: item.title, value: 1, questionId: item.id, companyScore: maxScore, ratingCount: scoreData?.ratings.length || 0 };
+            return { name: item.title, value: 1, questionId: item.id, companyScore: maxScore, expertScore: getExpertMaxScore(item.id), vendorScore: getVendorMaxScore(item.id), ratingCount: scoreData?.ratings.length || 0, expertRatingCount: expertScoreMap.get(item.id)?.ratings.length || 0, vendorRatingCount: vendorScoreMap.get(item.id)?.ratings.length || 0 };
           }),
         }));
       }
@@ -255,19 +303,40 @@ export async function GET() {
     }));
 
     // 各问题评分详情（保留所有员工评分，供能力分析页使用）
-    const questionScores: Record<string, { companyScore: number; ratingCount: number; distribution: Record<number, number>; employees: { name: string; department: string; score: number }[] }> = {};
+    const questionScores: Record<string, { companyScore: number; expertScore: number; vendorScore: number; ratingCount: number; expertRatingCount: number; vendorRatingCount: number; distribution: Record<number, number>; employees: { name: string; department: string; score: number }[]; experts: { name: string; organization: string | null; score: number }[]; vendors: { company_name: string; score: number }[] }> = {};
     for (const cat of categories) {
       for (const item of cat.items) {
         const scoreData = questionScoreMap.get(item.id);
+        const expertData = expertScoreMap.get(item.id);
+        const vendorData = vendorScoreMap.get(item.id);
         const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
         if (scoreData) {
           for (const r of scoreData.ratings) distribution[r] = (distribution[r] || 0) + 1;
           questionScores[item.id] = {
             companyScore: getMaxScore(scoreData),
-            ratingCount: scoreData.ratings.length, distribution, employees: scoreData.employees,
+            expertScore: getExpertMaxScore(item.id),
+            vendorScore: getVendorMaxScore(item.id),
+            ratingCount: scoreData.ratings.length,
+            expertRatingCount: expertData?.ratings.length || 0,
+            vendorRatingCount: vendorData?.ratings.length || 0,
+            distribution,
+            employees: scoreData.employees,
+            experts: expertData?.experts || [],
+            vendors: vendorData?.vendors || [],
           };
         } else {
-          questionScores[item.id] = { companyScore: 0, ratingCount: 0, distribution, employees: [] };
+          questionScores[item.id] = {
+            companyScore: 0,
+            expertScore: getExpertMaxScore(item.id),
+            vendorScore: getVendorMaxScore(item.id),
+            ratingCount: 0,
+            expertRatingCount: expertData?.ratings.length || 0,
+            vendorRatingCount: vendorData?.ratings.length || 0,
+            distribution,
+            employees: [],
+            experts: expertData?.experts || [],
+            vendors: vendorData?.vendors || [],
+          };
         }
       }
     }
@@ -279,9 +348,9 @@ export async function GET() {
           totalCapabilities: questions.length,
           totalInterviewed,
           employeeCompletionRate,
-          supplierCount: 0,
+          supplierCount: vendors.length,
           supplierCompletionRate: null,
-          expertCount: 0,
+          expertCount: experts.length,
           expertCompletionRate: null,
           companyScore,
           gapCount: gapItems.length,
