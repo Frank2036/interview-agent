@@ -1,6 +1,8 @@
 'use client';
 
+import { useState, useEffect, useCallback } from 'react';
 import { RATING_DESCRIPTIONS } from '@/lib/types';
+import { request } from '@/lib/api';
 
 interface QuestionScoreDetail {
   companyScore: number;
@@ -43,6 +45,50 @@ export function CapabilityDetailPanel({
   // 直接从 scores 中获取关联的专家和供应商
   const relatedExperts = scores?.experts || [];
   const relatedVendors = scores?.vendors || [];
+
+  // 知识库相关状态
+  const [capabilityDesc, setCapabilityDesc] = useState<{
+    description: string; level_definitions: Record<string, string>; key_technologies: string; typical_cases: string;
+  } | null>(null);
+  const [relatedDocs, setRelatedDocs] = useState<Array<{
+    id: string; title: string; doc_type: string; updated_at: string;
+  }>>([]);
+  const [knowledgeLoading, setKnowledgeLoading] = useState(false);
+
+  // 获取能力说明和关联文档
+  const fetchKnowledge = useCallback(async (qId: string) => {
+    setKnowledgeLoading(true);
+    try {
+      const [descRes, docsRes] = await Promise.all([
+        request<Array<{ description: string; level_definitions: Record<string, string>; key_technologies: string; typical_cases: string }>>(`/capability-descriptions?question_id=${qId}`),
+        request<Array<{ id: string; title: string; doc_type: string; updated_at: string }>>(`/knowledge-docs?capability_id=${qId}`),
+      ]);
+      if (descRes.success && descRes.data && descRes.data.length > 0) {
+        setCapabilityDesc(descRes.data[0]);
+      } else {
+        setCapabilityDesc(null);
+      }
+      if (docsRes.success && docsRes.data) {
+        setRelatedDocs(docsRes.data);
+      } else {
+        setRelatedDocs([]);
+      }
+    } catch {
+      setCapabilityDesc(null);
+      setRelatedDocs([]);
+    } finally {
+      setKnowledgeLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (questionId) {
+      fetchKnowledge(questionId);
+    } else {
+      setCapabilityDesc(null);
+      setRelatedDocs([]);
+    }
+  }, [questionId, fetchKnowledge]);
 
   if (!questionId) return null;
 
@@ -251,6 +297,90 @@ export function CapabilityDetailPanel({
                   </div>
                 </div>
               )}
+
+              {/* 知识库：能力说明 + 关联文档 */}
+              <div style={{ marginTop: 20, borderTop: '1px solid rgba(148,163,184,0.12)', paddingTop: 16 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  📚 知识库
+                </div>
+                {knowledgeLoading ? (
+                  <div style={{ fontSize: 11, color: '#64748b', textAlign: 'center', padding: '12px 0' }}>加载中...</div>
+                ) : (
+                  <>
+                    {/* 能力说明 */}
+                    {capabilityDesc ? (
+                      <div style={{
+                        background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.12)',
+                        borderRadius: 8, padding: '10px 12px', marginBottom: 10,
+                      }}>
+                        <div style={{ fontSize: 11, fontWeight: 600, color: '#60a5fa', marginBottom: 4 }}>能力说明</div>
+                        <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6, marginBottom: 8 }}>{capabilityDesc.description}</div>
+                        {capabilityDesc.key_technologies && (
+                          <div style={{ marginBottom: 6 }}>
+                            <span style={{ fontSize: 10, color: '#64748b', marginRight: 4 }}>关键技术:</span>
+                            {capabilityDesc.key_technologies.split(/[,，、]/).filter(Boolean).map((tech, i) => (
+                              <span key={i} style={{
+                                display: 'inline-block', fontSize: 10, color: '#93c5fd',
+                                background: 'rgba(59,130,246,0.1)', borderRadius: 4,
+                                padding: '1px 6px', marginRight: 4, marginBottom: 2,
+                              }}>{tech.trim()}</span>
+                            ))}
+                          </div>
+                        )}
+                        {capabilityDesc.level_definitions && Object.keys(capabilityDesc.level_definitions).length > 0 && (
+                          <div>
+                            <div style={{ fontSize: 10, color: '#64748b', marginBottom: 3 }}>评分等级:</div>
+                            {[5, 4, 3, 2, 1].map(level => {
+                              const def = capabilityDesc.level_definitions[String(level)];
+                              if (!def) return null;
+                              return (
+                                <div key={level} style={{ display: 'flex', gap: 6, marginBottom: 2 }}>
+                                  <span style={{ fontSize: 10, fontWeight: 700, color: getScoreColor(level), width: 12, flexShrink: 0 }}>{level}</span>
+                                  <span style={{ fontSize: 10, color: '#94a3b8' }}>{def}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div style={{
+                        background: 'rgba(148,163,184,0.04)', border: '1px dashed rgba(148,163,184,0.15)',
+                        borderRadius: 8, padding: '10px 12px', marginBottom: 10, textAlign: 'center',
+                      }}>
+                        <div style={{ fontSize: 11, color: '#64748b' }}>暂无能力说明</div>
+                        <a href={`/knowledge?view=description-edit&qid=${questionId}`} style={{ fontSize: 10, color: '#60a5fa', textDecoration: 'none' }}>前往编辑 →</a>
+                      </div>
+                    )}
+                    {/* 关联文档 */}
+                    {relatedDocs.length > 0 ? (
+                      <div>
+                        <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>关联文档 ({relatedDocs.length})</div>
+                        {relatedDocs.slice(0, 5).map(doc => (
+                          <a key={doc.id} href={`/knowledge?view=doc-view&docId=${doc.id}`}
+                            style={{
+                              display: 'flex', alignItems: 'center', gap: 8,
+                              padding: '6px 10px', borderRadius: 6, background: 'rgba(15,23,42,0.5)',
+                              textDecoration: 'none', marginBottom: 4,
+                            }}>
+                            <span style={{ fontSize: 13 }}>{doc.doc_type === 'wiki' ? '📝' : doc.doc_type === 'link' ? '🔗' : doc.doc_type === 'extracted' ? '📄' : '📁'}</span>
+                            <span style={{ flex: 1, fontSize: 12, color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</span>
+                          </a>
+                        ))}
+                        {relatedDocs.length > 5 && (
+                          <a href={`/knowledge?capability_id=${questionId}`} style={{ fontSize: 10, color: '#60a5fa', textDecoration: 'none', display: 'block', textAlign: 'center', marginTop: 4 }}>
+                            查看全部 {relatedDocs.length} 篇 →
+                          </a>
+                        )}
+                      </div>
+                    ) : (
+                      <div style={{ textAlign: 'center', padding: '8px 0' }}>
+                        <span style={{ fontSize: 11, color: '#64748b' }}>暂无关联文档</span>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             </>
           ) : (
             <div style={{ textAlign: 'center', padding: '40px 0', color: '#64748b' }}>
@@ -259,6 +389,50 @@ export function CapabilityDetailPanel({
               <div style={{ fontSize: 11, marginTop: 4 }}>完成员工访谈后即可查看</div>
             </div>
           )}
+
+          {/* 知识库区域 - 无评分时也展示 */}
+          {!scores || scores.companyScore === 0 ? (
+            <div style={{ marginTop: 20, borderTop: '1px solid rgba(148,163,184,0.12)', paddingTop: 16 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+                📚 知识库
+              </div>
+              {knowledgeLoading ? (
+                <div style={{ fontSize: 11, color: '#64748b', textAlign: 'center', padding: '12px 0' }}>加载中...</div>
+              ) : (
+                <>
+                  {capabilityDesc ? (
+                    <div style={{
+                      background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.12)',
+                      borderRadius: 8, padding: '10px 12px', marginBottom: 10,
+                    }}>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#60a5fa', marginBottom: 4 }}>能力说明</div>
+                      <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6, marginBottom: 8 }}>{capabilityDesc.description}</div>
+                      {capabilityDesc.key_technologies && (
+                        <div>
+                          <span style={{ fontSize: 10, color: '#64748b', marginRight: 4 }}>关键技术:</span>
+                          {capabilityDesc.key_technologies.split(/[,，、]/).filter(Boolean).map((tech, i) => (
+                            <span key={i} style={{
+                              display: 'inline-block', fontSize: 10, color: '#93c5fd',
+                              background: 'rgba(59,130,246,0.1)', borderRadius: 4,
+                              padding: '1px 6px', marginRight: 4, marginBottom: 2,
+                            }}>{tech.trim()}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div style={{
+                      background: 'rgba(148,163,184,0.04)', border: '1px dashed rgba(148,163,184,0.15)',
+                      borderRadius: 8, padding: '10px 12px', textAlign: 'center',
+                    }}>
+                      <div style={{ fontSize: 11, color: '#64748b' }}>暂无能力说明</div>
+                      <a href={`/knowledge?view=description-edit&qid=${questionId}`} style={{ fontSize: 10, color: '#60a5fa', textDecoration: 'none' }}>前往编辑 →</a>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          ) : null}
         </div>
       </div>
     </>
