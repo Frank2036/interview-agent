@@ -25,7 +25,7 @@ function getScoreColor(score: number): string {
   if (score <= 2.5) return '#f97316';
   if (score <= 3.5) return '#eab308';
   if (score <= 4.5) return '#22c55e';
-  return '#10b981';
+  return '#06b6d4';
 }
 
 export function CapabilityDetailPanel({

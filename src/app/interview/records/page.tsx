@@ -84,8 +84,8 @@ function parseScoreTable(md: string): { groups: ScoreGroup[]; note: string } {
 }
 
 function getScoreColor(score: number): string {
-  if (score >= 4) return '#27ae60';
-  if (score >= 3) return '#2ecc71';
+  if (score >= 4) return '#22c55e';
+  if (score >= 3) return '#06b6d4';
   if (score >= 2) return '#f39c12';
   if (score >= 1) return '#e67e22';
   return '#ccc';

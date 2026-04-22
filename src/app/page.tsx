@@ -69,7 +69,7 @@ function getScoreColor(score: number, alpha = 1): string {
   if (score <= 2.5) return `rgba(249,115,22,${alpha})`;
   if (score <= 3.5) return `rgba(234,179,8,${alpha})`;
   if (score <= 4.5) return `rgba(34,197,94,${alpha})`;
-  return `rgba(16,185,129,${alpha})`;
+  return `rgba(6,182,212,${alpha})`;
 }
 
 // === 大旭日图配置（技术服务 - 灰色正方形框内，直径=80%边长） ===
@@ -384,7 +384,7 @@ export default function DashboardPage() {
                 { score: 2, label: '了解级', color: '#f97316' },
                 { score: 3, label: '应用级', color: '#eab308' },
                 { score: 4, label: '熟练级', color: '#22c55e' },
-                { score: 5, label: '专家级', color: '#10b981' },
+                { score: 5, label: '专家级', color: '#06b6d4' },
               ].map(item => (
                 <div key={item.score} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                   <span style={{ width: 8, height: 8, borderRadius: 2, background: item.color, flexShrink: 0 }} />

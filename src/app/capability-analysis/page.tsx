@@ -57,7 +57,7 @@ function getScoreColor(score: number, alpha = 1): string {
   if (score <= 2.5) return `rgba(249,115,22,${alpha})`;
   if (score <= 3.5) return `rgba(234,179,8,${alpha})`;
   if (score <= 4.5) return `rgba(34,197,94,${alpha})`;
-  return `rgba(16,185,129,${alpha})`;
+  return `rgba(6,182,212,${alpha})`;
 }
 
 const SCORE_LABELS: Record<number, string> = { 5: '专家级', 4: '熟练级', 3: '应用级', 2: '了解级', 1: '未知' };
