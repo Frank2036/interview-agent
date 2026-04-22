@@ -100,7 +100,12 @@ export function PortalNav() {
         alignItems: 'center',
         gap: '4px',
       }}>
-        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginRight: 4, letterSpacing: '1px' }}>核心功能</span>
+        <span style={{
+          fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.55)',
+          marginRight: 6, paddingLeft: 8,
+          borderLeft: '2px solid rgba(167,139,250,0.6)',
+          letterSpacing: '0.5px',
+        }}>核心功能</span>
         {NAV_ITEMS.map(item => {
           const active = isActive(item);
 
@@ -153,7 +158,12 @@ export function PortalNav() {
         alignItems: 'center',
         gap: '2px',
       }}>
-        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginRight: 4, letterSpacing: '1px' }}>常用工具</span>
+        <span style={{
+          fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.45)',
+          marginRight: 6, paddingLeft: 8,
+          borderLeft: '2px solid rgba(148,163,184,0.4)',
+          letterSpacing: '0.5px',
+        }}>常用工具</span>
         {TOOL_ITEMS.map(item => {
           const active = !item.comingSoon && isActive(item);
 
