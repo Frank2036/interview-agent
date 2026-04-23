@@ -243,6 +243,7 @@ export default function DashboardPage() {
   const [knowledgeStats, setKnowledgeStats] = useState<{
     totalDocs: number; describedCapabilities: number; coveredCapabilities: number;
     categoryCounts: Record<string, number>;
+    capabilityDocCounts: Record<string, number>;
     categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>>;
   } | null>(null);
   const router = useRouter();
@@ -261,6 +262,7 @@ export default function DashboardPage() {
       const res = await request<{
         totalDocs: number; describedCapabilities: number; coveredCapabilities: number;
         categoryCounts: Record<string, number>;
+        capabilityDocCounts: Record<string, number>;
         categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>>;
       }>('/knowledge-stats');
       if (res.success && res.data) setKnowledgeStats(res.data);

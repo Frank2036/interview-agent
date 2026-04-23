@@ -57,6 +57,7 @@ interface KnowledgeStats {
   coveredCapabilities: number;
   describedCapabilities: number;
   categoryCounts: Record<string, number>;
+  capabilityDocCounts: Record<string, number>;
   categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>>;
 }
 
@@ -403,7 +404,7 @@ export default function KnowledgePage() {
                     </div>
                     {cat.items.map(item => {
                       const hasDesc = !!descriptions[item.id];
-                      const capDocCount = docs.filter(d => d.linked_capabilities?.includes(item.id)).length;
+                      const capDocCount = stats?.capabilityDocCounts?.[item.id] || 0;
                       const isActive = selectedCapabilityId === item.id;
                       return (
                         <div
@@ -466,15 +467,15 @@ export default function KnowledgePage() {
             </div>
           )}
 
-          {/* ---- 浏览模式：按知识分类展示最近文档 ---- */}
+          {/* ---- 浏览模式：2x2 知识分类网格 ---- */}
           {viewMode === 'browse' && !searchKeyword && !filterCategory && stats && (
-            <div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, height: 'calc(100vh - 220px)', minHeight: 400 }}>
               {Object.entries(KNOWLEDGE_CATEGORIES).map(([catKey, catInfo]) => {
                 const catDocs = stats.categoryRecentDocs?.[catKey] || [];
                 const catCount = stats.categoryCounts?.[catKey] || 0;
                 return (
-                  <div key={catKey} style={{ marginBottom: 16 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <div key={catKey} style={{ background: '#1e293b', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid #334155' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexShrink: 0 }}>
                       <span style={{ fontSize: 13, fontWeight: 600, color: catInfo.color, display: 'flex', alignItems: 'center', gap: 6 }}>
                         {catInfo.icon} {catInfo.label}
                         {catCount > 0 && <span style={{ fontSize: 10, color: '#64748b', fontWeight: 400 }}>({catCount})</span>}
@@ -485,24 +486,28 @@ export default function KnowledgePage() {
                         >更多 →</span>
                       )}
                     </div>
-                    {catDocs.length > 0 ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        {catDocs.map(rd => (
-                          <div key={rd.id} style={{ padding: '8px 12px', borderRadius: 6, background: '#1e293b', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}
-                            onClick={async () => {
-                              const res = await request<KnowledgeDoc>(`/knowledge-docs/${rd.id}`);
-                              if (res.success && res.data) { setSelectedDoc(res.data); setViewMode('doc-view'); }
-                            }}
-                          >
-                            <span style={{ fontSize: 14 }}>{docTypeIcon(rd.doc_type)}</span>
-                            <span style={{ fontSize: 12, color: '#e2e8f0', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rd.title}</span>
-                            <span style={{ fontSize: 10, color: '#64748b', flexShrink: 0 }}>{new Date(rd.updated_at).toLocaleDateString()}</span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div style={{ fontSize: 11, color: '#475569', padding: '8px 0', fontStyle: 'italic' }}>暂无{catInfo.label}</div>
-                    )}
+                    <div style={{ flex: 1, overflowY: 'auto' }}>
+                      {catDocs.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          {catDocs.map(rd => (
+                            <div key={rd.id} style={{ padding: '7px 10px', borderRadius: 6, background: '#0f172a', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, border: '1px solid transparent', transition: 'border-color 0.15s' }}
+                              onMouseEnter={e => (e.currentTarget.style.borderColor = '#334155')}
+                              onMouseLeave={e => (e.currentTarget.style.borderColor = 'transparent')}
+                              onClick={async () => {
+                                const res = await request<KnowledgeDoc>(`/knowledge-docs/${rd.id}`);
+                                if (res.success && res.data) { setSelectedDoc(res.data); setViewMode('doc-view'); }
+                              }}
+                            >
+                              <span style={{ fontSize: 13 }}>{docTypeIcon(rd.doc_type)}</span>
+                              <span style={{ fontSize: 11, color: '#e2e8f0', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rd.title}</span>
+                              <span style={{ fontSize: 9, color: '#64748b', flexShrink: 0 }}>{new Date(rd.updated_at).toLocaleDateString()}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 11, color: '#475569', padding: '12px 0', fontStyle: 'italic', textAlign: 'center' }}>暂无{catInfo.label}</div>
+                      )}
+                    </div>
                   </div>
                 );
               })}

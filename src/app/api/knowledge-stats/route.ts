@@ -21,6 +21,8 @@ export async function GET() {
     const coveredCapabilities = new Set<string>();
     // 按知识分类统计
     const categoryCounts: Record<string, number> = { methodology: 0, case: 0, standard: 0, reference: 0 };
+    // 每个能力项的文档计数
+    const capabilityDocCounts: Record<string, number> = {};
     // 按知识分类分组获取最近文档
     const categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>> = {
       methodology: [], case: [], standard: [], reference: [],
@@ -30,6 +32,7 @@ export async function GET() {
       if (doc.linked_capabilities && Array.isArray(doc.linked_capabilities)) {
         for (const capId of doc.linked_capabilities) {
           coveredCapabilities.add(capId);
+          capabilityDocCounts[capId] = (capabilityDocCounts[capId] || 0) + 1;
         }
       }
       const cat = doc.knowledge_category || 'reference';
@@ -66,6 +69,7 @@ export async function GET() {
         coveredCapabilities: coveredCapabilities.size,
         describedCapabilities: describedCapabilities || 0,
         categoryCounts,
+        capabilityDocCounts,
         categoryRecentDocs,
       },
     });
