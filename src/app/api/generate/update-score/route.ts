@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
 // 更新打分表可能耗时较长
 export const maxDuration = 300;
@@ -283,6 +284,9 @@ ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须�
 
           if (updateError) {
             console.error('[UpdateScore] 保存失败:', updateError.message);
+          } else {
+            // 数据已变更，清除 dashboard 缓存
+            clearCache(CACHE_KEYS.DASHBOARD);
           }
 
           safeEnqueue(encoder.encode(sseData({

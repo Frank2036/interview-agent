@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { LLMClient, ASRClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { writeFile, readFile, unlink } from 'fs/promises';
@@ -486,6 +487,9 @@ ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须�
 
           if (updateError) {
             console.error('[Generate] 保存失败:', updateError.message);
+          } else {
+            // 数据已变更，清除 dashboard 缓存
+            clearCache(CACHE_KEYS.DASHBOARD);
           }
 
           // 发送完成信号

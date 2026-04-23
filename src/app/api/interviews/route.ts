@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
 // 搜索关键词最大长度
 const MAX_SEARCH_LENGTH = 128;
@@ -90,6 +91,8 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) throw new Error(`创建访谈记录失败: ${error.message}`);
+
+    clearCache(CACHE_KEYS.DASHBOARD);
 
     return NextResponse.json({ success: true, data });
   } catch (error) {

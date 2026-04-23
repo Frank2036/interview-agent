@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
 // UUID 格式校验
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -69,6 +70,8 @@ export async function PUT(
       .single();
 
     if (error) throw new Error(`更新失败: ${error.message}`);
+
+    clearCache(CACHE_KEYS.DASHBOARD);
 
     return NextResponse.json({ success: true, data });
   } catch (error) {
@@ -142,6 +145,8 @@ export async function DELETE(
       .single();
 
     if (error) throw new Error(`删除失败: ${error.message}`);
+
+    clearCache(CACHE_KEYS.DASHBOARD);
 
     return NextResponse.json({ success: true, data });
   } catch (error) {

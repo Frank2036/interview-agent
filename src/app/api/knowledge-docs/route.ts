@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
 /** GET /api/knowledge-docs — 获取知识文档列表 */
 export async function GET(request: NextRequest) {
@@ -74,6 +75,8 @@ export async function POST(request: NextRequest) {
 
     const { data, error } = await client.from('knowledge_docs').insert(insertData).select().single();
     if (error) throw new Error(`创建失败: ${error.message}`);
+
+    clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
 
     return NextResponse.json({ success: true, data });
   } catch (error) {

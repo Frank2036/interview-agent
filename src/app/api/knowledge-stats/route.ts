@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { getCache, setCache, CACHE_KEYS } from '@/lib/cache';
 
 /** GET /api/knowledge-stats — 知识库统计信息 */
 export async function GET() {
+  // 尝试读取缓存
+  const cached = getCache(CACHE_KEYS.KNOWLEDGE_STATS);
+  if (cached) {
+    return NextResponse.json(cached);
+  }
+
   try {
     const client = getSupabaseClient();
 
@@ -61,7 +68,7 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({
+    const responseData = {
       success: true,
       data: {
         totalDocs: totalDocs || 0,
@@ -72,7 +79,12 @@ export async function GET() {
         capabilityDocCounts,
         categoryRecentDocs,
       },
-    });
+    };
+
+    // 写入缓存（5分钟）
+    setCache(CACHE_KEYS.KNOWLEDGE_STATS, responseData);
+
+    return NextResponse.json(responseData);
   } catch (error) {
     console.error('获取知识库统计失败:', error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
 /**
  * POST /api/admin/seed-capabilities
@@ -182,6 +183,10 @@ export async function POST(request: NextRequest) {
       total: CAPABILITY_SEEDS.length,
       errors: errors.length > 0 ? errors : undefined,
     });
+
+    // 清除所有缓存，确保首页刷新能看到新数据
+    clearCache(CACHE_KEYS.DASHBOARD);
+    clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
   } catch (error) {
     console.error('初始化能力说明失败:', error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });

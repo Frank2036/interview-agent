@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
 /** GET /api/capability-descriptions — 获取能力说明列表 */
 export async function GET(request: NextRequest) {
@@ -55,6 +56,8 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) throw new Error(`保存失败: ${error.message}`);
+
+    clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
 
     return NextResponse.json({ success: true, data });
   } catch (error) {

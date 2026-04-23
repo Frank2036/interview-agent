@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { getCache, setCache, CACHE_KEYS } from '@/lib/cache';
 
 // 排除的能力维度（非技术能力评估项）
 const EXCLUDED_CATEGORIES = ['工作背景与职责', '其他'];
@@ -68,6 +69,12 @@ function parseScoreTableMd(md: string): Map<string, number> {
 
 // GET /api/dashboard
 export async function GET() {
+  // 尝试读取缓存
+  const cached = getCache(CACHE_KEYS.DASHBOARD);
+  if (cached) {
+    return NextResponse.json(cached);
+  }
+
   try {
     const client = getSupabaseClient();
 
@@ -341,7 +348,7 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({
+    const responseData = {
       success: true,
       data: {
         overview: {
@@ -362,7 +369,12 @@ export async function GET() {
         recentActivity,
         questionScores,
       },
-    });
+    };
+
+    // 写入缓存（5分钟）
+    setCache(CACHE_KEYS.DASHBOARD, responseData);
+
+    return NextResponse.json(responseData);
   } catch (error) {
     console.error('获取仪表盘数据失败:', error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });

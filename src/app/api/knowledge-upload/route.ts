@@ -4,6 +4,7 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from 'next/server';
 import { uploadFile } from '@/lib/storage';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
 /** 文件类型对应的正确MIME类型（用于修正浏览器传递的通用MIME） */
 const CORRECT_MIME_TYPES: Record<string, string> = {
@@ -120,6 +121,8 @@ export async function POST(request: NextRequest) {
     }).select().single();
 
     if (error) throw new Error(`创建文档记录失败: ${error.message}`);
+
+    clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
 
     return NextResponse.json({
       success: true,

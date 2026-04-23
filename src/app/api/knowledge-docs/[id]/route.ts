@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { getSignedUrl, deleteFile } from '@/lib/storage';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -54,6 +55,8 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     const { data, error } = await client.from('knowledge_docs').update(updateData).eq('id', id).select().single();
     if (error) throw new Error(`更新失败: ${error.message}`);
 
+    clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
+
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('更新知识文档失败:', error);
@@ -78,6 +81,8 @@ export async function DELETE(_request: NextRequest, { params }: RouteContext) {
     if (doc?.file_storage_path) {
       await deleteFile('knowledge-files', doc.file_storage_path).catch(() => {});
     }
+
+    clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
 
     return NextResponse.json({ success: true });
   } catch (error) {
