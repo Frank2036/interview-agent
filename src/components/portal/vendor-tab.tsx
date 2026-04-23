@@ -96,20 +96,29 @@ export function VendorTab({ categories }: { categories: Category[] }) {
   }
 
   async function handleSave() {
-    if (!form.company_name.trim()) return;
+    if (!form.company_name.trim()) {
+      alert('请填写供应商名称');
+      return;
+    }
     setSaving(true);
     const payload = { ...form, ratings: selectedRatings, tags };
 
-    if (editingVendor) {
-      const res = await request<Vendor>(`/vendors/${editingVendor.id}`, {
-        method: 'PUT', body: JSON.stringify(payload),
-      });
-      if (res.success) { setShowForm(false); loadVendors(); }
-    } else {
-      const res = await request<Vendor>('/vendors', {
-        method: 'POST', body: JSON.stringify(payload),
-      });
-      if (res.success) { setShowForm(false); loadVendors(); }
+    try {
+      if (editingVendor) {
+        const res = await request<Vendor>(`/vendors/${editingVendor.id}`, {
+          method: 'PUT', body: JSON.stringify(payload),
+        });
+        if (res.success) { setShowForm(false); loadVendors(); }
+        else { alert(`保存失败: ${res.error || '未知错误'}`); }
+      } else {
+        const res = await request<Vendor>('/vendors', {
+          method: 'POST', body: JSON.stringify(payload),
+        });
+        if (res.success) { setShowForm(false); loadVendors(); }
+        else { alert(`保存失败: ${res.error || '未知错误'}`); }
+      }
+    } catch (err) {
+      alert(`保存异常: ${err instanceof Error ? err.message : '网络错误'}`);
     }
     setSaving(false);
   }

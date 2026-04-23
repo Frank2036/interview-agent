@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
       contact_phone: body.contact_phone?.trim() || null,
       contact_email: body.contact_email?.trim() || null,
       ratings: body.ratings || {},
-      tags: body.tags || [],
+      tags: Array.isArray(body.tags) ? body.tags : (typeof body.tags === 'string' ? [body.tags] : []),
       cases: body.cases?.trim() || null,
       description: body.description?.trim() || null,
       security_level: body.security_level || 'internal',

@@ -29,17 +29,26 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.contact_phone !== undefined) updateData.contact_phone = body.contact_phone?.trim() || null;
     if (body.contact_email !== undefined) updateData.contact_email = body.contact_email?.trim() || null;
     if (body.ratings !== undefined) updateData.ratings = body.ratings;
-    if (body.tags !== undefined) updateData.tags = body.tags;
+    // 确保 tags 是数组格式，Supabase varchar[] 需要原生数组
+    if (body.tags !== undefined) {
+      updateData.tags = Array.isArray(body.tags) ? body.tags : (typeof body.tags === 'string' ? [body.tags] : []);
+    }
     if (body.cases !== undefined) updateData.cases = body.cases?.trim() || null;
     if (body.description !== undefined) updateData.description = body.description?.trim() || null;
     if (body.security_level !== undefined) updateData.security_level = body.security_level;
 
-    const { data, error } = await client.from('vendors').update(updateData).eq('id', id).select().single();
-    if (error) throw new Error(`更新失败: ${error.message}`);
+    console.info(`[Vendors] PUT id=${id} | fields: ${Object.keys(updateData).join(',')} | tags: ${JSON.stringify(updateData.tags)}`);
 
+    const { data, error } = await client.from('vendors').update(updateData).eq('id', id).select().single();
+    if (error) {
+      console.error(`[Vendors] PUT失败 id=${id} | error: ${error.message} | code: ${error.code}`);
+      throw new Error(`更新失败: ${error.message}`);
+    }
+
+    console.info(`[Vendors] PUT成功 id=${id} | company: ${data?.company_name}`);
     return NextResponse.json({ success: true, data });
   } catch (error) {
-    console.error('更新供应商失败:', error);
+    console.error('[Vendors] PUT异常:', error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });
   }
 }
