@@ -24,6 +24,8 @@ export function PortalNav() {
   const [adminOpen, setAdminOpen] = useState(false);
   const [backfilling, setBackfilling] = useState(false);
   const [backfillResult, setBackfillResult] = useState<string | null>(null);
+  const [seeding, setSeeding] = useState(false);
+  const [seedResult, setSeedResult] = useState<string | null>(null);
   const adminRef = useRef<HTMLDivElement>(null);
 
   // 点击外部关闭菜单
@@ -56,6 +58,28 @@ export function PortalNav() {
       setBackfillResult(`请求失败: ${(err as Error).message}`);
     } finally {
       setBackfilling(false);
+    }
+  }, []);
+
+  const handleSeedCapabilities = useCallback(async () => {
+    setSeeding(true);
+    setSeedResult(null);
+    try {
+      const token = localStorage.getItem('auth_token');
+      const res = await fetch('/api/admin/seed-capabilities', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSeedResult(data.message);
+      } else {
+        setSeedResult(`失败: ${data.error || '未知错误'}`);
+      }
+    } catch (err) {
+      setSeedResult(`请求失败: ${(err as Error).message}`);
+    } finally {
+      setSeeding(false);
     }
   }, []);
 
@@ -290,6 +314,35 @@ export function PortalNav() {
                       color: backfillResult.startsWith('完成') ? '#4ade80' : '#f87171',
                     }}>
                       {backfillResult}
+                    </div>
+                  )}
+
+                  <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
+                  <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>知识库初始化</div>
+                  <button
+                    onClick={handleSeedCapabilities}
+                    disabled={seeding}
+                    style={{
+                      width: '100%', padding: '8px 12px', borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.2)',
+                      background: seeding ? 'rgba(148,163,184,0.1)' : 'rgba(34,211,238,0.15)',
+                      color: seeding ? '#64748b' : '#a5f3fc',
+                      fontSize: 12, cursor: seeding ? 'not-allowed' : 'pointer',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {seeding ? '执行中...' : '初始化能力说明'}
+                  </button>
+                  <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
+                    写入43项能力说明（描述/关键技术/评分等级），已有数据会被更新
+                  </div>
+                  {seedResult && (
+                    <div style={{
+                      fontSize: 11, marginTop: 8, padding: '6px 8px', borderRadius: 4,
+                      background: seedResult.startsWith('初始化完成') ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+                      color: seedResult.startsWith('初始化完成') ? '#4ade80' : '#f87171',
+                    }}>
+                      {seedResult}
                     </div>
                   )}
                 </div>
