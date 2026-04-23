@@ -199,8 +199,15 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: '#e2e8f0' }}>{vendor.company_name}</div>
                       <div style={{ fontSize: 10, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {vendor.field || '—'}{vendor.qualification ? ` · ${vendor.qualification}` : ''}
+                        {vendor.field || ''}{vendor.qualification ? ` · ${vendor.qualification}` : ''}
                       </div>
+                      {vendor.tags && vendor.tags.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 3 }}>
+                          {vendor.tags.map((t: string) => (
+                            <span key={t} style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: 'rgba(251,191,36,0.1)', color: '#fbbf24' }}>{t}</span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <div style={{ fontSize: 10, color: '#94a3b8', flexShrink: 0 }}>{ratingCount}项擅长</div>
                   </div>
