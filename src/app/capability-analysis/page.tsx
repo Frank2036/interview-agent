@@ -137,17 +137,17 @@ function getSingleMajorSunburstOption(chart: SunburstChart, dataSources: { emplo
       radius: ['8%', maxR],
       center: ['50%', '50%'],
       sort: undefined,
-      emphasis: { focus: 'ancestor' },
+      emphasis: { disabled: true },
       levels: [
         {},
         {
           r0: '8%', r: hasTwoLevels ? maxR : midR,
-          label: { fontSize: 11, color: '#fff', fontWeight: 600 },
+          label: { fontSize: 8, color: '#fff', fontWeight: 500 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
           r0: midR, r: innerR,
-          label: { fontSize: 10, color: '#e2e8f0', fontWeight: 500 },
+          label: { fontSize: 7, color: '#e2e8f0', fontWeight: 400 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
