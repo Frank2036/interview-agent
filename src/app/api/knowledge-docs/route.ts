@@ -9,6 +9,7 @@ export async function GET(request: NextRequest) {
     const keyword = searchParams.get('keyword');
     const docType = searchParams.get('doc_type');
     const capabilityId = searchParams.get('capability_id');
+    const knowledgeCategory = searchParams.get('knowledge_category');
 
     let query = client
       .from('knowledge_docs')
@@ -23,6 +24,9 @@ export async function GET(request: NextRequest) {
     }
     if (capabilityId) {
       query = query.contains('linked_capabilities', [capabilityId]);
+    }
+    if (knowledgeCategory) {
+      query = query.eq('knowledge_category', knowledgeCategory);
     }
 
     const { data, error } = await query;
@@ -48,9 +52,13 @@ export async function POST(request: NextRequest) {
     const validDocTypes = ['wiki', 'extracted', 'link', 'file'];
     const docType = validDocTypes.includes(body.doc_type) ? body.doc_type : 'wiki';
 
+    const validCategories = ['methodology', 'case', 'standard', 'reference'];
+    const knowledgeCategory = validCategories.includes(body.knowledge_category) ? body.knowledge_category : 'reference';
+
     const insertData: Record<string, unknown> = {
       title: body.title.trim(),
       doc_type: docType,
+      knowledge_category: knowledgeCategory,
       content: body.content || '',
       external_url: body.external_url || null,
       platform: body.platform || null,

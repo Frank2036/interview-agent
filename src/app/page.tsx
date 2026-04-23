@@ -240,7 +240,11 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [dataSources, setDataSources] = useState<{ employee: boolean; vendor: boolean; expert: boolean }>({ employee: true, vendor: false, expert: false });
-  const [knowledgeStats, setKnowledgeStats] = useState<{ totalDocs: number; describedCapabilities: number; coveredCapabilities: number; recentDocs: Array<{ id: string; title: string; doc_type: string; updated_at: string }> } | null>(null);
+  const [knowledgeStats, setKnowledgeStats] = useState<{
+    totalDocs: number; describedCapabilities: number; coveredCapabilities: number;
+    categoryCounts: Record<string, number>;
+    categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>>;
+  } | null>(null);
   const router = useRouter();
 
   const loadDashboard = useCallback(async () => {
@@ -254,7 +258,11 @@ export default function DashboardPage() {
 
   const loadKnowledgeStats = useCallback(async () => {
     try {
-      const res = await request<{ totalDocs: number; describedCapabilities: number; coveredCapabilities: number; recentDocs: Array<{ id: string; title: string; doc_type: string; updated_at: string }> }>('/knowledge-stats');
+      const res = await request<{
+        totalDocs: number; describedCapabilities: number; coveredCapabilities: number;
+        categoryCounts: Record<string, number>;
+        categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>>;
+      }>('/knowledge-stats');
       if (res.success && res.data) setKnowledgeStats(res.data);
     } catch { /* 静默失败，不影响首页 */ }
   }, []);
@@ -515,14 +523,18 @@ export default function DashboardPage() {
                 <div style={{ fontSize: 9, color: '#64748b' }}>能力说明</div>
               </div>
             </div>
-            {knowledgeStats && knowledgeStats.recentDocs.length > 0 ? (
+            {knowledgeStats && Object.values(knowledgeStats.categoryRecentDocs).some(arr => arr.length > 0) ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                {knowledgeStats.recentDocs.slice(0, 3).map(doc => (
-                  <a key={doc.id} href={`/knowledge?view=doc-view&docId=${doc.id}`} style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}>
-                    <span style={{ fontSize: 10 }}>{doc.doc_type === 'wiki' ? '📝' : doc.doc_type === 'link' ? '🔗' : '📄'}</span>
-                    <span style={{ fontSize: 10, color: '#cbd5e1', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</span>
-                  </a>
-                ))}
+                {Object.entries(knowledgeStats.categoryRecentDocs)
+                  .flatMap(([cat, arr]) => arr.map(doc => ({ ...doc, _cat: cat })))
+                  .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+                  .slice(0, 5)
+                  .map(doc => (
+                    <a key={doc.id} href={`/knowledge?view=doc-view&docId=${doc.id}`} style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}>
+                      <span style={{ fontSize: 10 }}>{doc.doc_type === 'wiki' ? '📝' : doc.doc_type === 'link' ? '🔗' : '📄'}</span>
+                      <span style={{ fontSize: 10, color: '#cbd5e1', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</span>
+                    </a>
+                  ))}
               </div>
             ) : (
               <div style={{ fontSize: 10, color: '#475569', fontStyle: 'italic' }}>暂无文档，点击上方进入知识库</div>

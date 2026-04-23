@@ -15,15 +15,26 @@ export async function GET() {
     // 有知识文档覆盖的能力项数
     const { data: docs, error: e2 } = await client
       .from('knowledge_docs')
-      .select('linked_capabilities');
+      .select('linked_capabilities, knowledge_category');
     if (e2) throw e2;
 
     const coveredCapabilities = new Set<string>();
+    // 按知识分类统计
+    const categoryCounts: Record<string, number> = { methodology: 0, case: 0, standard: 0, reference: 0 };
+    // 按知识分类分组获取最近文档
+    const categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>> = {
+      methodology: [], case: [], standard: [], reference: [],
+    };
+
     for (const doc of (docs || [])) {
       if (doc.linked_capabilities && Array.isArray(doc.linked_capabilities)) {
         for (const capId of doc.linked_capabilities) {
           coveredCapabilities.add(capId);
         }
+      }
+      const cat = doc.knowledge_category || 'reference';
+      if (cat in categoryCounts) {
+        categoryCounts[cat]++;
       }
     }
 
@@ -33,13 +44,19 @@ export async function GET() {
       .select('*', { count: 'exact', head: true });
     if (e3) throw e3;
 
-    // 最近更新的5篇文档
-    const { data: recentDocs, error: e4 } = await client
+    // 获取全部文档（按更新时间倒序），用于按分类分组
+    const { data: allDocs, error: e5 } = await client
       .from('knowledge_docs')
-      .select('id, title, doc_type, updated_at')
-      .order('updated_at', { ascending: false })
-      .limit(5);
-    if (e4) throw e4;
+      .select('id, title, doc_type, knowledge_category, updated_at')
+      .order('updated_at', { ascending: false });
+    if (e5) throw e5;
+
+    for (const doc of (allDocs || [])) {
+      const cat = doc.knowledge_category || 'reference';
+      if (cat in categoryRecentDocs && categoryRecentDocs[cat].length < 20) {
+        categoryRecentDocs[cat].push(doc);
+      }
+    }
 
     return NextResponse.json({
       success: true,
@@ -48,7 +65,8 @@ export async function GET() {
         totalCapabilities: 43,
         coveredCapabilities: coveredCapabilities.size,
         describedCapabilities: describedCapabilities || 0,
-        recentDocs: recentDocs || [],
+        categoryCounts,
+        categoryRecentDocs,
       },
     });
   } catch (error) {

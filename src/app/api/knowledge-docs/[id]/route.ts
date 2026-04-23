@@ -46,6 +46,10 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     if (body.linked_capabilities !== undefined) updateData.linked_capabilities = body.linked_capabilities;
     if (body.tags !== undefined) updateData.tags = body.tags;
     if (body.security_level !== undefined) updateData.security_level = body.security_level;
+    if (body.knowledge_category !== undefined) {
+      const validCategories = ['methodology', 'case', 'standard', 'reference'];
+      updateData.knowledge_category = validCategories.includes(body.knowledge_category) ? body.knowledge_category : 'reference';
+    }
 
     const { data, error } = await client.from('knowledge_docs').update(updateData).eq('id', id).select().single();
     if (error) throw new Error(`更新失败: ${error.message}`);

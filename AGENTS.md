@@ -14,6 +14,7 @@
 |------|------|----------|
 | v1.3.0 | 2025-04-22 | 首页布局优化（评分等级图例下移、覆盖情况面板移除、右侧精简为知识速览+最新动态）；导航栏分区重构（核心功能+常用工具区分标识）；小旭日图点击跳转能力分析页；avgScore→companyScore语义重命名；隐藏供应商/专家空壳Tab；密级体系基础框架(security.ts)；文件上传服务封装(storage.ts)；middleware→proxy迁移；4级/5级评分颜色区分 |
 | v1.4.0 | 2025-04-22 | P2知识库升级：新增knowledge页面(Wiki编辑/外部链接/文件上传/能力说明编辑)；capability_descriptions+knowledge_docs数据表；5个API路由(capability-descriptions/knowledge-docs/knowledge-upload/knowledge-stats)；43项能力说明预填充；能力详情面板集成知识展示；首页知识速览面板接入真实统计 |
+| v1.4.1 | 2025-04-23 | 知识库增强：knowledge_category字段(工作方法/相关案例/政策标准/其他资料)；浏览模式按4分类展示；Markdown深色主题样式；.md文件MIME修正；扫描件PDF下载提示；关联能力项+知识分类必选校验 |
 | v1.2.0 | - | 定位升级为技术管理门户，首页三列布局，能力分析双维度 |
 | v1.1.0 | - | 基础调研工具，录音访谈，AI生成纪要和打分表 |
 | v1.0.0 | - | 初始版本 |

@@ -46,6 +46,7 @@ export async function POST(request: NextRequest) {
     const linkedCapabilitiesRaw = formData.get('linked_capabilities') as string | null;
     const securityLevel = formData.get('security_level') as string | null;
     const createdBy = formData.get('created_by') as string | null;
+    const knowledgeCategoryRaw = formData.get('knowledge_category') as string | null;
 
     if (!file) {
       return NextResponse.json({ success: false, error: '请选择文件' }, { status: 400 });
@@ -111,6 +112,7 @@ export async function POST(request: NextRequest) {
       linked_capabilities: linkedCapabilities,
       tags: [],
       security_level: securityLevel || 'internal',
+      knowledge_category: (() => { const valid = ['methodology', 'case', 'standard', 'reference']; return valid.includes(knowledgeCategoryRaw || '') ? knowledgeCategoryRaw : 'reference'; })(),
       created_by: createdBy,
     }).select().single();
 

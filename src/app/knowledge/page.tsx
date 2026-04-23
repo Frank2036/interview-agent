@@ -34,6 +34,7 @@ interface KnowledgeDoc {
   id: string;
   title: string;
   doc_type: 'wiki' | 'extracted' | 'link' | 'file';
+  knowledge_category: 'methodology' | 'case' | 'standard' | 'reference';
   content: string;
   external_url?: string;
   platform?: string;
@@ -55,10 +56,19 @@ interface KnowledgeStats {
   totalCapabilities: number;
   coveredCapabilities: number;
   describedCapabilities: number;
-  recentDocs: { id: string; title: string; doc_type: string; updated_at: string }[];
+  categoryCounts: Record<string, number>;
+  categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>>;
 }
 
 type ViewMode = 'browse' | 'capability' | 'doc-view' | 'doc-edit' | 'doc-create' | 'link-create' | 'file-upload' | 'description-edit';
+
+// 知识分类常量
+const KNOWLEDGE_CATEGORIES: Record<string, { label: string; icon: string; color: string }> = {
+  methodology: { label: '工作方法', icon: '🛠', color: '#22d3ee' },
+  case: { label: '相关案例', icon: '📋', color: '#f59e0b' },
+  standard: { label: '政策标准', icon: '📜', color: '#a78bfa' },
+  reference: { label: '其他资料', icon: '📁', color: '#94a3b8' },
+};
 
 export default function KnowledgePage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -80,6 +90,8 @@ export default function KnowledgePage() {
   const [editSecurityLevel, setEditSecurityLevel] = useState('internal');
   const [editTags, setEditTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
+  const [editKnowledgeCategory, setEditKnowledgeCategory] = useState<string>('reference');
+  const [filterCategory, setFilterCategory] = useState<string | null>(null);
   const [editExternalUrl, setEditExternalUrl] = useState('');
   const [editPlatform, setEditPlatform] = useState('other');
   const [editDescription, setEditDescription] = useState('');
@@ -151,6 +163,7 @@ export default function KnowledgePage() {
   const openCapability = (capId: string) => {
     setSelectedCapabilityId(capId);
     setViewMode('capability');
+    setFilterCategory(null);
     loadDocsForCapability(capId);
   };
 
@@ -165,6 +178,7 @@ export default function KnowledgePage() {
         linked_capabilities: editLinkedCapabilities,
         tags: editTags,
         security_level: editSecurityLevel,
+        knowledge_category: editKnowledgeCategory,
       };
       if (selectedDoc) {
         const res = await request<KnowledgeDoc>(`/knowledge-docs/${selectedDoc.id}`, {
@@ -195,6 +209,7 @@ export default function KnowledgePage() {
         linked_capabilities: editLinkedCapabilities,
         tags: editTags,
         security_level: editSecurityLevel,
+        knowledge_category: editKnowledgeCategory,
       };
       const res = await request<KnowledgeDoc>('/knowledge-docs', {
         method: 'POST', body: JSON.stringify(body),
@@ -214,6 +229,7 @@ export default function KnowledgePage() {
       fd.append('title', editTitle || uploadFile.name.replace(/\.[^.]+$/, ''));
       fd.append('linked_capabilities', JSON.stringify(editLinkedCapabilities));
       fd.append('security_level', editSecurityLevel);
+      fd.append('knowledge_category', editKnowledgeCategory);
       const res = await request<KnowledgeDoc>('/knowledge-upload', { method: 'POST', body: fd });
       if (res.success && selectedCapabilityId) loadDocsForCapability(selectedCapabilityId);
       setViewMode('capability');
@@ -257,6 +273,7 @@ export default function KnowledgePage() {
     setEditLinkedCapabilities(doc.linked_capabilities || []);
     setEditSecurityLevel(doc.security_level);
     setEditTags(doc.tags || []);
+    setEditKnowledgeCategory(doc.knowledge_category || 'reference');
     setViewMode('doc-edit');
   };
 
@@ -269,6 +286,7 @@ export default function KnowledgePage() {
     setEditSecurityLevel('internal');
     setEditTags([]);
     setTagInput('');
+    setEditKnowledgeCategory('reference');
     setViewMode('doc-create');
   };
 
@@ -280,6 +298,7 @@ export default function KnowledgePage() {
     setEditLinkedCapabilities(selectedCapabilityId ? [selectedCapabilityId] : []);
     setEditSecurityLevel('internal');
     setEditTags([]);
+    setEditKnowledgeCategory('reference');
     setViewMode('link-create');
   };
 
@@ -289,6 +308,7 @@ export default function KnowledgePage() {
     setUploadFile(null);
     setEditLinkedCapabilities(selectedCapabilityId ? [selectedCapabilityId] : []);
     setEditSecurityLevel('internal');
+    setEditKnowledgeCategory('reference');
     setViewMode('file-upload');
   };
 
@@ -379,11 +399,11 @@ export default function KnowledgePage() {
                 {cats.map(cat => (
                   <div key={cat.name}>
                     <div style={{ fontSize: 11, fontWeight: 600, color: '#cbd5e1', marginBottom: 3, marginTop: 6, paddingLeft: 4 }}>
-                      {cat.name} ({cat.items.length})
+                      {cat.name}
                     </div>
                     {cat.items.map(item => {
                       const hasDesc = !!descriptions[item.id];
-                      const capDocs = docs.filter(d => d.linked_capabilities?.includes(item.id));
+                      const capDocCount = docs.filter(d => d.linked_capabilities?.includes(item.id)).length;
                       const isActive = selectedCapabilityId === item.id;
                       return (
                         <div
@@ -399,6 +419,9 @@ export default function KnowledgePage() {
                             {hasDesc ? '📖' : '○'}
                           </span>
                           <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</span>
+                          {capDocCount > 0 && (
+                            <span style={{ fontSize: 9, color: '#22d3ee', fontWeight: 600, flexShrink: 0 }}>({capDocCount})</span>
+                          )}
                         </div>
                       );
                     })}
@@ -422,27 +445,72 @@ export default function KnowledgePage() {
             </div>
           )}
 
-          {/* ---- 浏览模式：最近更新 ---- */}
-          {viewMode === 'browse' && !searchKeyword && stats?.recentDocs && stats.recentDocs.length > 0 && (
+          {/* ---- 浏览模式：分类筛选 ---- */}
+          {viewMode === 'browse' && !searchKeyword && filterCategory && (
             <div>
-              <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 12 }}>最近更新</div>
-              {stats.recentDocs.map(rd => (
-                <div key={rd.id} style={{ padding: '8px 12px', borderRadius: 6, background: '#1e293b', marginBottom: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}
-                  onClick={async () => {
-                    const res = await request<KnowledgeDoc>(`/knowledge-docs/${rd.id}`);
-                    if (res.success && res.data) { setSelectedDoc(res.data); setViewMode('doc-view'); }
-                  }}
-                >
-                  <span style={{ fontSize: 14 }}>{docTypeIcon(rd.doc_type)}</span>
-                  <span style={{ fontSize: 12, color: '#e2e8f0', flex: 1 }}>{rd.title}</span>
-                  <span style={{ fontSize: 10, color: '#64748b' }}>{new Date(rd.updated_at).toLocaleDateString()}</span>
-                </div>
-              ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: KNOWLEDGE_CATEGORIES[filterCategory]?.color || '#94a3b8', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {KNOWLEDGE_CATEGORIES[filterCategory]?.icon} {KNOWLEDGE_CATEGORIES[filterCategory]?.label}
+                </span>
+                <span style={{ fontSize: 10, color: '#667eea', cursor: 'pointer', fontWeight: 500 }}
+                  onClick={() => setFilterCategory(null)}
+                >← 返回</span>
+              </div>
+              {docs.filter(d => (d.knowledge_category || 'reference') === filterCategory).length > 0 ? (
+                docs.filter(d => (d.knowledge_category || 'reference') === filterCategory).map(doc => (
+                  <DocCard key={doc.id} doc={doc} onClick={() => { setSelectedDoc(doc); setViewMode('doc-view'); }} onDelete={deleteDoc} />
+                ))
+              ) : (
+                <div style={{ fontSize: 12, color: '#475569', padding: '20px 0', textAlign: 'center' }}>暂无{KNOWLEDGE_CATEGORIES[filterCategory]?.label}</div>
+              )}
             </div>
           )}
 
-          {/* ---- 浏览模式：空白提示 ---- */}
-          {viewMode === 'browse' && !searchKeyword && (!stats?.recentDocs || stats.recentDocs.length === 0) && (
+          {/* ---- 浏览模式：按知识分类展示最近文档 ---- */}
+          {viewMode === 'browse' && !searchKeyword && !filterCategory && stats && (
+            <div>
+              {Object.entries(KNOWLEDGE_CATEGORIES).map(([catKey, catInfo]) => {
+                const catDocs = stats.categoryRecentDocs?.[catKey] || [];
+                const catCount = stats.categoryCounts?.[catKey] || 0;
+                return (
+                  <div key={catKey} style={{ marginBottom: 16 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: catInfo.color, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {catInfo.icon} {catInfo.label}
+                        {catCount > 0 && <span style={{ fontSize: 10, color: '#64748b', fontWeight: 400 }}>({catCount})</span>}
+                      </span>
+                      {catCount > 0 && (
+                        <span style={{ fontSize: 10, color: '#667eea', cursor: 'pointer', fontWeight: 500 }}
+                          onClick={() => { setFilterCategory(catKey); setSearchKeyword(''); }}
+                        >更多 →</span>
+                      )}
+                    </div>
+                    {catDocs.length > 0 ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        {catDocs.map(rd => (
+                          <div key={rd.id} style={{ padding: '8px 12px', borderRadius: 6, background: '#1e293b', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}
+                            onClick={async () => {
+                              const res = await request<KnowledgeDoc>(`/knowledge-docs/${rd.id}`);
+                              if (res.success && res.data) { setSelectedDoc(res.data); setViewMode('doc-view'); }
+                            }}
+                          >
+                            <span style={{ fontSize: 14 }}>{docTypeIcon(rd.doc_type)}</span>
+                            <span style={{ fontSize: 12, color: '#e2e8f0', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rd.title}</span>
+                            <span style={{ fontSize: 10, color: '#64748b', flexShrink: 0 }}>{new Date(rd.updated_at).toLocaleDateString()}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 11, color: '#475569', padding: '8px 0', fontStyle: 'italic' }}>暂无{catInfo.label}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* ---- 浏览模式：无任何文档时的空白提示 ---- */}
+          {viewMode === 'browse' && !searchKeyword && (!stats || stats.totalDocs === 0) && (
             <div style={{ textAlign: 'center', padding: '60px 20px', color: '#64748b' }}>
               <div style={{ fontSize: 32, marginBottom: 12 }}>📚</div>
               <div style={{ fontSize: 14 }}>从左侧选择能力项，查看和管理相关知识</div>
@@ -511,7 +579,7 @@ export default function KnowledgePage() {
                 )}
               </div>
 
-              {/* 关联文档列表 */}
+              {/* 关联文档列表（按知识分类分组） */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#cbd5e1' }}>关联文档 ({docs.length})</div>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -525,9 +593,20 @@ export default function KnowledgePage() {
                   暂无关联文档，点击上方按钮添加
                 </div>
               ) : (
-                docs.map(doc => (
-                  <DocCard key={doc.id} doc={doc} onClick={() => { setSelectedDoc(doc); setViewMode('doc-view'); }} onDelete={deleteDoc} onEdit={() => openEditDoc(doc)} onDownload={doc.file_storage_path ? () => downloadFile(doc) : undefined} />
-                ))
+                Object.entries(KNOWLEDGE_CATEGORIES).map(([catKey, catInfo]) => {
+                  const catDocs = docs.filter(d => (d.knowledge_category || 'reference') === catKey);
+                  if (catDocs.length === 0) return null;
+                  return (
+                    <div key={catKey} style={{ marginBottom: 8 }}>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: catInfo.color, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+                        {catInfo.icon} {catInfo.label} ({catDocs.length})
+                      </div>
+                      {catDocs.map(doc => (
+                        <DocCard key={doc.id} doc={doc} onClick={() => { setSelectedDoc(doc); setViewMode('doc-view'); }} onDelete={deleteDoc} onEdit={() => openEditDoc(doc)} onDownload={doc.file_storage_path ? () => downloadFile(doc) : undefined} />
+                      ))}
+                    </div>
+                  );
+                })
               )}
             </div>
           )}
@@ -645,11 +724,13 @@ export default function KnowledgePage() {
                   onTagsChange={setEditTags}
                   tagInput={tagInput}
                   onTagInputChange={setTagInput}
+                  knowledgeCategory={editKnowledgeCategory}
+                  onKnowledgeCategoryChange={setEditKnowledgeCategory}
                 />
                 {/* 操作按钮 */}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
                   <button onClick={() => selectedCapabilityId ? setViewMode('capability') : setViewMode('browse')} style={{ padding: '6px 16px', borderRadius: 6, border: '1px solid #334155', background: 'transparent', color: '#94a3b8', fontSize: 12, cursor: 'pointer' }}>取消</button>
-                  <button onClick={saveWiki} disabled={saving || !editTitle.trim()} style={{ padding: '6px 16px', borderRadius: 6, border: 'none', background: '#22d3ee', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.6 : 1 }}>
+                  <button onClick={saveWiki} disabled={saving || !editTitle.trim() || !editLinkedCapabilities.length || !editKnowledgeCategory} style={{ padding: '6px 16px', borderRadius: 6, border: 'none', background: '#22d3ee', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: saving ? 'wait' : 'pointer', opacity: saving || !editTitle.trim() || !editLinkedCapabilities.length || !editKnowledgeCategory ? 0.6 : 1 }}>
                     {saving ? '保存中...' : '保存'}
                   </button>
                 </div>
@@ -680,10 +761,11 @@ export default function KnowledgePage() {
                   categories={categories} linkedCapabilities={editLinkedCapabilities} onLinkedCapabilitiesChange={setEditLinkedCapabilities}
                   securityLevel={editSecurityLevel} onSecurityLevelChange={setEditSecurityLevel}
                   tags={editTags} onTagsChange={setEditTags} tagInput={tagInput} onTagInputChange={setTagInput}
+                  knowledgeCategory={editKnowledgeCategory} onKnowledgeCategoryChange={setEditKnowledgeCategory}
                 />
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
                   <button onClick={() => setViewMode('capability')} style={{ padding: '6px 16px', borderRadius: 6, border: '1px solid #334155', background: 'transparent', color: '#94a3b8', fontSize: 12, cursor: 'pointer' }}>取消</button>
-                  <button onClick={saveLink} disabled={saving || !editExternalUrl.trim()} style={{ padding: '6px 16px', borderRadius: 6, border: 'none', background: '#fb923c', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.6 : 1 }}>
+                  <button onClick={saveLink} disabled={saving || !editExternalUrl.trim() || !editLinkedCapabilities.length || !editKnowledgeCategory} style={{ padding: '6px 16px', borderRadius: 6, border: 'none', background: '#fb923c', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: saving ? 'wait' : 'pointer', opacity: saving || !editExternalUrl.trim() || !editLinkedCapabilities.length || !editKnowledgeCategory ? 0.6 : 1 }}>
                     {saving ? '保存中...' : '保存链接'}
                   </button>
                 </div>
@@ -719,10 +801,11 @@ export default function KnowledgePage() {
                   categories={categories} linkedCapabilities={editLinkedCapabilities} onLinkedCapabilitiesChange={setEditLinkedCapabilities}
                   securityLevel={editSecurityLevel} onSecurityLevelChange={setEditSecurityLevel}
                   tags={editTags} onTagsChange={setEditTags} tagInput={tagInput} onTagInputChange={setTagInput}
+                  knowledgeCategory={editKnowledgeCategory} onKnowledgeCategoryChange={setEditKnowledgeCategory}
                 />
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
                   <button onClick={() => setViewMode('capability')} style={{ padding: '6px 16px', borderRadius: 6, border: '1px solid #334155', background: 'transparent', color: '#94a3b8', fontSize: 12, cursor: 'pointer' }}>取消</button>
-                  <button onClick={handleFileUpload} disabled={uploading || !uploadFile} style={{ padding: '6px 16px', borderRadius: 6, border: 'none', background: '#a78bfa', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: uploading ? 'wait' : 'pointer', opacity: uploading ? 0.6 : 1 }}>
+                  <button onClick={handleFileUpload} disabled={uploading || !uploadFile || !editLinkedCapabilities.length || !editKnowledgeCategory} style={{ padding: '6px 16px', borderRadius: 6, border: 'none', background: '#a78bfa', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: uploading ? 'wait' : 'pointer', opacity: uploading || !uploadFile || !editLinkedCapabilities.length || !editKnowledgeCategory ? 0.6 : 1 }}>
                     {uploading ? '上传中...' : '上传并提取'}
                   </button>
                 </div>
@@ -801,6 +884,7 @@ function DocCard({ doc, onClick, onDelete, onEdit, onDownload }: {
 }) {
   const [hover, setHover] = useState(false);
   const platformLabels: Record<string, string> = { feishu: '飞书', dingtalk: '钉钉', other: '外部' };
+  const catInfo = KNOWLEDGE_CATEGORIES[doc.knowledge_category || 'reference'];
   return (
     <div
       onClick={onClick}
@@ -810,7 +894,12 @@ function DocCard({ doc, onClick, onDelete, onEdit, onDownload }: {
     >
       <span style={{ fontSize: 16 }}>{docTypeIcon(doc.doc_type)}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 12, fontWeight: 500, color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ fontSize: 12, fontWeight: 500, color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{doc.title}</span>
+          {catInfo && (
+            <span style={{ fontSize: 9, color: catInfo.color, background: `${catInfo.color}18`, borderRadius: 4, padding: '1px 6px', fontWeight: 500, flexShrink: 0, whiteSpace: 'nowrap' }}>{catInfo.icon} {catInfo.label}</span>
+          )}
+        </div>
         <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>
           {doc.doc_type === 'link' && doc.platform && `${platformLabels[doc.platform] || '外部'} · `}
           {doc.doc_type === 'extracted' && doc.file_original_name && `${doc.file_original_name} · `}
@@ -830,19 +919,29 @@ function DocCard({ doc, onClick, onDelete, onEdit, onDownload }: {
 }
 
 /** 文档元信息编辑器（关联能力项+密级+标签） */
-function DocMetaEditor({ categories, linkedCapabilities, onLinkedCapabilitiesChange, securityLevel, onSecurityLevelChange, tags, onTagsChange, tagInput, onTagInputChange }: {
+function DocMetaEditor({ categories, linkedCapabilities, onLinkedCapabilitiesChange, securityLevel, onSecurityLevelChange, tags, onTagsChange, tagInput, onTagInputChange, knowledgeCategory, onKnowledgeCategoryChange }: {
   categories: Category[]; linkedCapabilities: string[]; onLinkedCapabilitiesChange: (v: string[]) => void;
   securityLevel: string; onSecurityLevelChange: (v: string) => void;
   tags: string[]; onTagsChange: (v: string[]) => void; tagInput: string; onTagInputChange: (v: string) => void;
+  knowledgeCategory: string; onKnowledgeCategoryChange: (v: string) => void;
 }) {
   const [expandedMajor, setExpandedMajor] = useState<string | null>(null);
   const majorCategories = [...new Set(categories.map(c => c.majorCategory))];
 
   return (
     <div style={{ marginTop: 14, padding: 12, borderRadius: 6, background: '#0f172a', border: '1px solid #1e293b' }}>
+      {/* 知识分类 */}
+      <div style={{ marginBottom: 10 }}>
+        <label style={{ fontSize: 11, color: '#94a3b8', display: 'block', marginBottom: 4 }}>知识分类 <span style={{ color: '#f87171' }}>*</span></label>
+        <select value={knowledgeCategory} onChange={e => onKnowledgeCategoryChange(e.target.value)} style={selectStyle}>
+          {Object.entries(KNOWLEDGE_CATEGORIES).map(([key, info]) => (
+            <option key={key} value={key}>{info.icon} {info.label}</option>
+          ))}
+        </select>
+      </div>
       {/* 关联能力项 */}
       <div style={{ marginBottom: 10 }}>
-        <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>关联能力项 ({linkedCapabilities.length})</div>
+        <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>关联能力项 <span style={{ color: '#f87171' }}>*</span> ({linkedCapabilities.length})</div>
         {majorCategories.map(major => {
           const cats = categories.filter(c => c.majorCategory === major);
           const isExpanded = expandedMajor === major;
