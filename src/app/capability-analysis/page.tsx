@@ -142,12 +142,12 @@ function getSingleMajorSunburstOption(chart: SunburstChart, dataSources: { emplo
         {},
         {
           r0: '8%', r: hasTwoLevels ? maxR : midR,
-          label: { fontSize: 8, color: '#fff', fontWeight: 400 },
+          label: { fontSize: 11, color: '#fff', fontWeight: 600 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
           r0: midR, r: innerR,
-          label: { fontSize: 7, color: '#e2e8f0', fontWeight: 400 },
+          label: { fontSize: 10, color: '#e2e8f0', fontWeight: 500 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
@@ -406,7 +406,7 @@ function CapabilityAnalysisContent() {
                     <span style={{ fontSize: 24, fontWeight: 700, color: m.companyScore > 0 ? getScoreColor(m.companyScore) : '#64748b' }}>
                       {m.companyScore > 0 ? m.companyScore : '—'}
                     </span>
-                    <span style={{ fontSize: 11, color: '#64748b' }}>最高分 · {m.itemCount}项 · {m.ratingCount}人已评</span>
+                    <span style={{ fontSize: 11, color: '#64748b' }}>能力均分 · {m.itemCount}项 · {m.ratingCount}人已评</span>
                   </div>
                 </div>
               );
@@ -448,7 +448,7 @@ function CapabilityAnalysisContent() {
                   <span style={{ fontSize: 10, color: '#64748b' }}>({currentChart.itemCount}项能力)</span>
                 </div>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                  最高分 <span style={{ fontWeight: 700, fontSize: 14, color: currentChart.companyScore > 0 ? getScoreColor(currentChart.companyScore) : '#64748b' }}>{currentChart.companyScore > 0 ? currentChart.companyScore : '—'}</span>
+                  能力均分 <span style={{ fontWeight: 700, fontSize: 14, color: currentChart.companyScore > 0 ? getScoreColor(currentChart.companyScore) : '#64748b' }}>{currentChart.companyScore > 0 ? currentChart.companyScore : '—'}</span>
                 </div>
               </div>
               <ReactECharts
@@ -498,9 +498,9 @@ function CapabilityAnalysisContent() {
                             <span style={{ fontSize: 14, fontWeight: 700, color: getScoreColor(item.companyScore) }}>{item.companyScore}</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: 10, color: '#64748b' }}>{item.category}</span>
+                            <span style={{ fontSize: 11, color: '#64748b' }}>{item.category}</span>
                             <span style={{
-                              fontSize: 10, padding: '1px 6px', borderRadius: 3,
+                              fontSize: 11, padding: '1px 6px', borderRadius: 3,
                               background: action.type === 'cultivate' ? 'rgba(34,197,94,0.1)' : action.type === 'expert' ? 'rgba(34,211,238,0.1)' : 'rgba(251,146,60,0.1)',
                               color: action.type === 'cultivate' ? '#22c55e' : action.type === 'expert' ? '#22d3ee' : '#fb923c',
                             }}>{action.label}</span>
@@ -514,7 +514,7 @@ function CapabilityAnalysisContent() {
                         background: 'rgba(15,23,42,0.5)', borderLeft: '3px solid #64748b',
                       }}>
                         <div style={{ fontSize: 12, fontWeight: 500, color: '#94a3b8' }}>{item.title}</div>
-                        <div style={{ fontSize: 10, color: '#475569', marginTop: 2 }}>{item.category} · 未评分</div>
+                        <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>{item.category} · 未评分</div>
                       </div>
                     ))}
                   </>
@@ -589,7 +589,7 @@ function CapabilityAnalysisContent() {
                               <td style={{ padding: '6px 10px', textAlign: 'center', fontWeight: 700, color: getScoreColor(avg) }}>{avg > 0 ? avg : '—'}</td>
                               <td style={{ padding: '6px 10px', textAlign: 'center', color: getScoreColor(avg), fontSize: 11 }}>{level > 0 ? SCORE_LABELS[level] : '—'}</td>
                               <td style={{ padding: '6px 10px', textAlign: 'center', color: '#94a3b8' }}>{cnt}</td>
-                              <td style={{ padding: '6px 10px', color: '#94a3b8', fontSize: 10 }}>
+                              <td style={{ padding: '6px 10px', color: '#94a3b8', fontSize: 11 }}>
                                 {sd && sd.employees.length > 0
                                   ? sd.employees.sort((a, b) => b.score - a.score).map(e => (
                                       <span key={e.name} style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
@@ -619,7 +619,7 @@ function CapabilityAnalysisContent() {
                                         }}>{emp.name.charAt(0)}</div>
                                         <div>
                                           <div style={{ fontSize: 11, color: '#e2e8f0', fontWeight: 500 }}>{emp.name}</div>
-                                          <div style={{ fontSize: 9, color: '#64748b' }}>{emp.department}</div>
+                                          <div style={{ fontSize: 10, color: '#64748b' }}>{emp.department}</div>
                                         </div>
                                         <span style={{ fontSize: 13, fontWeight: 700, color: getScoreColor(emp.score), flexShrink: 0 }}>{emp.score}</span>
                                       </div>
@@ -689,7 +689,7 @@ function CapabilityAnalysisContent() {
                             }}>{p.name.charAt(0)}</div>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: 12, fontWeight: 500, color: '#e2e8f0' }}>{p.name}</div>
-                              <div style={{ fontSize: 10, color: '#64748b' }}>{p.department} · 均分 <span style={{ fontWeight: 700, color: getScoreColor(personAvg) }}>{personAvg > 0 ? personAvg : '—'}</span></div>
+                              <div style={{ fontSize: 11, color: '#64748b' }}>{p.department} · 均分 <span style={{ fontWeight: 700, color: getScoreColor(personAvg) }}>{personAvg > 0 ? personAvg : '—'}</span></div>
                             </div>
                           </div>
                         </div>
@@ -763,7 +763,7 @@ function CapabilityAnalysisContent() {
                                   }}>
                                     <span style={{ flex: 1, fontSize: 11, color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</span>
                                     <span style={{
-                                      fontSize: 10, color: 'rgba(148,163,184,0.5)', flexShrink: 0,
+                                      fontSize: 11, color: 'rgba(148,163,184,0.5)', flexShrink: 0,
                                       padding: '1px 5px', borderRadius: 3,
                                       background: 'rgba(148,163,184,0.06)',
                                     }}>{item.category}</span>

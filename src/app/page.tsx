@@ -425,7 +425,7 @@ export default function DashboardPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px', marginBottom: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <span style={{ width: 6, height: 6, borderRadius: '50%', background: MAJOR_THEMES['规划设计咨询'].primary }} />
-                  <span style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9' }}>{planningChart.name}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{planningChart.name}</span>
                   <span style={{ fontSize: 10, color: '#64748b' }}>({planningChart.itemCount}项)</span>
                 </div>
                 <span style={{ fontSize: 11, fontWeight: 700, color: planningChart.companyScore > 0 ? getScoreColor(planningChart.companyScore) : '#64748b' }}>{planningChart.companyScore > 0 ? planningChart.companyScore : '—'}</span>
@@ -444,7 +444,7 @@ export default function DashboardPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px', marginBottom: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <span style={{ width: 6, height: 6, borderRadius: '50%', background: MAJOR_THEMES['运营运维服务'].primary }} />
-                  <span style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9' }}>{opsChart.name}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{opsChart.name}</span>
                   <span style={{ fontSize: 10, color: '#64748b' }}>({opsChart.itemCount}项)</span>
                 </div>
                 <span style={{ fontSize: 11, fontWeight: 700, color: opsChart.companyScore > 0 ? getScoreColor(opsChart.companyScore) : '#64748b' }}>{opsChart.companyScore > 0 ? opsChart.companyScore : '—'}</span>
@@ -477,7 +477,7 @@ export default function DashboardPage() {
                   <span style={{ fontSize: 10, color: '#64748b' }}>({techChart.itemCount}项能力)</span>
                 </div>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                  最高分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.companyScore > 0 ? getScoreColor(techChart.companyScore) : '#64748b' }}>{techChart.companyScore > 0 ? techChart.companyScore : '—'}</span>
+                  能力均分 <span style={{ fontWeight: 700, fontSize: 14, color: techChart.companyScore > 0 ? getScoreColor(techChart.companyScore) : '#64748b' }}>{techChart.companyScore > 0 ? techChart.companyScore : '—'}</span>
                 </div>
               </div>
             </div>

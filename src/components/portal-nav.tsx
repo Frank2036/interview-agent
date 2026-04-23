@@ -199,16 +199,17 @@ export function PortalNav() {
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  padding: '6px 10px',
-                  borderRadius: '6px',
-                  fontSize: '11px',
+                  gap: '6px',
+                  padding: '8px 18px',
+                  borderRadius: '8px',
+                  fontSize: '14px',
                   color: 'rgba(255,255,255,0.35)',
                   cursor: 'default',
                   textDecoration: 'none',
+                  border: '1px solid transparent',
                 }}
               >
-                <span style={{ fontSize: '12px' }}>{item.icon}</span>
+                <span style={{ fontSize: '16px' }}>{item.icon}</span>
                 {item.label}
               </span>
             );
@@ -221,30 +222,31 @@ export function PortalNav() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '4px',
-                padding: '6px 10px',
-                borderRadius: '6px',
-                fontSize: '11px',
+                gap: '6px',
+                padding: '8px 18px',
+                borderRadius: '8px',
+                fontSize: '14px',
                 fontWeight: active ? 600 : 400,
-                color: active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)',
-                background: active ? 'rgba(255,255,255,0.12)' : 'transparent',
+                color: active ? '#fff' : 'rgba(255,255,255,0.75)',
+                background: active ? 'rgba(255,255,255,0.2)' : 'transparent',
                 textDecoration: 'none',
                 transition: 'all 0.2s',
+                border: active ? '1px solid rgba(255,255,255,0.3)' : '1px solid transparent',
               }}
               onMouseEnter={e => {
                 if (!active) {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
-                  e.currentTarget.style.color = 'rgba(255,255,255,0.7)';
+                  e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
+                  e.currentTarget.style.color = '#fff';
                 }
               }}
               onMouseLeave={e => {
                 if (!active) {
                   e.currentTarget.style.background = 'transparent';
-                  e.currentTarget.style.color = 'rgba(255,255,255,0.5)';
+                  e.currentTarget.style.color = 'rgba(255,255,255,0.75)';
                 }
               }}
             >
-              <span style={{ fontSize: '12px' }}>{item.icon}</span>
+              <span style={{ fontSize: '16px' }}>{item.icon}</span>
               {item.label}
             </Link>
           );
