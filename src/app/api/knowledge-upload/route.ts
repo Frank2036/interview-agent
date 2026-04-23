@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { uploadFile } from '@/lib/storage';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
+/** 文件类型对应的正确MIME类型（用于修正浏览器传递的通用MIME） */
+const CORRECT_MIME_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  md: 'text/markdown',
+  txt: 'text/plain',
+};
+
 /** 支持的MIME类型 */
 const ALLOWED_MIME_TYPES: Record<string, string> = {
   'application/pdf': 'pdf',
@@ -11,6 +20,20 @@ const ALLOWED_MIME_TYPES: Record<string, string> = {
   'text/plain': 'txt',
   'text/x-markdown': 'md',
 };
+
+/** 通过文件扩展名推断类型（当MIME类型为通用类型时使用） */
+function getFileTypeByExtension(fileName: string): string | null {
+  const ext = fileName.toLowerCase().split('.').pop();
+  const extMap: Record<string, string> = {
+    pdf: 'pdf',
+    doc: 'doc',
+    docx: 'docx',
+    md: 'md',
+    markdown: 'md',
+    txt: 'txt',
+  };
+  return ext ? extMap[ext] || null : null;
+}
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
@@ -28,12 +51,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '请选择文件' }, { status: 400 });
     }
 
-    // 文件类型校验
-    const fileType = ALLOWED_MIME_TYPES[file.type];
+    // 文件类型校验（优先MIME，回退扩展名）
+    let fileType: string | null = ALLOWED_MIME_TYPES[file.type] || null;
+    if (!fileType && file.name) {
+      fileType = getFileTypeByExtension(file.name);
+    }
     if (!fileType) {
       return NextResponse.json({
         success: false,
-        error: `不支持的文件格式: ${file.type}。支持: Word(.docx), PDF(.pdf), Markdown(.md)`,
+        error: `不支持的文件格式: ${file.type || '未知'}(${file.name || ''})。支持: Word(.docx), PDF(.pdf), Markdown(.md)`,
       }, { status: 400 });
     }
 
@@ -42,11 +68,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '文件大小超过50MB限制' }, { status: 400 });
     }
 
-    // 上传到 Supabase Storage
+    // 上传到 Supabase Storage（用修正后的MIME类型）
     const uploadResult = await uploadFile(file, {
       bucket: 'knowledge-files',
       folder: `knowledge/${fileType}`,
       maxSize: MAX_FILE_SIZE,
+      contentType: CORRECT_MIME_TYPES[fileType] || file.type,
     });
 
     // 提取文本内容
@@ -80,7 +107,7 @@ export async function POST(request: NextRequest) {
       file_storage_path: uploadResult.path,
       file_original_name: file.name,
       file_size: uploadResult.size,
-      file_mime_type: file.type,
+      file_mime_type: CORRECT_MIME_TYPES[fileType] || file.type,
       linked_capabilities: linkedCapabilities,
       tags: [],
       security_level: securityLevel || 'internal',
