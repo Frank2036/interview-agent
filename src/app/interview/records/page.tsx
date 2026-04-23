@@ -139,6 +139,9 @@ export default function RecordsPage() {
   // 打分表折叠状态
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
+  // 全屏状态
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
   const loadRecords = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -288,6 +291,7 @@ export default function RecordsPage() {
     setIsEditing(false);
     setEditContent('');
     setCollapsedGroups({});
+    setIsFullscreen(false);
     setShowPreview(true);
   };
 
@@ -490,16 +494,26 @@ export default function RecordsPage() {
 
       {/* 预览/编辑弹窗 */}
       {showPreview && selectedRecord && (
-        <div className="preview-overlay" onClick={() => { if (!isEditing) setShowPreview(false); }}>
-          <div className="preview-dialog" onClick={(e) => e.stopPropagation()}>
+        <div className="preview-overlay" onClick={() => { if (!isEditing) { setShowPreview(false); setIsFullscreen(false); } }}>
+          <div className={`preview-dialog${isFullscreen ? ' preview-dialog-fullscreen' : ''}`} onClick={(e) => e.stopPropagation()}>
             <div className="preview-dialog-header">
               <h2>{previewType === 'summary' ? '访谈纪要' : '能力评估打分表'}</h2>
               <div className="preview-dialog-actions">
                 {!isEditing && (
                   <button type="button" className="link-btn" onClick={handleStartEdit}>编辑</button>
                 )}
-                <button type="button" className="close-btn" onClick={() => setShowPreview(false)}>x</button>
+                <button type="button" className="fullscreen-btn" onClick={() => setIsFullscreen(f => !f)} title={isFullscreen ? '退出全屏' : '全屏'}>
+                  {isFullscreen ? '✕' : '⛶'}
+                </button>
+                <button type="button" className="close-btn" onClick={() => { setShowPreview(false); setIsFullscreen(false); }}>x</button>
               </div>
+            </div>
+            <div className="preview-dialog-subheader">
+              <span className="subheader-name">{selectedRecord.employee_name}</span>
+              <span className="subheader-sep">|</span>
+              <span className="subheader-detail">{selectedRecord.department} / {selectedRecord.position}</span>
+              <span className="subheader-sep">|</span>
+              <span className="subheader-detail">{selectedRecord.interview_date}</span>
             </div>
             {isEditing ? (
               <div className="preview-dialog-body edit-mode">
