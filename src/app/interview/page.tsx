@@ -220,16 +220,22 @@ export default function InterviewPage() {
         const fileName = `${formData.employeeName}_${formData.interviewDate}_完整录音.webm`;
         const file = new File([audioBlob], fileName, { type: 'audio/webm' });
         console.info(`[Interview] 上传录音 | 文件: ${fileName} | 大小: ${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`);
-        const uploadResult = await audioApi.upload(file, currentRecord.id, 'complete');
-        if (!uploadResult.success) {
-          console.error('[Interview] 录音上传失败:', uploadResult.error);
-          // 录音上传失败不阻断纪要生成，但提醒用户
-          alert(`录音上传失败: ${uploadResult.error}，将继续生成纪要（不含录音转写）`);
-        } else {
-          console.info('[Interview] 录音上传成功');
+        try {
+          const uploadResult = await audioApi.upload(file, currentRecord.id, 'complete');
+          if (!uploadResult.success) {
+            console.error('[Interview] 录音上传失败:', uploadResult.error);
+            alert(`录音上传失败: ${uploadResult.error}，将继续生成纪要（不含录音转写）`);
+          } else {
+            console.info('[Interview] 录音上传成功');
+          }
+        } catch (uploadErr) {
+          console.error('[Interview] 录音上传异常:', uploadErr);
+          alert(`录音上传失败: ${uploadErr instanceof Error ? uploadErr.message : '网络错误'}，将继续生成纪要（不含录音转写）`);
         }
       } else if (recording.isRecording || recording.audioError) {
         console.warn('[Interview] 无录音数据可供上传，录音可能未成功启动');
+      } else {
+        console.warn('[Interview] 无录音数据（audioBlob为空或size=0），跳过录音上传');
       }
 
       // 保存所有答案
