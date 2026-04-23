@@ -20,6 +20,7 @@ export interface InterviewRecord {
   score_table_md?: string;
   audio_zip_path?: string;
   audio_public_url?: string;
+  additional_info?: string;
   created_at: string;
   updated_at?: string;
 }
@@ -93,6 +94,7 @@ export interface UpdateInterviewRequest {
   summaryMd?: string;
   scoreTableMd?: string;
   audioZipPath?: string;
+  additionalInfo?: string;
 }
 
 // 创建问题的请求参数

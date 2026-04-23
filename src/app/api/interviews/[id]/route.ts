@@ -59,6 +59,7 @@ export async function PUT(
     if (body.summaryMd !== undefined) updateData.summary_md = body.summaryMd;
     if (body.scoreTableMd !== undefined) updateData.score_table_md = body.scoreTableMd;
     if (body.audioZipPath !== undefined) updateData.audio_zip_path = body.audioZipPath;
+    if (body.additionalInfo !== undefined) updateData.additional_info = String(body.additionalInfo);
 
     const { data, error } = await client
       .from('interview_records')

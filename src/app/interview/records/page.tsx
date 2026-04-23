@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { interviewApi } from '../api';
 import { downloadFile } from '@/lib/api';
+import { AUTH_TOKEN_KEY } from '@/lib/auth';
 import '../interview.css';
 import { renderMarkdownToHtml } from '@/lib/markdown';
 import { useAuth } from '@/hooks/use-auth';
@@ -123,6 +124,14 @@ export default function RecordsPage() {
   const [editContent, setEditContent] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
+  // 提交其他信息
+  const [additionalInfoRecordId, setAdditionalInfoRecordId] = useState<string | null>(null);
+  const [additionalInfoText, setAdditionalInfoText] = useState('');
+
+  // 更新打分表
+  const [updatingScoreRecordId, setUpdatingScoreRecordId] = useState<string | null>(null);
+  const [updateScoreStatus, setUpdateScoreStatus] = useState<string>('');
+
   // 搜索 - 使用输入缓存+回车确认模式
   const [searchInput, setSearchInput] = useState({ employee: '', department: '', date: '' });
   const [searchActive, setSearchActive] = useState({ employee: '', department: '', date: '' });
@@ -157,6 +166,97 @@ export default function RecordsPage() {
     });
     setFilteredRecords(filtered);
   }, [records, searchActive]);
+
+  // 提交其他信息
+  const handleOpenAdditionalInfo = (record: InterviewRecord) => {
+    setAdditionalInfoRecordId(record.id);
+    setAdditionalInfoText(record.additional_info || '');
+  };
+
+  const handleSaveAdditionalInfo = async () => {
+    if (!additionalInfoRecordId) return;
+    try {
+      const res = await interviewApi.update(additionalInfoRecordId, { additionalInfo: additionalInfoText });
+      if (res.success) {
+        setRecords(prev => prev.map(r => r.id === additionalInfoRecordId ? { ...r, additional_info: additionalInfoText } : r));
+        setAdditionalInfoRecordId(null);
+      } else {
+        alert('保存失败: ' + (res.error || '未知错误'));
+      }
+    } catch (err) {
+      alert('保存失败: ' + (err instanceof Error ? err.message : '网络错误'));
+    }
+  };
+
+  // 更新打分表
+  const handleUpdateScore = async (record: InterviewRecord) => {
+    if (!record.summary_md) {
+      alert('该记录没有访谈纪要，无法更新打分表');
+      return;
+    }
+    setUpdatingScoreRecordId(record.id);
+    setUpdateScoreStatus('正在生成打分表...');
+    try {
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
+      const response = await fetch('/api/generate/update-score', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ recordId: record.id }),
+      });
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('无法读取响应流');
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let scoreTableMd = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          try {
+            const data = JSON.parse(line.slice(6));
+            if (data.type === 'status') {
+              setUpdateScoreStatus(data.message);
+            } else if (data.type === 'score_chunk') {
+              scoreTableMd += data.content;
+              setUpdateScoreStatus(`正在生成打分表... ${scoreTableMd.length}字`);
+            } else if (data.type === 'complete') {
+              scoreTableMd = data.scoreTableMd || scoreTableMd;
+            } else if (data.type === 'error') {
+              throw new Error(data.error || '生成失败');
+            }
+          } catch (parseErr) {
+            if (parseErr instanceof Error && !parseErr.message.includes('JSON')) throw parseErr;
+          }
+        }
+      }
+
+      // 刷新列表
+      await loadRecords();
+      setUpdateScoreStatus('打分表更新完成！');
+      setTimeout(() => {
+        setUpdatingScoreRecordId(null);
+        setUpdateScoreStatus('');
+      }, 1500);
+    } catch (err) {
+      setUpdateScoreStatus(`更新失败: ${err instanceof Error ? err.message : '网络错误'}`);
+      setTimeout(() => {
+        setUpdatingScoreRecordId(null);
+        setUpdateScoreStatus('');
+      }, 3000);
+    }
+  };
 
   // 回车确认搜索
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, field: 'employee' | 'department' | 'date') => {
@@ -360,15 +460,23 @@ export default function RecordsPage() {
                     )}
                   </td>
                   <td>
-                    {record.score_table_md ? (
-                      <div className="action-links">
-                        <button type="button" className="link-btn" onClick={() => handlePreview(record, 'score')}>查看</button>
-                        <button type="button" className="link-btn" onClick={() => handleEdit(record, 'score')}>编辑</button>
-                        <button type="button" className="link-btn" onClick={() => handleDownload(record, 'score')}>下载</button>
-                      </div>
-                    ) : (
-                      <span className="text-muted">-</span>
-                    )}
+                    <div className="action-links">
+                      {record.score_table_md ? (
+                        <>
+                          <button type="button" className="link-btn" onClick={() => handlePreview(record, 'score')}>查看</button>
+                          <button type="button" className="link-btn" onClick={() => handleEdit(record, 'score')}>编辑</button>
+                          <button type="button" className="link-btn" onClick={() => handleDownload(record, 'score')}>下载</button>
+                        </>
+                      ) : (
+                        <span className="text-muted">未生成</span>
+                      )}
+                      <button type="button" className="link-btn" style={{ color: '#f59e0b' }} onClick={() => handleOpenAdditionalInfo(record)} title="提交其他补充信息，用于更新打分表">
+                        补充信息{record.additional_info ? '✓' : ''}
+                      </button>
+                      <button type="button" className="link-btn" style={{ color: '#22c55e' }} onClick={() => handleUpdateScore(record)} disabled={!!updatingScoreRecordId} title="基于纪要和补充信息重新生成打分表">
+                        更新打分表
+                      </button>
+                    </div>
                   </td>
                   <td>
                     <button type="button" className="link-btn danger" onClick={() => handleDelete(record.id)}>删除</button>
@@ -498,6 +606,63 @@ export default function RecordsPage() {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* 提交其他信息弹窗 */}
+      {additionalInfoRecordId && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
+          onClick={() => setAdditionalInfoRecordId(null)}>
+          <div style={{ background: '#1e293b', borderRadius: 12, width: 560, maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}
+            onClick={(e) => e.stopPropagation()}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(148,163,184,0.15)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ color: '#f1f5f9', fontSize: 15, fontWeight: 600, margin: 0 }}>提交其他信息</h3>
+              <button onClick={() => setAdditionalInfoRecordId(null)} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: 18, cursor: 'pointer' }}>✕</button>
+            </div>
+            <div style={{ padding: '16px 20px', flex: 1 }}>
+              <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>
+                补充与该员工能力评估相关的其他信息（如项目经历、技术特长、行业经验等），将用于更新打分表
+              </div>
+              <textarea
+                value={additionalInfoText}
+                onChange={(e) => setAdditionalInfoText(e.target.value)}
+                placeholder="请输入补充信息，例如：&#10;- 该员工在XX项目中独立完成了微服务架构设计&#10;- 具备3年Python开发经验，熟悉Django/Flask&#10;- 主导过2个等保三级项目的安全评估工作"
+                style={{
+                  width: '100%', minHeight: 240, padding: 12, borderRadius: 8,
+                  border: '1px solid rgba(148,163,184,0.2)', background: '#0f172a',
+                  color: '#e2e8f0', fontSize: 13, lineHeight: 1.7, resize: 'vertical',
+                  fontFamily: 'inherit',
+                }}
+              />
+            </div>
+            <div style={{ padding: '12px 20px', borderTop: '1px solid rgba(148,163,184,0.15)', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button onClick={() => setAdditionalInfoRecordId(null)} style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid rgba(148,163,184,0.2)', background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: 13 }}>
+                取消
+              </button>
+              <button onClick={handleSaveAdditionalInfo} style={{ padding: '8px 20px', borderRadius: 6, border: 'none', background: '#3b82f6', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                保存
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 更新打分表进度弹窗 */}
+      {updatingScoreRecordId && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+          <div style={{ background: '#1e293b', borderRadius: 12, padding: '32px 40px', textAlign: 'center', minWidth: 320 }}>
+            <div style={{ marginBottom: 16 }}>
+              {!updateScoreStatus.includes('完成') && !updateScoreStatus.includes('失败') ? (
+                <div style={{ width: 40, height: 40, border: '3px solid rgba(148,163,184,0.2)', borderTopColor: '#3b82f6', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto' }} />
+              ) : updateScoreStatus.includes('完成') ? (
+                <div style={{ fontSize: 32, color: '#22c55e' }}>✓</div>
+              ) : (
+                <div style={{ fontSize: 32, color: '#ef4444' }}>✕</div>
+              )}
+            </div>
+            <div style={{ color: '#f1f5f9', fontSize: 14, fontWeight: 500 }}>{updateScoreStatus}</div>
+          </div>
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       )}
     </div>
