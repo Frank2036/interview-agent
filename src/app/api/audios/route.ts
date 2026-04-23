@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
+// 增大请求体大小限制，支持录音文件上传（默认1MB太小）
+export const maxDuration = 60; // 最长60秒
+export const bodySizeLimit = '100mb';
+
 // 文件大小限制: 100MB
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 

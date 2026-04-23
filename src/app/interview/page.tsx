@@ -223,6 +223,8 @@ export default function InterviewPage() {
         const uploadResult = await audioApi.upload(file, currentRecord.id, 'complete');
         if (!uploadResult.success) {
           console.error('[Interview] 录音上传失败:', uploadResult.error);
+          // 录音上传失败不阻断纪要生成，但提醒用户
+          alert(`录音上传失败: ${uploadResult.error}，将继续生成纪要（不含录音转写）`);
         } else {
           console.info('[Interview] 录音上传成功');
         }

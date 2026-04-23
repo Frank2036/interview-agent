@@ -1,3 +1,7 @@
+// 文件上传可能较大，需要增大请求体限制
+export const maxDuration = 60;
+export const bodySizeLimit = '60mb';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { uploadFile } from '@/lib/storage';
 import { getSupabaseClient } from '@/storage/database/supabase-client';

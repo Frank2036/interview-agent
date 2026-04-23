@@ -124,28 +124,42 @@ export const audioApi = {
 
     const headers = authHeaders();
 
-    const response = await fetch(`${API_BASE}/audios`, {
-      method: 'POST',
-      headers,
-      body: formData,
-    });
+    // 录音上传可能较慢，设置5分钟超时
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5 * 60 * 1000);
 
-    if (response.status === 401) {
-      if (typeof window !== 'undefined') {
-        const { AUTH_TOKEN_KEY } = await import('@/lib/auth');
-        localStorage.removeItem(AUTH_TOKEN_KEY);
-        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+    try {
+      const response = await fetch(`${API_BASE}/audios`, {
+        method: 'POST',
+        headers,
+        body: formData,
+        signal: controller.signal,
+      });
+
+      if (response.status === 401) {
+        if (typeof window !== 'undefined') {
+          const { AUTH_TOKEN_KEY } = await import('@/lib/auth');
+          localStorage.removeItem(AUTH_TOKEN_KEY);
+          window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+        }
+        return { success: false, error: '未登录，请重新输入密码' };
       }
-      return { success: false, error: '未登录，请重新输入密码' };
-    }
 
-    const data = await response.json();
-    return data as import('@/lib/types').ApiResponse<{
-      id: string;
-      fileName: string;
-      storagePath: string;
-      publicUrl: string;
-    }>;
+      const data = await response.json();
+      return data as import('@/lib/types').ApiResponse<{
+        id: string;
+        fileName: string;
+        storagePath: string;
+        publicUrl: string;
+      }>;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return { success: false, error: '录音上传超时，请重试' };
+      }
+      return { success: false, error: `录音上传失败: ${error instanceof Error ? error.message : '网络错误'}` };
+    } finally {
+      clearTimeout(timeoutId);
+    }
   },
 
   listByRecord: (recordId: string) => {

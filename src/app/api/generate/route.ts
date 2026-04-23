@@ -6,6 +6,9 @@ import { promisify } from 'util';
 import { writeFile, readFile, unlink } from 'fs/promises';
 import { join } from 'path';
 
+// SSE 流式生成可能耗时较长
+export const maxDuration = 300; // 最长5分钟
+
 const execFileAsync = promisify(execFile);
 
 /**
