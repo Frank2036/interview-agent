@@ -133,17 +133,17 @@ function getLargeSunburstOption(chart: SunburstChart, dataSources: { employee: b
       levels: [
         {},
         {
-          r0: '2%', r: hasTwoLevels ? '150%' : '38%',
-          label: { fontSize: 8, color: '#fff', fontWeight: 400 },
+          r0: '2%', r: hasTwoLevels ? '150%' : '36%',
+          label: { fontSize: 11, color: '#fff', fontWeight: 600 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '38%', r: '75%',
-          label: { fontSize: 7, color: '#e2e8f0', fontWeight: 400 },
+          r0: '36%', r: '72%',
+          label: { fontSize: 10, color: '#e2e8f0', fontWeight: 500 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
-          r0: '75%', r: '150%',
+          r0: '72%', r: '150%',
           label: { show: false },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },
@@ -201,12 +201,12 @@ function getSmallSunburstOption(chart: SunburstChart, dataSources: { employee: b
         {},
         {
           r0: '12%', r: hasTwoLevels ? '90%' : '42%',
-          label: { fontSize: 9, color: '#fff', fontWeight: 600 },
+          label: { fontSize: 12, color: '#fff', fontWeight: 600 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' },
         },
         ...(hasTwoLevels ? [] : [{
           r0: '42%', r: '62%',
-          label: { fontSize: 8, color: '#e2e8f0' },
+          label: { fontSize: 11, color: '#e2e8f0', fontWeight: 500 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
         }, {
           r0: '62%', r: '90%',
@@ -377,9 +377,9 @@ export default function DashboardPage() {
               <div style={{ width: 32, height: 32, borderRadius: 7, background: `linear-gradient(135deg,${item.color},#764ba2)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>{item.icon}</div>
             )}
             <div>
-              <div style={{ fontSize: 10, color: '#94a3b8' }}>{item.label}</div>
+              <div style={{ fontSize: 11, color: '#94a3b8' }}>{item.label}</div>
               <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2 }}>
-                {item.value}<span style={{ fontSize: 10, fontWeight: 400, color: '#64748b', marginLeft: 3 }}>{item.sub || ''}</span>
+                {item.value}<span style={{ fontSize: 11, fontWeight: 400, color: '#64748b', marginLeft: 3 }}>{item.sub || ''}</span>
               </div>
             </div>
           </div>
@@ -388,7 +388,7 @@ export default function DashboardPage() {
 
       {/* ===== 数据源选择 ===== */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 8, padding: '0 2px' }}>
-        <span style={{ fontSize: 10, color: '#64748b', fontWeight: 500 }}>数据源</span>
+        <span style={{ fontSize: 12, color: '#64748b', fontWeight: 500 }}>数据源</span>
         {([
           { key: 'employee' as const, label: '自有员工', color: '#22d3ee' },
           { key: 'vendor' as const, label: '供应商', color: '#fb923c' },
@@ -406,7 +406,7 @@ export default function DashboardPage() {
               }}
               style={{ accentColor: ds.color, width: 13, height: 13 }}
             />
-            <span style={{ fontSize: 11, color: dataSources[ds.key] ? ds.color : '#64748b', fontWeight: dataSources[ds.key] ? 600 : 400, transition: 'all 0.15s' }}>{ds.label}</span>
+            <span style={{ fontSize: 12, color: dataSources[ds.key] ? ds.color : '#64748b', fontWeight: dataSources[ds.key] ? 600 : 400, transition: 'all 0.15s' }}>{ds.label}</span>
           </label>
         ))}
       </div>
@@ -425,10 +425,10 @@ export default function DashboardPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px', marginBottom: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <span style={{ width: 6, height: 6, borderRadius: '50%', background: MAJOR_THEMES['规划设计咨询'].primary }} />
-                  <span style={{ fontSize: 10, fontWeight: 600, color: '#f1f5f9' }}>{planningChart.name}</span>
-                  <span style={{ fontSize: 9, color: '#64748b' }}>({planningChart.itemCount}项)</span>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9' }}>{planningChart.name}</span>
+                  <span style={{ fontSize: 10, color: '#64748b' }}>({planningChart.itemCount}项)</span>
                 </div>
-                <span style={{ fontSize: 10, fontWeight: 700, color: planningChart.companyScore > 0 ? getScoreColor(planningChart.companyScore) : '#64748b' }}>{planningChart.companyScore > 0 ? planningChart.companyScore : '—'}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: planningChart.companyScore > 0 ? getScoreColor(planningChart.companyScore) : '#64748b' }}>{planningChart.companyScore > 0 ? planningChart.companyScore : '—'}</span>
               </div>
               <div style={{ flex: 1 }}>
                 <ReactECharts option={getSmallSunburstOption(planningChart, dataSources)} style={{ height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
@@ -444,10 +444,10 @@ export default function DashboardPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px', marginBottom: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <span style={{ width: 6, height: 6, borderRadius: '50%', background: MAJOR_THEMES['运营运维服务'].primary }} />
-                  <span style={{ fontSize: 10, fontWeight: 600, color: '#f1f5f9' }}>{opsChart.name}</span>
-                  <span style={{ fontSize: 9, color: '#64748b' }}>({opsChart.itemCount}项)</span>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9' }}>{opsChart.name}</span>
+                  <span style={{ fontSize: 10, color: '#64748b' }}>({opsChart.itemCount}项)</span>
                 </div>
-                <span style={{ fontSize: 10, fontWeight: 700, color: opsChart.companyScore > 0 ? getScoreColor(opsChart.companyScore) : '#64748b' }}>{opsChart.companyScore > 0 ? opsChart.companyScore : '—'}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: opsChart.companyScore > 0 ? getScoreColor(opsChart.companyScore) : '#64748b' }}>{opsChart.companyScore > 0 ? opsChart.companyScore : '—'}</span>
               </div>
               <div style={{ flex: 1 }}>
                 <ReactECharts option={getSmallSunburstOption(opsChart, dataSources)} style={{ height: '100%' }} onEvents={{ click: handleSunburstClick }} opts={{ renderer: 'canvas' }} />
@@ -493,8 +493,8 @@ export default function DashboardPage() {
               ].map(item => (
                 <div key={item.score} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                   <span style={{ width: 8, height: 8, borderRadius: 2, background: item.color, flexShrink: 0 }} />
-                  <span style={{ fontSize: 9, color: '#94a3b8' }}>{item.score}</span>
-                  <span style={{ fontSize: 9, color: '#64748b' }}>{item.label}</span>
+                  <span style={{ fontSize: 10, color: '#94a3b8' }}>{item.score}</span>
+                  <span style={{ fontSize: 10, color: '#64748b' }}>{item.label}</span>
                 </div>
               ))}
             </div>
@@ -506,23 +506,23 @@ export default function DashboardPage() {
           {/* 知识速览（最上方，知识库的门面） */}
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <span style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9' }}>📚 知识速览</span>
-              <a href="/knowledge" style={{ fontSize: 10, color: '#667eea', textDecoration: 'none', fontWeight: 500 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>📚 知识速览</span>
+              <a href="/knowledge" style={{ fontSize: 11, color: '#667eea', textDecoration: 'none', fontWeight: 500 }}>
                 进入知识库 →
               </a>
             </div>
             <div style={{ display: 'flex', gap: 12, marginBottom: 8 }}>
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: 18, fontWeight: 700, color: '#667eea' }}>{knowledgeStats?.totalDocs ?? 0}</div>
-                <div style={{ fontSize: 9, color: '#64748b' }}>文档</div>
+                <div style={{ fontSize: 10, color: '#64748b' }}>文档</div>
               </div>
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 18, fontWeight: 700, color: '#22c55e' }}>{knowledgeStats?.coveredCapabilities ?? 0}<span style={{ fontSize: 10, color: '#64748b' }}>/43</span></div>
-                <div style={{ fontSize: 9, color: '#64748b' }}>能力项覆盖</div>
+                <div style={{ fontSize: 18, fontWeight: 700, color: '#22c55e' }}>{knowledgeStats?.coveredCapabilities ?? 0}<span style={{ fontSize: 11, color: '#64748b' }}>/43</span></div>
+                <div style={{ fontSize: 10, color: '#64748b' }}>能力项覆盖</div>
               </div>
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 18, fontWeight: 700, color: '#f59e0b' }}>{knowledgeStats?.describedCapabilities ?? 0}<span style={{ fontSize: 10, color: '#64748b' }}>/43</span></div>
-                <div style={{ fontSize: 9, color: '#64748b' }}>能力说明</div>
+                <div style={{ fontSize: 18, fontWeight: 700, color: '#f59e0b' }}>{knowledgeStats?.describedCapabilities ?? 0}<span style={{ fontSize: 11, color: '#64748b' }}>/43</span></div>
+                <div style={{ fontSize: 10, color: '#64748b' }}>能力说明</div>
               </div>
             </div>
             {knowledgeStats && Object.values(knowledgeStats.categoryRecentDocs).some(arr => arr.length > 0) ? (
@@ -533,19 +533,19 @@ export default function DashboardPage() {
                   .slice(0, 5)
                   .map(doc => (
                     <a key={doc.id} href={`/knowledge?view=doc-view&docId=${doc.id}`} style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}>
-                      <span style={{ fontSize: 10 }}>{doc.doc_type === 'wiki' ? '📝' : doc.doc_type === 'link' ? '🔗' : '📄'}</span>
-                      <span style={{ fontSize: 10, color: '#cbd5e1', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</span>
+                      <span style={{ fontSize: 11 }}>{doc.doc_type === 'wiki' ? '📝' : doc.doc_type === 'link' ? '🔗' : '📄'}</span>
+                      <span style={{ fontSize: 11, color: '#cbd5e1', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</span>
                     </a>
                   ))}
               </div>
             ) : (
-              <div style={{ fontSize: 10, color: '#475569', fontStyle: 'italic' }}>暂无文档，点击上方进入知识库</div>
+              <div style={{ fontSize: 11, color: '#475569', fontStyle: 'italic' }}>暂无文档，点击上方进入知识库</div>
             )}
           </div>
 
           {/* 最新动态 */}
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>📋 最新动态</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9', marginBottom: 8 }}>📋 最新动态</div>
             {recentActivity.length === 0 ? (
               <div style={{ color: '#64748b', fontSize: 11 }}>暂无动态</div>
             ) : (
@@ -553,10 +553,10 @@ export default function DashboardPage() {
                 {recentActivity.map(item => (
                   <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     <span style={{ width: 4, height: 4, borderRadius: '50%', background: '#667eea', flexShrink: 0 }} />
-                    <span style={{ fontSize: 10, color: '#cbd5e1', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: 11, color: '#cbd5e1', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       <b>{item.employeeName}</b> 完成调研
                     </span>
-                    <span style={{ fontSize: 9, color: '#64748b', flexShrink: 0 }}>{item.interviewDate}</span>
+                    <span style={{ fontSize: 10, color: '#64748b', flexShrink: 0 }}>{item.interviewDate}</span>
                   </div>
                 ))}
               </div>
