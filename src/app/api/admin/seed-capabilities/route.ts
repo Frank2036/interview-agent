@@ -4,9 +4,22 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 /**
  * POST /api/admin/seed-capabilities
  *
- * 初始化43项能力说明：按 title 匹配 interview_questions，upsert 到 capability_descriptions
- * 幂等操作，已有说明会被更新
+ * 初始化知识库：自动创建 Storage bucket + 写入43项能力说明
+ * 按标题匹配 interview_questions，upsert 到 capability_descriptions
+ * 幂等操作，已有说明会被更新，已有 bucket 不会重复创建
  */
+
+const BUCKET_ID = 'knowledge-files';
+const BUCKET_CONFIG = {
+  public: false,
+  file_size_limit: 52428800, // 50MB
+  allowed_mime_types: [
+    'application/pdf',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'text/markdown',
+    'text/plain',
+  ],
+};
 
 // 43项能力说明数据（按 title 匹配 question_id，跨环境通用）
 const CAPABILITY_SEEDS: Array<{
@@ -88,7 +101,21 @@ export async function POST(request: NextRequest) {
   try {
     const client = getSupabaseClient();
 
-    // 查询所有需评分的问题，构建 title → question_id 映射
+    // === Step 1: 确保 Storage bucket 存在 ===
+    let bucketCreated = false;
+    const { data: buckets } = await client.storage.listBuckets();
+    const bucketExists = (buckets || []).some(b => b.id === BUCKET_ID || b.name === BUCKET_ID);
+    if (!bucketExists) {
+      const { error: createBucketError } = await client.storage.createBucket(BUCKET_ID, BUCKET_CONFIG);
+      if (createBucketError) {
+        // bucket 可能已存在但 listBuckets 因 RLS 看不到，尝试直接使用
+        console.warn('[Seed] 创建 bucket 失败（可能已存在）:', createBucketError.message);
+      } else {
+        bucketCreated = true;
+      }
+    }
+
+    // === Step 2: 查询问题，构建 title → question_id 映射 ===
     const { data: questions, error: questionsError } = await client
       .from('interview_questions')
       .select('id, title')
@@ -147,7 +174,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `初始化完成: 新增 ${inserted} 项, 更新 ${updated} 项, 跳过 ${skipped} 项`,
+      message: `初始化完成: bucket${bucketCreated ? '已创建' : '已存在'}, 能力说明新增 ${inserted} 项/更新 ${updated} 项/跳过 ${skipped} 项`,
+      bucketCreated,
       inserted,
       updated,
       skipped,

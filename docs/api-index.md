@@ -58,3 +58,4 @@
 | 端点 | 方法 | 模块 | 描述 | 详情文档 |
 |------|------|------|------|----------|
 | `/api/admin/backfill-ratings` | POST | 技术图谱 | 回填历史评分数据：从score_table_md解析评分写入answers.rating | docs/module-portal.md |
+| `/api/admin/seed-capabilities` | POST | 知识库 | 初始化知识库：创建Storage bucket + 按title匹配写入43项能力说明（幂等） | docs/module-knowledge.md |

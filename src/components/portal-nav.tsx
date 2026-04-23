@@ -331,10 +331,10 @@ export function PortalNav() {
                       transition: 'all 0.2s',
                     }}
                   >
-                    {seeding ? '执行中...' : '初始化能力说明'}
+                    {seeding ? '执行中...' : '初始化知识库'}
                   </button>
                   <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
-                    写入43项能力说明（描述/关键技术/评分等级），已有数据会被更新
+                    创建文件存储桶 + 写入43项能力说明，已有数据会被更新
                   </div>
                   {seedResult && (
                     <div style={{
