@@ -4,7 +4,7 @@
 
 ## 项目概述
 
-天智院技术管理门户——基于公司技术能力图谱（43项能力评估体系），提供技术能力全景可视化、员工能力评估与缺口分析、调研访谈等核心功能。系统包含3大类9子类共43道能力评估问题，支持录音、AI生成访谈纪要和能力打分表。
+天智院技术管理门户——基于公司技术能力图谱（43项能力评估体系），提供技术能力全景可视化、员工能力评估与缺口分析、知识库管理、调研访谈等核心功能。系统包含3大类9子类共43道能力评估问题，支持录音、AI生成访谈纪要和能力打分表。
 
 从 v1.2 起定位从调研工具升级为技术管理门户，首页突出技术服务旭日图（三列布局），能力分析页支持单大类旭日图切换和按能力/按人员双维度评分查询。
 
@@ -12,16 +12,28 @@
 
 | 版本 | 日期 | 变更内容 |
 |------|------|----------|
-| v1.3.0 | 2025-04-22 | 首页布局优化（评分等级图例下移、覆盖情况面板移除、右侧精简为知识速览+最新动态）；导航栏分区重构（核心功能+常用工具区分标识）；小旭日图点击跳转能力分析页；avgScore→companyScore语义重命名；隐藏供应商/专家空壳Tab；密级体系基础框架(security.ts)；文件上传服务封装(storage.ts)；middleware→proxy迁移；4级/5级评分颜色区分 |
+| v1.4.1 | 2025-04-23 | 首页加载优化(内存缓存5min)；录音码率优化(16kbps Opus)；录音上传错误处理增强；补充信息+更新打分表；管理员初始化知识库；字体优化(全局字体栈+抗锯齿+旭日图字号)；导航栏字体统一(14px)；大类汇总"最高分"→"能力均分"；能力分析旭日图禁用emphasis；知识库增强(category/Markdown样式/校验) |
 | v1.4.0 | 2025-04-22 | P2知识库升级：新增knowledge页面(Wiki编辑/外部链接/文件上传/能力说明编辑)；capability_descriptions+knowledge_docs数据表；5个API路由(capability-descriptions/knowledge-docs/knowledge-upload/knowledge-stats)；43项能力说明预填充；能力详情面板集成知识展示；首页知识速览面板接入真实统计 |
-| v1.4.1 | 2025-04-23 | 知识库增强：knowledge_category字段(工作方法/相关案例/政策标准/其他资料)；浏览模式按4分类展示；Markdown深色主题样式；.md文件MIME修正；扫描件PDF下载提示；关联能力项+知识分类必选校验 |
+| v1.3.0 | 2025-04-22 | 首页布局优化；导航栏分区重构；小旭日图点击跳转；avgScore→companyScore；隐藏供应商/专家空壳Tab；密级体系基础框架；文件上传服务封装；middleware→proxy迁移；4级/5级评分颜色区分 |
 | v1.2.0 | - | 定位升级为技术管理门户，首页三列布局，能力分析双维度 |
 | v1.1.0 | - | 基础调研工具，录音访谈，AI生成纪要和打分表 |
 | v1.0.0 | - | 初始版本 |
 
 ## 技术栈
 
-Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts | Supabase (PostgreSQL + Storage) | coze-coding-dev-sdk (LLM + ASR)
+Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts (echarts-for-react) | Supabase (PostgreSQL + Storage) | coze-coding-dev-sdk (LLM + ASR) | mammoth + pdf-parse (文档解析)
+
+### 核心依赖
+
+| 包名 | 用途 |
+|------|------|
+| next | 框架 (App Router) |
+| react / react-dom | UI 渲染 |
+| echarts / echarts-for-react | 旭日图可视化 |
+| @supabase/supabase-js | 数据库 + Storage |
+| coze-coding-dev-sdk | LLM 生成 + ASR 转写 |
+| mammoth | Word 文档解析 |
+| pdf-parse | PDF 文档解析 |
 
 ## 路由结构
 
@@ -40,34 +52,34 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts | S
 根据任务关键词匹配相关模块，按需 `read_file` 加载详细文档。
 
 ### 全局基础层
-- **描述**: 全局样式、API工具(request/authHeaders/downloadFile)、类型定义、认证、导航
-- **文件**: globals.css, lib/api.ts, lib/auth.ts, lib/types.ts, portal-nav.tsx, use-auth.tsx, middleware.ts
+- **描述**: 全局样式、API工具(request/authHeaders/downloadFile)、类型定义、认证、导航、缓存
+- **文件**: globals.css, lib/api.ts, lib/auth.ts, lib/types.ts, lib/cache.ts, portal-nav.tsx, use-auth.tsx, proxy.ts
 - **影响**: 修改此层文件会影响所有页面
 - **详情**: `docs/module-global.md`
-- **关键词**: 样式、CSS、API请求、认证、登录、token、类型、导航、401
+- **关键词**: 样式、CSS、API请求、认证、登录、token、类型、导航、401、缓存
 
 ### 技术图谱层
-- **描述**: 首页驾驶舱（三列布局：左规划+运营小旭日图、中技术服务大旭日图 aspect-ratio 正方形+radius 150%、右知识速览+最新动态）、能力分析页（单大类旭日图+缺口分析+双维度评分表）、仪表盘API、能力详情面板（含知识库：能力说明+关联文档）、知识库统计API
+- **描述**: 首页驾驶舱（三列布局）、能力分析页（单大类旭日图+双维度评分表）、仪表盘API(缓存5min)、能力详情面板（含知识库）、知识库统计API(缓存5min)
 - **文件**: app/page.tsx, app/api/dashboard/route.ts, capability-analysis/page.tsx, capability-detail-panel.tsx
 - **影响**: 修改此层不影响调研管理
 - **详情**: `docs/module-portal.md`
-- **关键词**: 首页、驾驶舱、旭日图、仪表盘、dashboard、能力分析、缺口、评分、可视化、aspect-ratio、radius
+- **关键词**: 首页、驾驶舱、旭日图、仪表盘、dashboard、能力分析、缺口、评分、可视化、缓存
 
 ### 调研管理层
-- **描述**: 访谈调研(录音+评分)、访谈记录(纪要/打分表CRUD)、问题管理、录音上传、LLM生成
-- **文件**: interview/page.tsx, records/, manage/, api.ts, interview.css, survey/(re-export)
+- **描述**: 访谈调研(录音16kbps Opus+评分)、访谈记录(纪要/打分表CRUD/补充信息/更新打分表)、问题管理、录音上传(5min超时)、LLM生成(SSE流式)
+- **文件**: interview/page.tsx, records/, manage/, api.ts, interview.css, hooks/use-recording.ts, survey/(re-export)
 - **影响**: 修改此层不影响技术图谱
 - **详情**: `docs/module-interview.md`
-- **关键词**: 访谈、调研、录音、纪要、打分表、问题管理、生成、ASR、SSE
+- **关键词**: 访谈、调研、录音、纪要、打分表、问题管理、生成、ASR、SSE、补充信息
 
 ### 知识库层
-- **描述**: 知识库页面(Wiki编辑/预览/外部链接/文件上传/能力说明编辑)、能力说明CRUD、知识文档CRUD、文件上传+内容提取(mammoth/pdf-parse)、知识统计
+- **描述**: 知识库页面(Wiki/外部链接/文件上传/能力说明/4分类浏览)、能力说明CRUD、知识文档CRUD、文件上传+内容提取(mammoth/pdf-parse)、知识统计
 - **文件**: knowledge/page.tsx, api/capability-descriptions/route.ts, api/knowledge-docs/route.ts, api/knowledge-docs/[id]/route.ts, api/knowledge-upload/route.ts, api/knowledge-stats/route.ts, lib/storage.ts, lib/markdown.ts, lib/security.ts
 - **影响**: 修改此层不影响调研管理；修改API会影响首页知识速览和能力详情面板
 - **关键词**: 知识库、Wiki、能力说明、文档、外部链接、文件上传、mammoth、pdf-parse、知识速览
 
 ### 数据库
-- **描述**: 表结构(interview_records/questions/audios/capability_descriptions/knowledge_docs)、开发/生产环境category命名差异、43项问题分类、Storage bucket(knowledge-files)
+- **描述**: 表结构(interview_records/questions/audios/capability_descriptions/knowledge_docs)、开发/生产环境category命名差异、43项问题分类、Storage bucket(knowledge-files/interview-audios)
 - **详情**: `docs/database.md`
 - **关键词**: 数据库、Supabase、PostgreSQL、category、命名差异、表结构、问题分类
 
@@ -84,7 +96,7 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts | S
 ## 模块间依赖关系
 
 ```
-全局基础层 ←── 技术图谱层（依赖 request, useAuth, types）
+全局基础层 ←── 技术图谱层（依赖 request, useAuth, types, cache）
 全局基础层 ←── 调研管理层（依赖 request, downloadFile, useAuth, types, useRecording）
 全局基础层 ←── 知识库层（依赖 request, useAuth, storage, markdown）
 技术图谱层 ←── 知识库层（首页知识速览用 knowledge-stats，详情面板用 capability-descriptions + knowledge-docs）
@@ -97,15 +109,20 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts | S
 | 决策 | 说明 |
 |------|------|
 | 首页三列布局 | `grid: 1fr auto 1fr`，中列 `aspect-ratio: 1/1` 自动正方形，技术服务突出 |
-| 旭日图尺寸 | 首页技术服务 radius 150%；能力分析页技术服务 130%，规划/运维 80%；字体 8/7px |
+| 旭日图字号 | 首页大图 11/10px+emphasis；能力分析 8/7px+disabled emphasis |
 | 旭日图定位 | ECharts 绝对定位铺满灰色框，标题浮层半透明覆盖在图表上方 |
 | 能力分析双维度 | "按能力"表格内联人员评分+可展开详情；"按人员"左右分栏选人查分 |
-| 覆盖情况面板 | 未覆盖→已覆盖→团队均分→需提升（替代原"缺口"表述） |
-| 评分聚合规则 | 公司能力 = 各能力项得分最高员工的得分；未收集信息=不打分(不计入) |
+| 评分聚合规则 | 公司能力 = 各能力项得分最高员工的得分；大类均分 = 各能力项公司得分的平均值；未收集信息=不打分(不计入) |
 | 评分数据来源 | 优先 answers.rating，回退 score_table_md 解析；生成评分表时自动回写 rating |
+| 评分标签 | 大类汇总用"能力均分"；单个能力项用"最高分" |
+| 首页缓存 | dashboard + knowledge-stats 内存缓存5分钟，数据变更时主动清除 |
+| 录音参数 | Opus 16kbps 单声道 16kHz，15分钟≈1.8MB，分片10s |
+| 录音上传 | 5分钟超时，兼容代理超时/非标准响应，错误提示含可能原因 |
 | 知识库文档类型 | wiki(自建Markdown)、extracted(文件提取)、link(外部链接)、file(纯文件) |
-| 文件上传限制 | 仅Word(.docx)/PDF(.pdf)/Markdown(.md)，50MB上限，mammoth+pdf-parse提取内容 |
+| 知识分类 | knowledge_category: 工作方法/相关案例/政策标准/其他资料 |
+| 文件上传限制 | 仅Word(.docx)/PDF(.pdf)/Markdown(.md)，50MB上限 |
 | 能力说明upsert | ON CONFLICT (question_id) DO UPDATE，每个能力项只有一条说明 |
+| 导航栏样式 | 核心功能+常用工具统一14px字号，即将上线项灰色降级 |
 
 ## 构建和测试命令
 
@@ -129,7 +146,4 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts | S
 - **图表**: ECharts 通过 `echarts-for-react` 的 `<ReactECharts>` 组件使用
 - **导入路径**: 使用 `@/` 别名指向 `src/`
 - **包管理**: 仅 pnpm，严禁 npm/yarn
-
-## 包管理规范
-
-**仅允许使用 pnpm**，严禁使用 npm 或 yarn。
+- **日志**: 后端统一使用 `console.info`/`warn`/`error`，不用 `console.log`

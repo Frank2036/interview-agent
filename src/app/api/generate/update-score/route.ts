@@ -231,7 +231,7 @@ ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须�
 
           if (controllerClosed) { safeClose(); return; }
 
-          console.log(`[UpdateScore] 打分表生成完成, 长度=${generatedScoreTable.length}`);
+          console.info(`[UpdateScore] 打分表生成完成, 长度=${generatedScoreTable.length}`);
 
           // 如果打分表为空
           if (!generatedScoreTable) {
@@ -269,7 +269,7 @@ ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须�
                 }
               }
             }
-            console.log(`[UpdateScore] 评分回写完成, answers条目数=${Object.keys(updatedAnswers).length}`);
+            console.info(`[UpdateScore] 评分回写完成, answers条目数=${Object.keys(updatedAnswers).length}`);
           }
 
           // 保存到数据库（只更新打分表和answers，不动纪要）

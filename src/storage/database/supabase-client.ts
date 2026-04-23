@@ -15,18 +15,6 @@ function loadEnv(): void {
   }
 
   try {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const dotenv = require('dotenv');
-      dotenv.config();
-      if (process.env.COZE_SUPABASE_URL && process.env.COZE_SUPABASE_ANON_KEY) {
-        envLoaded = true;
-        return;
-      }
-    } catch {
-      // dotenv not available
-    }
-
     const { execSync } = require('child_process'); // eslint-disable-line @typescript-eslint/no-require-imports
     const pythonCode = `
 import os

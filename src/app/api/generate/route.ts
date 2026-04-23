@@ -34,7 +34,7 @@ async function convertToSupportedAudio(inputBuffer: Buffer, inputFormat: string)
       timeout: 120000,
     });
     const outputBuffer = await readFile(outputPath);
-    console.log(`[ASR] 音频转换完成: ${normalizedFormat} → mp3, 大小=${inputBuffer.length}→${outputBuffer.length}`);
+    console.info(`[ASR] 音频转换完成: ${normalizedFormat} → mp3, 大小=${inputBuffer.length}→${outputBuffer.length}`);
     return { buffer: outputBuffer, format: 'mp3' };
   } catch (convError) {
     console.error(`[ASR] 音频格式转换失败:`, convError instanceof Error ? convError.message : convError);
@@ -166,7 +166,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    console.log(`[Generate] 共收集${audioEntries.length}条待转写录音`);
+    console.info(`[Generate] 共收集${audioEntries.length}条待转写录音`);
 
     if (audioEntries.length > 0) {
       const asrClient = new ASRClient(config, customHeaders);
@@ -185,20 +185,20 @@ export async function POST(request: NextRequest) {
 
           const arrayBuffer = await (fileData as Blob).arrayBuffer();
           let audioBuffer: Buffer = Buffer.from(arrayBuffer);
-          console.log(`[ASR] 下载完成: ${entry.label}, 大小=${audioBuffer.length}字节`);
+          console.info(`[ASR] 下载完成: ${entry.label}, 大小=${audioBuffer.length}字节`);
 
           const converted = await convertToSupportedAudio(audioBuffer, entry.format);
           audioBuffer = converted.buffer;
 
           const base64Data = audioBuffer.toString('base64');
-          console.log(`[ASR] 开始转写: ${entry.label}, base64长度=${base64Data.length}`);
+          console.info(`[ASR] 开始转写: ${entry.label}, base64长度=${base64Data.length}`);
 
           const result = await asrClient.recognize({
             uid: recordId,
             base64Data,
           });
 
-          console.log(`[ASR] 转写完成: ${entry.label}, text长度=${result.text?.length || 0}`);
+          console.info(`[ASR] 转写完成: ${entry.label}, text长度=${result.text?.length || 0}`);
           if (result.text?.trim()) {
             transcriptionParts.push(`【${entry.label}】\n${result.text.trim()}`);
           }
@@ -209,7 +209,7 @@ export async function POST(request: NextRequest) {
 
       if (transcriptionParts.length > 0) {
         audioTranscription = transcriptionParts.join('\n\n');
-        console.log(`[Generate] ASR转写总长度=${audioTranscription.length}`);
+        console.info(`[Generate] ASR转写总长度=${audioTranscription.length}`);
       }
     }
 
@@ -383,7 +383,7 @@ ${audioTranscription ? `\n【录音转写内容】：\n${audioTranscription}` : 
 
           if (controllerClosed) { safeClose(); return; }
 
-          console.log(`[Generate] 纪要生成完成, 长度=${generatedSummary.length}`);
+          console.info(`[Generate] 纪要生成完成, 长度=${generatedSummary.length}`);
 
           // === 从纪要生成打分表 ===
           safeEnqueue(encoder.encode(sseData({ type: 'status', message: '正在生成能力打分表...' })));
@@ -426,7 +426,7 @@ ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须�
 
           if (controllerClosed) { safeClose(); return; }
 
-          console.log(`[Generate] 打分表生成完成, 长度=${generatedScoreTable.length}`);
+          console.info(`[Generate] 打分表生成完成, 长度=${generatedScoreTable.length}`);
 
           // 如果打分表为空，用纪要内容兜底
           if (!generatedScoreTable) {
@@ -470,7 +470,7 @@ ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须�
                 }
               }
             }
-            console.log(`[Generate] 评分回写完成, answers条目数=${Object.keys(updatedAnswers).length}`);
+            console.info(`[Generate] 评分回写完成, answers条目数=${Object.keys(updatedAnswers).length}`);
           }
 
           // 保存到数据库
