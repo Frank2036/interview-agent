@@ -580,6 +580,23 @@ export default function KnowledgePage() {
                       点击查看外部文档 ↗
                     </a>
                   </div>
+                ) : selectedDoc.file_storage_path ? (
+                  <div style={{ padding: 24, textAlign: 'center', background: 'rgba(30,41,59,0.6)', borderRadius: 8, border: '1px solid rgba(148,163,184,0.1)' }}>
+                    <div style={{ fontSize: 28, marginBottom: 8 }}>📄</div>
+                    <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 4 }}>
+                      {selectedDoc.doc_type === 'file'
+                        ? '此文件为扫描件/图片型PDF，无法提取文字内容'
+                        : '此文件无法提取文字内容'}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#64748b', marginBottom: 12 }}>请下载原文件查看</div>
+                    <button onClick={() => downloadFile(selectedDoc)} style={{
+                      fontSize: 12, color: '#a78bfa', background: 'rgba(167,139,250,0.08)',
+                      border: '1px solid rgba(167,139,250,0.25)', borderRadius: 6, padding: '6px 20px',
+                      cursor: 'pointer', fontWeight: 500,
+                    }}>
+                      下载原文件
+                    </button>
+                  </div>
                 ) : (
                   <div style={{ color: '#475569', fontSize: 12 }}>暂无内容</div>
                 )}
