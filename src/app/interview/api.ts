@@ -142,10 +142,32 @@ export const audioApi = {
           localStorage.removeItem(AUTH_TOKEN_KEY);
           window.dispatchEvent(new CustomEvent('auth:unauthorized'));
         }
-        return { success: false, error: '未登录，请重新输入密码' };
+        return { success: false as const, error: '未登录，请重新输入密码' };
+      }
+
+      // 非成功状态码，尝试解析错误信息
+      if (!response.ok) {
+        let errorMsg = `上传失败 (HTTP ${response.status})`;
+        try {
+          const errData = await response.json();
+          // 兼容多种错误响应格式:
+          // 标准格式: { success: false, error: '...' }
+          // 代理格式: { statusCode: 504, message: 'Gateway Timeout' }
+          // 其他格式: { detail: '...' } / { msg: '...' }
+          errorMsg = errData.error || errData.message || errData.detail || errData.msg || errorMsg;
+        } catch {
+          // JSON 解析失败，使用默认消息
+          if (response.status === 504) errorMsg = '服务器超时，录音文件可能过大';
+          if (response.status === 413) errorMsg = '录音文件超过服务器大小限制';
+        }
+        return { success: false as const, error: errorMsg };
       }
 
       const data = await response.json();
+      // 校验响应格式
+      if (data.success === false) {
+        return { success: false as const, error: data.error || '服务器返回未知错误' };
+      }
       return data as import('@/lib/types').ApiResponse<{
         id: string;
         fileName: string;
@@ -154,9 +176,14 @@ export const audioApi = {
       }>;
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
-        return { success: false, error: '录音上传超时，请重试' };
+        return { success: false as const, error: '录音上传超时（5分钟），请检查网络连接' };
       }
-      return { success: false, error: `录音上传失败: ${error instanceof Error ? error.message : '网络错误'}` };
+      const msg = error instanceof Error ? error.message : '网络错误';
+      // 区分网络中断和其他错误
+      if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Network request failed')) {
+        return { success: false as const, error: '网络连接中断，录音上传失败（录音数据已保存在本地）' };
+      }
+      return { success: false as const, error: `录音上传失败: ${msg}` };
     } finally {
       clearTimeout(timeoutId);
     }

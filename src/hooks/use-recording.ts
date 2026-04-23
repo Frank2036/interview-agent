@@ -26,6 +26,13 @@ export function useRecording(): UseRecordingReturn {
   const stopResolveRef = useRef<((blob: Blob | null) => void) | null>(null);
   // 记录启动时间，用于日志
   const startTimeRef = useRef<number>(0);
+  // 用 ref 存储 blob，避免 stop() 的 stale closure 问题
+  const audioBlobRef = useRef<Blob | null>(null);
+
+  // 同步更新 ref
+  useEffect(() => {
+    audioBlobRef.current = audioBlob;
+  }, [audioBlob]);
 
   // 释放麦克风和清理计时器
   const cleanupStream = useCallback(() => {
@@ -47,10 +54,24 @@ export function useRecording(): UseRecordingReturn {
 
     console.info(`[Recording] onstop触发 | 录音时长: ${durationSec}s | 分片数: ${chunkCount} | 总大小: ${(totalSize / 1024 / 1024).toFixed(2)}MB`);
 
+    if (chunkCount === 0 || totalSize === 0) {
+      console.warn('[Recording] 无有效录音数据（0分片或0字节）');
+      setAudioBlob(null);
+      audioBlobRef.current = null;
+      setIsRecording(false);
+      cleanupStream();
+      if (stopResolveRef.current) {
+        stopResolveRef.current(null);
+        stopResolveRef.current = null;
+      }
+      return;
+    }
+
     const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
     console.info(`[Recording] 生成blob | size: ${(blob.size / 1024 / 1024).toFixed(2)}MB | type: ${blob.type}`);
 
     setAudioBlob(blob);
+    audioBlobRef.current = blob;
     setIsRecording(false);
     cleanupStream();
 
@@ -64,13 +85,31 @@ export function useRecording(): UseRecordingReturn {
   const start = useCallback(async (): Promise<boolean> => {
     try {
       console.info('[Recording] 尝试获取麦克风权限...');
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          // 语音识别专用配置：16kHz采样率、单声道、低码率
+          // 15分钟录音约1.8MB，远小于默认码率的14MB
+          channelCount: 1,
+          sampleRate: 16000,
+        },
+      });
       streamRef.current = stream;
 
-      const mediaRecorder = new MediaRecorder(stream);
+      // 选择最优音频格式：优先 Opus 编码（压缩率最高）
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : 'audio/ogg';
+
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType,
+        audioBitsPerSecond: 16000, // 16kbps，语音识别足够，大幅减少文件体积
+      });
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
       setAudioBlob(null);
+      audioBlobRef.current = null;
 
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) {
@@ -95,7 +134,7 @@ export function useRecording(): UseRecordingReturn {
         }
       };
 
-      mediaRecorder.start(5000); // 每5秒触发一次 ondataavailable，避免长时间录音内存暴涨
+      mediaRecorder.start(10000); // 每10秒触发一次 ondataavailable，减少内存碎片
       startTimeRef.current = Date.now();
       setIsRecording(true);
       setRecordingTime(0);
@@ -114,7 +153,7 @@ export function useRecording(): UseRecordingReturn {
         }
       }, 1000);
 
-      console.info('[Recording] 录音启动成功, 分片间隔5s');
+      console.info(`[Recording] 录音启动成功 | 格式: ${mimeType} | 码率: 16kbps | 分片间隔10s`);
       return true;
     } catch (error) {
       console.error('[Recording] 启动录音失败:', error);
@@ -132,12 +171,13 @@ export function useRecording(): UseRecordingReturn {
         stopResolveRef.current = resolve;
         mediaRecorderRef.current.stop();
       } else {
-        console.warn(`[Recording] stop()时MediaRecorder状态异常: ${mediaRecorderRef.current?.state || 'null'}, 返回当前audioBlob`);
-        // 不在录音状态，直接返回当前 blob
-        resolve(audioBlob);
+        // 不在录音状态，直接返回 ref 中的 blob（避免 stale closure）
+        const blob = audioBlobRef.current;
+        console.warn(`[Recording] stop()时MediaRecorder状态异常: ${mediaRecorderRef.current?.state || 'null'}, 返回ref中的blob: ${blob ? `${(blob.size / 1024 / 1024).toFixed(2)}MB` : 'null'}`);
+        resolve(blob);
       }
     });
-  }, [audioBlob]);
+  }, []);
 
   const formatTime = useCallback((seconds: number) => {
     const mins = Math.floor(seconds / 60);

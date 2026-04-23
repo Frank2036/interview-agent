@@ -149,6 +149,10 @@ export default function InterviewPage() {
       // 检查是否录音从未启动
       console.warn('[Interview] 结束访谈时无录音数据，isRecording=false, audioBlob=null');
     }
+    // 最终检查：如果仍无数据，也记录状态供排查
+    if (!audioBlobRef.current) {
+      console.warn(`[Interview] 无录音数据 | isRecording: ${recording.isRecording} | audioError: ${recording.audioError} | audioBlob: ${recording.audioBlob ? 'exists' : 'null'}`);
+    }
     setShowCompleteModal(true);
   };
 
@@ -224,13 +228,14 @@ export default function InterviewPage() {
           const uploadResult = await audioApi.upload(file, currentRecord.id, 'complete');
           if (!uploadResult.success) {
             console.error('[Interview] 录音上传失败:', uploadResult.error);
-            alert(`录音上传失败: ${uploadResult.error}，将继续生成纪要（不含录音转写）`);
+            const errMsg = uploadResult.error || '未知错误';
+            alert(`录音上传失败: ${errMsg}\n\n可能原因: 录音文件较大，网络上传超时。\n将继续生成纪要（不含录音转写）。`);
           } else {
             console.info('[Interview] 录音上传成功');
           }
         } catch (uploadErr) {
           console.error('[Interview] 录音上传异常:', uploadErr);
-          alert(`录音上传失败: ${uploadErr instanceof Error ? uploadErr.message : '网络错误'}，将继续生成纪要（不含录音转写）`);
+          alert(`录音上传异常: ${uploadErr instanceof Error ? uploadErr.message : '网络错误'}\n\n将继续生成纪要（不含录音转写）。`);
         }
       } else if (recording.isRecording || recording.audioError) {
         console.warn('[Interview] 无录音数据可供上传，录音可能未成功启动');
