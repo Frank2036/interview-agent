@@ -419,7 +419,7 @@ export default function RecordsPage() {
                 <th>状态</th>
                 <th>录音</th>
                 <th>纪要</th>
-                <th>打分表</th>
+                <th style={{ textAlign: 'center' }}>打分表</th>
                 <th></th>
               </tr>
             </thead>
