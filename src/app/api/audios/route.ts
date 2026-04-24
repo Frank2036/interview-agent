@@ -20,10 +20,21 @@ const ALLOWED_AUDIO_TYPES = [
 // UUID 格式校验
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// 上传录音文件
+// 上传录音文件 / 注册直传录音路径
 export async function POST(request: NextRequest) {
   try {
     const client = getSupabaseClient();
+    const contentType = request.headers.get('content-type') || '';
+
+    // 注册模式：前端直传 Supabase Storage 后回调，只传路径（小请求体，绕过代理 body size 限制）
+    if (contentType.includes('application/json')) {
+      const body = await request.json();
+      if (body.mode === 'register') {
+        return await handleRegister(client, body);
+      }
+    }
+
+    // 传统模式：通过 API Route 上传文件
     const formData = await request.formData();
     
     const file = formData.get('file') as File;
@@ -152,4 +163,101 @@ export async function POST(request: NextRequest) {
     console.error('[Audio] 上传异常:', error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });
   }
+}
+
+/**
+ * 注册模式：前端直传 Supabase Storage 后回调
+ * 只接收 storagePath 等元数据，不再接收文件
+ */
+async function handleRegister(client: ReturnType<typeof getSupabaseClient>, body: {
+  recordId: string;
+  questionId: string;
+  storagePath: string;
+  fileName: string;
+}) {
+  const { recordId, questionId, storagePath, fileName } = body;
+
+  if (!recordId || !questionId || !storagePath) {
+    console.warn('[Audio] 注册模式参数缺失');
+    return NextResponse.json({ success: false, error: '缺少必要参数' }, { status: 400 });
+  }
+
+  // 校验 recordId 格式
+  if (!UUID_REGEX.test(recordId)) {
+    return NextResponse.json({ success: false, error: '非法的记录ID' }, { status: 400 });
+  }
+
+  // 校验 questionId 格式
+  if (questionId !== 'complete' && !UUID_REGEX.test(questionId)) {
+    return NextResponse.json({ success: false, error: '非法的问题ID' }, { status: 400 });
+  }
+
+  // 校验 storagePath 格式（防止路径注入）
+  if (!storagePath.startsWith('audios/') || storagePath.includes('..')) {
+    return NextResponse.json({ success: false, error: '非法的存储路径' }, { status: 400 });
+  }
+
+  console.info(`[Audio] 注册直传录音 | recordId: ${recordId} | questionId: ${questionId} | path: ${storagePath}`);
+
+  // 获取签名URL
+  const { data: signData, error: signError } = await client.storage
+    .from('interview-audios')
+    .createSignedUrl(storagePath, 3600);
+  const signedUrl = signData?.signedUrl || null;
+  if (signError) {
+    console.error('[Audio] 生成签名URL失败:', signError.message);
+  }
+
+  // 完整录音（questionId='complete'）存到 record 的 audio_zip_path 字段
+  if (questionId === 'complete') {
+    const { error: updateError } = await client
+      .from('interview_records')
+      .update({ audio_zip_path: storagePath, updated_at: new Date().toISOString() })
+      .eq('id', recordId);
+
+    if (updateError) {
+      console.error('[Audio] 更新audio_zip_path失败:', updateError.message);
+      return NextResponse.json({ success: false, error: `保存录音路径失败: ${updateError.message}` }, { status: 500 });
+    }
+
+    console.info(`[Audio] 完整录音注册完成 | recordId: ${recordId} | path: ${storagePath}`);
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        fileName: fileName || 'recording',
+        storagePath,
+        publicUrl: signedUrl,
+      },
+    });
+  }
+
+  // 逐题录音：保存录音记录到 interview_audios 表
+  const { data: audioData, error: dbError } = await client
+    .from('interview_audios')
+    .insert({
+      record_id: recordId,
+      question_id: questionId,
+      file_name: fileName || 'recording',
+      storage_path: storagePath,
+    })
+    .select()
+    .single();
+
+  if (dbError) {
+    console.error('[Audio] 保存录音记录失败:', dbError.message);
+    return NextResponse.json({ success: false, error: `保存录音记录失败: ${dbError.message}` }, { status: 500 });
+  }
+
+  console.info(`[Audio] 逐题录音注册完成 | recordId: ${recordId} | questionId: ${questionId} | audioId: ${audioData.id}`);
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      id: audioData.id,
+      fileName: audioData.file_name,
+      storagePath: audioData.storage_path,
+      publicUrl: signedUrl,
+    },
+  });
 }
