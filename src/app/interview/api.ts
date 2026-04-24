@@ -161,13 +161,13 @@ export const audioApi = {
       const fileName = `${recordId}_${questionId}_${timestamp}_${randomSuffix}.${safeExt}`;
       const storagePath = `audios/${recordId}/${fileName}`;
 
-      // Step 3: 直传 Supabase Storage（使用 application/octet-stream 绕过 MIME 类型限制）
+      // Step 3: 直传 Supabase Storage
       const arrayBuffer = await file.arrayBuffer();
       const uploadRes = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${storagePath}`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${anonKey}`,
-          'Content-Type': 'application/octet-stream',
+          'Content-Type': file.type || 'audio/webm',
           'x-upsert': 'true',
         },
         body: arrayBuffer,
