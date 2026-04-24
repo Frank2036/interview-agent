@@ -351,13 +351,15 @@ ${audioTranscription ? `\n【录音转写内容】：\n${audioTranscription}` : 
           // === 从纪要生成打分表 ===
           safeEnqueue(encoder.encode(sseData({ type: 'status', message: '正在生成能力打分表...' })));
 
+          const additionalInfo = (record.additional_info || '').trim();
+
           const scoreUserPrompt = buildScoreUserPrompt({
             employeeName: record.employee_name,
             department: record.department,
             position: record.position,
             scorableQuestionsList,
             summaryText: generatedSummary,
-            additionalInfo: '',
+            additionalInfo,
             hasManualContent,
             manualAnswersSummary,
           });
