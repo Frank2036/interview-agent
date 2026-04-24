@@ -67,11 +67,17 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (!record.summary_md) {
-      return new Response(sseData({ type: 'error', error: '访谈纪要不存在，请先生成纪要' }), {
+    // === 如果没有纪要，尝试从录音自动生成 ===
+    let summaryMd = record.summary_md || '';
+    const needGenerateSummary = !summaryMd && !!record.audio_zip_path;
+    if (!summaryMd && !record.audio_zip_path) {
+      return new Response(sseData({ type: 'error', error: '该记录没有访谈纪要和录音，无法更新打分表。请先上传录音或录入访谈纪要。' }), {
         status: 400,
         headers: { 'Content-Type': 'text/event-stream' },
       });
+    }
+    if (needGenerateSummary) {
+      console.info(`[UpdateScore] 无纪要但有录音(${record.audio_zip_path})，将在流中先自动生成纪要`);
     }
 
     // 获取所有问题
@@ -175,7 +181,7 @@ export async function POST(request: NextRequest) {
 ${questionsList}
 
 访谈纪要：
-${record.summary_md}
+${summaryMd}
 
 ${additionalInfo ? `\n【补充信息】（由访谈人员提供的额外信息，与纪要同等重要）：\n${additionalInfo}\n` : ''}
 ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须优先尊重：\n${manualAnswersSummary}` : ''}
@@ -212,6 +218,112 @@ ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须�
         };
 
         try {
+          // === 如果没有纪要，先自动从录音生成纪要 ===
+          if (needGenerateSummary) {
+            safeEnqueue(encoder.encode(sseData({ type: 'status', message: '未发现访谈纪要，正在从录音自动生成...' })));
+
+            try {
+              // Step 1: ASR 转写
+              const { getSupabaseClient } = await import('@/storage/database/supabase-client');
+              const supabase = getSupabaseClient();
+              const audioPath = record.audio_zip_path!;
+
+              // 下载录音文件
+              const { data: audioData, error: downloadError } = await supabase.storage
+                .from('interview-audios')
+                .download(audioPath);
+
+              if (downloadError || !audioData) {
+                throw new Error(`下载录音失败: ${downloadError?.message || '文件不存在'}`);
+              }
+
+              const audioBuffer = Buffer.from(await audioData.arrayBuffer());
+              const audioBase64 = audioBuffer.toString('base64');
+
+              // 推断MIME类型
+              const ext = audioPath.split('.').pop()?.toLowerCase() || 'webm';
+              const mimeMap: Record<string, string> = {
+                webm: 'audio/webm', mp3: 'audio/mp3', mpeg: 'audio/mpeg',
+                wav: 'audio/wav', m4a: 'audio/x-m4a', ogg: 'audio/ogg',
+                flac: 'audio/flac', opus: 'audio/opus',
+              };
+              const audioMime = mimeMap[ext] || 'audio/webm';
+
+              safeEnqueue(encoder.encode(sseData({ type: 'status', message: '正在语音转写...' })));
+
+              const { ASRClient } = await import('coze-coding-dev-sdk');
+              const asrClient = new ASRClient();
+              const asrResult = await asrClient.recognize({
+                base64Data: audioBase64,
+              });
+
+              const transcribedText = asrResult.text || '';
+              if (!transcribedText.trim()) {
+                throw new Error('语音转写结果为空，无法生成纪要');
+              }
+
+              console.info(`[UpdateScore] ASR转写完成，文本长度: ${transcribedText.length}`);
+
+              // Step 2: LLM 生成纪要
+              safeEnqueue(encoder.encode(sseData({ type: 'status', message: '正在生成访谈纪要...' })));
+
+              const { LLMClient: SummaryLLMClient } = await import('coze-coding-dev-sdk');
+              const summaryClient = new SummaryLLMClient(config, customHeaders);
+
+              const summarySystemPrompt = `你是一位专业的访谈纪要撰写专家。请根据以下访谈录音转写文本，撰写一份结构化的访谈纪要。
+
+要求：
+1. 纪要应包含：访谈对象基本信息、各维度能力分析
+2. 按能力分类组织内容，每个能力项分析：具体经验与项目经历、能力水平判断
+3. 客观、准确，基于转写内容，不做臆断
+4. 使用Markdown格式`;
+
+              const summaryMessages = [
+                { role: 'system' as const, content: summarySystemPrompt },
+                { role: 'user' as const, content: `访谈对象：${record.employee_name}（${record.department} / ${record.position}）\n访谈日期：${record.interview_date}\n\n访谈录音转写文本：\n${transcribedText}` },
+              ];
+
+              let summaryContent = '';
+              const summaryStream = summaryClient.stream(summaryMessages, {
+                model: 'doubao-seed-2-0-pro-260215',
+                temperature: 0.3,
+              });
+
+              for await (const chunk of summaryStream) {
+                if (chunk.content) {
+                  summaryContent += chunk.content;
+                  safeEnqueue(encoder.encode(sseData({
+                    type: 'summary_chunk',
+                    content: chunk.content,
+                  })));
+                }
+              }
+
+              // Step 3: 保存纪要到数据库
+              if (summaryContent.trim()) {
+                summaryMd = summaryContent;
+                const { error: updateError } = await supabase
+                  .from('interview_records')
+                  .update({ summary_md: summaryMd, updated_at: new Date().toISOString() })
+                  .eq('id', recordId);
+
+                if (updateError) {
+                  console.error('[UpdateScore] 保存纪要失败:', updateError.message);
+                } else {
+                  console.info('[UpdateScore] 纪要自动生成并保存成功');
+                }
+              }
+
+              safeEnqueue(encoder.encode(sseData({ type: 'status', message: '纪要生成完成，正在生成打分表...' })));
+            } catch (summaryError) {
+              const errMsg = summaryError instanceof Error ? summaryError.message : '未知错误';
+              console.error('[UpdateScore] 自动生成纪要失败:', errMsg);
+              safeEnqueue(encoder.encode(sseData({ type: 'error', error: `自动生成纪要失败: ${errMsg}` })));
+              safeClose();
+              return;
+            }
+          }
+
           safeEnqueue(encoder.encode(sseData({ type: 'status', message: '正在更新能力打分表...' })));
 
           const llmClient = new LLMClient(config, customHeaders);
