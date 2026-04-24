@@ -375,7 +375,7 @@ export function PortalNav() {
             </button>
           </>
         )}
-        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.4.1</span>
+        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.5.0</span>
       </div>
     </nav>
   );
