@@ -321,12 +321,13 @@ export async function POST(request: NextRequest) {
           const updatedAnswers = parseScoreTableToAnswers(generatedScoreTable, questions, record.answers || {});
           console.info(`[UpdateScore] 评分回写完成, answers条目数=${Object.keys(updatedAnswers).length}`);
 
-          // 保存到数据库（只更新打分表和answers，不动纪要）
+          // 保存到数据库（更新打分表、answers 和状态）
           const { error: updateError } = await client
             .from('interview_records')
             .update({
               score_table_md: generatedScoreTable,
               answers: updatedAnswers,
+              status: 'completed',
               updated_at: new Date().toISOString(),
             })
             .eq('id', recordId);
