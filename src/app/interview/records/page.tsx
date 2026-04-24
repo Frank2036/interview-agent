@@ -196,12 +196,13 @@ export default function RecordsPage() {
 
   // 更新打分表
   const handleUpdateScore = async (record: InterviewRecord) => {
-    if (!record.summary_md) {
-      alert('该记录没有访谈纪要，无法更新打分表');
+    // 如果没有纪要也没有录音，前端提前拦截
+    if (!record.summary_md && !record.audio_zip_path) {
+      alert('该记录没有访谈纪要和录音，无法更新打分表。请先上传录音或录入访谈纪要。');
       return;
     }
     setUpdatingScoreRecordId(record.id);
-    setUpdateScoreStatus('正在生成打分表...');
+    setUpdateScoreStatus(record.summary_md ? '正在生成打分表...' : '正在从录音自动生成纪要...');
     try {
       const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const response = await fetch('/api/generate/update-score', {
@@ -234,6 +235,9 @@ export default function RecordsPage() {
             const data = JSON.parse(line.slice(6));
             if (data.type === 'status') {
               setUpdateScoreStatus(data.message);
+            } else if (data.type === 'summary_chunk') {
+              // 纪要自动生成时的进度
+              setUpdateScoreStatus(`正在自动生成纪要...`);
             } else if (data.type === 'score_chunk') {
               scoreTableMd += data.content;
               setUpdateScoreStatus(`正在生成打分表... ${scoreTableMd.length}字`);
