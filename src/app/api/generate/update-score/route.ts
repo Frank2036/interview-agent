@@ -5,8 +5,10 @@ import { clearCache, CACHE_KEYS } from '@/lib/cache';
 import {
   getScoreDescription,
   SCORE_SYSTEM_PROMPT,
+  SUMMARY_SYSTEM_PROMPT,
   buildScorableQuestionsList,
   buildScoreUserPrompt,
+  buildSummaryUserPrompt,
   parseScoreTableToAnswers,
 } from '../score-prompt';
 
@@ -15,6 +17,25 @@ export const maxDuration = 300;
 
 function sseData(data: Record<string, unknown>): string {
   return `data: ${JSON.stringify(data)}\n\n`;
+}
+
+// 构建完整问题清单（纪要需要所有问题，含不评分的）
+function buildAllQuestionsList(
+  questions: Array<{ category: string; question_order: number; title: string }>
+): string {
+  const catGroups: Record<string, typeof questions> = {};
+  questions.forEach(q => {
+    const cat = q.category || '未分类';
+    if (!catGroups[cat]) catGroups[cat] = [];
+    catGroups[cat].push(q);
+  });
+  let result = '';
+  Object.entries(catGroups).forEach(([category, qs]) => {
+    result += `${category}：`;
+    result += qs.map(q => `${q.question_order}. ${q.title}`).join('、');
+    result += '\n';
+  });
+  return result;
 }
 
 /**
@@ -188,23 +209,28 @@ export async function POST(request: NextRequest) {
 
               console.info(`[UpdateScore] ASR转写完成，文本长度: ${transcribedText.length}`);
 
-              // Step 2: LLM 生成纪要
+              // Step 2: LLM 生成纪要（使用共享 prompt，与正常调研流程格式一致）
               safeEnqueue(encoder.encode(sseData({ type: 'status', message: '正在生成访谈纪要...' })));
 
               const { LLMClient: SummaryLLMClient } = await import('coze-coding-dev-sdk');
               const summaryClient = new SummaryLLMClient(config, customHeaders);
 
-              const summarySystemPrompt = `你是一位专业的访谈纪要撰写专家。请根据以下访谈录音转写文本，撰写一份结构化的访谈纪要。
-
-要求：
-1. 纪要应包含：访谈对象基本信息、各维度能力分析
-2. 按能力分类组织内容，每个能力项分析：具体经验与项目经历、能力水平判断
-3. 客观、准确，基于转写内容，不做臆断
-4. 使用Markdown格式`;
+              // 构建完整问题清单（纪要需要覆盖所有问题，包括不评分的）
+              const allQuestionsList = buildAllQuestionsList(questions);
 
               const summaryMessages = [
-                { role: 'system' as const, content: summarySystemPrompt },
-                { role: 'user' as const, content: `访谈对象：${record.employee_name}（${record.department} / ${record.position}）\n访谈日期：${record.interview_date}\n\n访谈录音转写文本：\n${transcribedText}` },
+                { role: 'system' as const, content: SUMMARY_SYSTEM_PROMPT },
+                { role: 'user' as const, content: buildSummaryUserPrompt({
+                  employeeName: record.employee_name,
+                  department: record.department,
+                  position: record.position,
+                  interviewDate: record.interview_date,
+                  interviewer: record.interviewer || undefined,
+                  questionsList: allQuestionsList,
+                  manualAnswersSummary,
+                  hasManualContent,
+                  transcribedText: transcribedText,
+                }) },
               ];
 
               let summaryContent = '';

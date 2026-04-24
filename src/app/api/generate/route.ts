@@ -9,8 +9,10 @@ import { join } from 'path';
 import {
   getScoreDescription,
   SCORE_SYSTEM_PROMPT,
+  SUMMARY_SYSTEM_PROMPT,
   buildScorableQuestionsList,
   buildScoreUserPrompt,
+  buildSummaryUserPrompt,
   parseScoreTableToAnswers,
 } from './score-prompt';
 
@@ -249,51 +251,20 @@ export async function POST(request: NextRequest) {
     // === Step 2: LLM 生成访谈纪要 ===
     const llmClient = new LLMClient(config, customHeaders);
 
-    const summarySystemPrompt = `你是一位专业的企业人才评估顾问，负责根据员工访谈内容撰写客观详实的访谈纪要。
-
-要求：
-1. 纪要必须客观忠实反映访谈内容，不要臆造或过度推断
-2. 纪要应详细完整，覆盖访谈中提到的每个能力维度
-3. 每个能力项的分析应包含：员工的具体经验描述、项目经历、能力水平判断
-4. 如果录音转写中有口语化表达，需要整理为书面语，但保留原意
-5. 结构清晰，按能力维度分类组织
-6. 手动输入的回答和评分优先级高于录音转写内容，如两者有冲突，以手动输入为准
-
-⚠️ 能力区分要求（极其重要）：
-本系统将能力分为三大类，纪要中必须严格区分，不可混用：
-- 咨询类（规划设计咨询）：评估的是方案编制、方法论输出、客户沟通等咨询工作能力
-- 技术类（技术服务）：评估的是技术实现和技术管理能力——即能否动手完成系统开发、部署、集成、调试等技术交付工作
-- 运维类（运营运维服务）：评估的是运维保障、流程规范、应急响应等运维工作能力
-
-对于技术类能力，如果员工的经验仅限于编写方案文档、参与规划研讨、做售前支持等咨询性工作，而没有实际的技术实现和技术管理经验（如系统开发、架构设计、技术选型、代码编写、系统部署、故障排查等），纪要中必须明确指出"该能力项仅有咨询/方案编制经验，缺乏技术实现经验"，不可将咨询经验等同于技术实现能力。
-
-纪要结构：
-- 一、员工基本信息（表格）
-- 二、各维度能力分析（按分类详细展开，每个能力项都要分析，严格区分咨询经验与技术实现经验）
-- 三、核心优势总结
-- 四、待提升领域
-- 五、发展建议
-
-请直接输出Markdown格式，不要包含任何解释性文字。`;
-
-    const summaryUserPrompt = `请根据以下访谈数据撰写访谈纪要。
-
-员工信息：
-- 姓名：${record.employee_name}
-- 部门：${record.department}
-- 职位：${record.position}
-- 访谈日期：${record.interview_date}
-${record.interviewer ? `- 访谈人：${record.interviewer}` : ''}
-
-能力评估问题清单：
-${questionsList}
-${hasManualContent ? `\n【用户手动输入】访谈回答（优先级最高）：\n${manualAnswersSummary}` : ''}
-${audioTranscription ? `\n【录音转写内容】：\n${audioTranscription}` : ''}
-
-请撰写详实客观的访谈纪要，每个提到的能力项都应有具体分析。`;
+    const summaryUserPrompt = buildSummaryUserPrompt({
+      employeeName: record.employee_name,
+      department: record.department,
+      position: record.position,
+      interviewDate: record.interview_date,
+      interviewer: record.interviewer || undefined,
+      questionsList,
+      manualAnswersSummary,
+      hasManualContent,
+      transcribedText: audioTranscription || undefined,
+    });
 
     const summaryMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
-      { role: 'system', content: summarySystemPrompt },
+      { role: 'system', content: SUMMARY_SYSTEM_PROMPT },
       { role: 'user', content: summaryUserPrompt },
     ];
 
