@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 
 const NAV_ITEMS = [
   { href: '/', label: '技术图谱', icon: '◈', matchPrefixes: ['/'] },
-  { href: '/capability-analysis', label: '能力分析', icon: '◉', matchPrefixes: ['/capability-analysis'] },
+  { href: '/capability-analysis', label: '能力清单', icon: '◉', matchPrefixes: ['/capability-analysis'] },
   { href: '/knowledge', label: '知识库', icon: '▤', matchPrefixes: ['/knowledge'] },
 ];
 

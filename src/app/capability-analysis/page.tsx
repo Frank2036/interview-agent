@@ -72,7 +72,7 @@ function getScoreColor(score: number, alpha = 1): string {
   return `rgba(6,182,212,${alpha})`;
 }
 
-const SCORE_LABELS: Record<number, string> = { 5: '专家级', 4: '熟练级', 3: '应用级', 2: '了解级', 1: '未知' };
+const SCORE_LABELS: Record<number, string> = { 5: '资深', 4: '专家', 3: '应用', 2: '参与', 1: '了解' };
 
 // === 大类主题色 ===
 const MAJOR_THEMES: Record<string, { primary: string; bg: string }> = {
@@ -84,9 +84,9 @@ const MAJOR_THEMES: Record<string, { primary: string; bg: string }> = {
 // === Tab 配置 ===
 type TabKey = 'employee' | 'supplier' | 'expert';
 const TABS: { key: TabKey; label: string; icon: string; hidden?: boolean }[] = [
-  { key: 'employee', label: '员工能力分析', icon: '👤' },
-  { key: 'supplier', label: '供应商清单', icon: '🏢' },
-  { key: 'expert', label: '专家资源', icon: '🎓' },
+  { key: 'employee', label: '员工能力清单', icon: '👤' },
+  { key: 'supplier', label: '供应商能力清单', icon: '🏢' },
+  { key: 'expert', label: '专家能力清单', icon: '🎓' },
 ];
 
 // === 单大类旭日图配置 ===

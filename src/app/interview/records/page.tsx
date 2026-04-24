@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { interviewApi } from '../api';
+import { interviewApi, audioApi } from '../api';
 import { downloadFile } from '@/lib/api';
 import { AUTH_TOKEN_KEY } from '@/lib/auth';
 import '../interview.css';
@@ -102,11 +102,11 @@ function getScoreBg(score: number): string {
 
 // 评分等级简称
 function getLevelShort(score: number): string {
-  if (score >= 5) return '专家';
-  if (score >= 4) return '熟练';
+  if (score >= 5) return '资深';
+  if (score >= 4) return '专家';
   if (score >= 3) return '应用';
-  if (score >= 2) return '了解';
-  if (score >= 1) return '未知';
+  if (score >= 2) return '参与';
+  if (score >= 1) return '了解';
   return '-';
 }
 
@@ -123,6 +123,9 @@ export default function RecordsPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  // 录音上传状态
+  const [uploadingRecordId, setUploadingRecordId] = useState<string | null>(null);
 
   // 提交其他信息
   const [additionalInfoRecordId, setAdditionalInfoRecordId] = useState<string | null>(null);
@@ -272,6 +275,36 @@ export default function RecordsPage() {
   const handleDateChange = (value: string) => {
     setSearchInput(prev => ({ ...prev, date: value }));
     setSearchActive(prev => ({ ...prev, date: value }));
+  };
+
+  const handleUploadAudio = async (record: InterviewRecord) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'audio/*,.webm,.mp3,.wav,.m4a,.ogg,.flac';
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      // 文件大小检查 (50MB)
+      if (file.size > 50 * 1024 * 1024) {
+        alert('录音文件不能超过50MB');
+        return;
+      }
+      setUploadingRecordId(record.id);
+      try {
+        const result = await audioApi.upload(file, record.id, 'complete');
+        if (result.success) {
+          alert('录音上传成功，可以使用"更新打分表"生成评分');
+          await loadRecords();
+        } else {
+          alert('录音上传失败: ' + (result.error || '未知错误'));
+        }
+      } catch (err) {
+        alert('录音上传异常: ' + (err instanceof Error ? err.message : '网络错误'));
+      } finally {
+        setUploadingRecordId(null);
+      }
+    };
+    input.click();
   };
 
   const handleDelete = async (id: string) => {
@@ -449,7 +482,9 @@ export default function RecordsPage() {
                         <button type="button" className="link-btn" onClick={() => handleDownloadAudio(record.audio_public_url!, `${record.employee_name}_${record.interview_date}_完整录音.webm`)}>下载</button>
                       </div>
                     ) : (
-                      <span className="text-muted">-</span>
+                      <button type="button" className="link-btn" onClick={() => handleUploadAudio(record)} disabled={uploadingRecordId === record.id} style={{ opacity: uploadingRecordId === record.id ? 0.5 : 1 }}>
+                        {uploadingRecordId === record.id ? '上传中...' : '上传'}
+                      </button>
                     )}
                   </td>
                   <td>

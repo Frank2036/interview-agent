@@ -485,11 +485,11 @@ export default function DashboardPage() {
             <div style={{ position: 'absolute', bottom: 8, left: 12, right: 12, zIndex: 10, background: 'rgba(15,23,42,0.75)', borderRadius: 6, padding: '5px 10px', display: 'flex', alignItems: 'center', gap: 10, backdropFilter: 'blur(4px)' }}>
               {[
                 { score: 0, label: '未覆盖', color: '#64748b' },
-                { score: 1, label: '未知', color: '#ef4444' },
-                { score: 2, label: '了解级', color: '#f97316' },
-                { score: 3, label: '应用级', color: '#eab308' },
-                { score: 4, label: '熟练级', color: '#22c55e' },
-                { score: 5, label: '专家级', color: '#06b6d4' },
+                { score: 1, label: '了解', color: '#ef4444' },
+                { score: 2, label: '参与', color: '#f97316' },
+                { score: 3, label: '应用', color: '#eab308' },
+                { score: 4, label: '专家', color: '#22c55e' },
+                { score: 5, label: '资深', color: '#06b6d4' },
               ].map(item => (
                 <div key={item.score} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                   <span style={{ width: 8, height: 8, borderRadius: 2, background: item.color, flexShrink: 0 }} />
@@ -503,7 +503,26 @@ export default function DashboardPage() {
 
         {/* 右列：信息面板 */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {/* 知识速览（最上方，知识库的门面） */}
+          {/* 评分等级定义 */}
+          <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9', marginBottom: 6 }}>📊 评分等级</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {[
+                { score: 5, label: '资深', desc: '领导过多个大型项目，能够输出方法论', color: '#06b6d4' },
+                { score: 4, label: '专家', desc: '领导过大型项目，能指导初级员工', color: '#22c55e' },
+                { score: 3, label: '应用', desc: '领导过1-2个项目', color: '#eab308' },
+                { score: 2, label: '参与', desc: '在指导下参与过相关项目', color: '#f97316' },
+                { score: 1, label: '了解', desc: '对该能力项有基础认知', color: '#ef4444' },
+              ].map(item => (
+                <div key={item.score} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: 2, background: item.color, flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, fontWeight: 600, color: item.color, minWidth: 24 }}>{item.score}-{item.label}</span>
+                  <span style={{ fontSize: 10, color: '#94a3b8' }}>{item.desc}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          {/* 知识速览（知识库的门面） */}
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>📚 知识速览</span>

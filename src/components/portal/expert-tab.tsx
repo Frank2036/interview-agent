@@ -34,7 +34,7 @@ function getScoreColor(score: number, alpha = 1): string {
   return `rgba(6,182,212,${alpha})`;
 }
 
-const SCORE_LABELS: Record<number, string> = { 5: '专家级', 4: '熟练级', 3: '应用级', 2: '了解级', 1: '未知' };
+const SCORE_LABELS: Record<number, string> = { 5: '资深', 4: '专家', 3: '应用', 2: '参与', 1: '了解' };
 
 // === 表单初始值 ===
 const EMPTY_FORM = {
@@ -179,7 +179,7 @@ export function ExpertTab({ categories }: { categories: Category[] }) {
             <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
               <div style={{ fontSize: 36, marginBottom: 8 }}>🎓</div>
               <div>暂无专家数据</div>
-              <div style={{ fontSize: 11, marginTop: 4 }}>点击右上角"新增专家"添加</div>
+              <div style={{ fontSize: 11, marginTop: 4 }}>点击右上角&ldquo;新增专家&rdquo;添加</div>
             </div>
           ) : (
             experts.map(expert => {
@@ -399,24 +399,23 @@ export function ExpertTab({ categories }: { categories: Category[] }) {
               {Object.keys(selectedExpert.ratings || {}).length > 0 && (
                 <div>
                   <div style={{ fontSize: 10, color: '#64748b', marginBottom: 4 }}>擅长能力</div>
-                  <div style={{ maxHeight: 200, overflow: 'auto' }}>
+                  <div style={{ maxHeight: 260, overflow: 'auto' }}>
                     {categories.map(cat => {
                       const rated = cat.items.filter(i => selectedExpert.ratings[i.id] !== undefined);
                       if (rated.length === 0) return null;
                       return (
-                        <div key={cat.majorCategory} style={{ marginBottom: 6 }}>
-                          <div style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8', marginBottom: 2 }}>{cat.majorCategory} · {cat.name}</div>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+                        <div key={cat.majorCategory} style={{ marginBottom: 8 }}>
+                          <div style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8', marginBottom: 3, borderBottom: '1px solid rgba(148,163,184,0.1)', paddingBottom: 2 }}>{cat.majorCategory} · {cat.name}</div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                             {rated.map(item => {
                               const score = selectedExpert.ratings[item.id];
                               return (
-                                <span key={item.id} style={{
-                                  fontSize: 10, padding: '2px 8px', borderRadius: 3,
-                                  background: getScoreColor(score, 0.15), color: getScoreColor(score),
-                                  border: `1px solid ${getScoreColor(score, 0.25)}`,
-                                }}>
-                                  {item.title} <strong>{score}</strong> {SCORE_LABELS[Math.round(score)] || ''}
-                                </span>
+                                <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 4px', borderRadius: 3, background: getScoreColor(score, 0.06) }}>
+                                  <span style={{ width: 6, height: 6, borderRadius: 2, background: getScoreColor(score), flexShrink: 0 }} />
+                                  <span style={{ fontSize: 11, color: '#e2e8f0', flex: 1 }}>{item.title}</span>
+                                  <span style={{ fontSize: 11, fontWeight: 700, color: getScoreColor(score) }}>{score}</span>
+                                  <span style={{ fontSize: 9, color: getScoreColor(score, 0.8) }}>{SCORE_LABELS[Math.round(score)] || ''}</span>
+                                </div>
                               );
                             })}
                           </div>

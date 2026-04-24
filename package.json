@@ -22,6 +22,7 @@
     "react-dom": "19.2.3"
   },
   "devDependencies": {
+    "@react-dev-inspector/babel-plugin": "^2.0.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pdf-parse": "1.1.1",
@@ -30,6 +31,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.1.1",
     "tailwindcss": "^4",
+    "tsx": "^4.21.0",
     "typescript": "^5"
   },
   "packageManager": "pnpm@9.0.0",
