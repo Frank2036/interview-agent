@@ -13,6 +13,16 @@ import {
   applyManualRatingsToScoreTable,
 } from '../score-prompt';
 
+// 结构化日志辅助：所有日志自动带 recordId 前缀，便于生产环境按记录追踪
+function createLogger(recordId: string) {
+  const prefix = `[UpdateScore:${recordId.substring(0, 8)}]`;
+  return {
+    info: (msg: string, ...args: unknown[]) => console.info(`${prefix} ${msg}`, ...args),
+    warn: (msg: string, ...args: unknown[]) => console.warn(`${prefix} ${msg}`, ...args),
+    error: (msg: string, ...args: unknown[]) => console.error(`${prefix} ${msg}`, ...args),
+  };
+}
+
 // 更新打分表可能耗时较长
 export const maxDuration = 300;
 
@@ -48,6 +58,7 @@ function buildAllQuestionsList(
 export async function POST(request: NextRequest) {
   try {
     const { recordId } = await request.json();
+    const log = createLogger(recordId || 'unknown');
 
     if (!recordId || typeof recordId !== 'string') {
       return new Response(sseData({ type: 'error', error: '缺少recordId参数' }), {
@@ -93,7 +104,7 @@ export async function POST(request: NextRequest) {
       });
     }
     if (needGenerateSummary) {
-      console.info(`[UpdateScore] 无纪要但有录音(${record.audio_zip_path})，将在流中先自动生成纪要`);
+      log.info(`无纪要但有录音(${record.audio_zip_path})，将在流中先自动生成纪要`);
     }
 
     // 获取所有问题
@@ -208,7 +219,7 @@ export async function POST(request: NextRequest) {
                 throw new Error('语音转写结果为空，无法生成纪要');
               }
 
-              console.info(`[UpdateScore] ASR转写完成，文本长度: ${transcribedText.length}`);
+              log.info(`ASR转写完成，文本长度: ${transcribedText.length}`);
 
               // Step 2: LLM 生成纪要（使用共享 prompt，与正常调研流程格式一致）
               safeEnqueue(encoder.encode(sseData({ type: 'status', message: '正在生成访谈纪要...' })));
@@ -259,16 +270,16 @@ export async function POST(request: NextRequest) {
                   .eq('id', recordId);
 
                 if (updateError) {
-                  console.error('[UpdateScore] 保存纪要失败:', updateError.message);
+                  log.error('[UpdateScore] 保存纪要失败:', updateError.message);
                 } else {
-                  console.info('[UpdateScore] 纪要自动生成并保存成功');
+                  log.info('纪要自动生成并保存成功');
                 }
               }
 
               safeEnqueue(encoder.encode(sseData({ type: 'status', message: '纪要生成完成，正在生成打分表...' })));
             } catch (summaryError) {
               const errMsg = summaryError instanceof Error ? summaryError.message : '未知错误';
-              console.error('[UpdateScore] 自动生成纪要失败:', errMsg);
+              log.error('[UpdateScore] 自动生成纪要失败:', errMsg);
               safeEnqueue(encoder.encode(sseData({ type: 'error', error: `自动生成纪要失败: ${errMsg}` })));
               safeClose();
               return;
@@ -311,7 +322,7 @@ export async function POST(request: NextRequest) {
 
           if (controllerClosed) { safeClose(); return; }
 
-          console.info(`[UpdateScore] 打分表生成完成, 长度=${generatedScoreTable.length}`);
+          log.info(`打分表生成完成, 长度=${generatedScoreTable.length}`);
 
           // 如果打分表为空
           if (!generatedScoreTable) {
@@ -320,7 +331,7 @@ export async function POST(request: NextRequest) {
 
           // === 解析打分表，将评分回写到 answers ===
           const updatedAnswers = parseScoreTableToAnswers(generatedScoreTable, questions, record.answers || {});
-          console.info(`[UpdateScore] 评分回写完成, answers条目数=${Object.keys(updatedAnswers).length}`);
+          log.info(`评分回写完成, answers条目数=${Object.keys(updatedAnswers).length}`);
 
           // === 将手动评分覆盖到打分表 Markdown，确保数据源一致 ===
           const finalScoreTable = applyManualRatingsToScoreTable(generatedScoreTable, questions, updatedAnswers);
@@ -337,7 +348,7 @@ export async function POST(request: NextRequest) {
             .eq('id', recordId);
 
           if (updateError) {
-            console.error('[UpdateScore] 保存失败:', updateError.message);
+            log.error('[UpdateScore] 保存失败:', updateError.message);
           } else {
             // 数据已变更，清除 dashboard 缓存
             clearCache(CACHE_KEYS.DASHBOARD);
@@ -350,7 +361,7 @@ export async function POST(request: NextRequest) {
           })));
 
         } catch (error) {
-          console.error('[UpdateScore] 生成失败:', error);
+          log.error('[UpdateScore] 生成失败:', error);
           safeEnqueue(encoder.encode(sseData({
             type: 'error',
             error: error instanceof Error ? error.message : '更新打分表失败',

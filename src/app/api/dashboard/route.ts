@@ -36,8 +36,6 @@ const MAJOR_ORDER: Record<string, number> = {
   '运营运维服务': 3,
 };
 
-const TOTAL_EMPLOYEE_TARGET = 30; // 员工调研目标人数
-
 /**
  * 解析 score_table_md，提取能力项名称到评分的映射
  * 格式: | 序号 | 能力维度 | 能力项 | 评分 | 等级 | 评分依据 |

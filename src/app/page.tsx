@@ -3,8 +3,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import ReactECharts from 'echarts-for-react';
-import { request } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
+import { useApi } from '@/hooks/use-api';
 import { CapabilityDetailPanel } from '@/components/portal/capability-detail-panel';
 
 // === 类型 ===
@@ -220,39 +220,17 @@ function getSmallSunburstOption(chart: SunburstChart, dataSources: { employee: b
 // === 主页面 ===
 export default function DashboardPage() {
   const { authenticated, loading: authLoading } = useAuth();
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [dataSources, setDataSources] = useState<{ employee: boolean; vendor: boolean; expert: boolean }>({ employee: true, vendor: false, expert: false });
-  const [knowledgeStats, setKnowledgeStats] = useState<{
+  const router = useRouter();
+
+  const { data, loading, error, reload: loadDashboard } = useApi<DashboardData>('/dashboard', { autoLoad: false });
+  const { data: knowledgeStats, reload: loadKnowledgeStats } = useApi<{
     totalDocs: number; describedCapabilities: number; coveredCapabilities: number;
     categoryCounts: Record<string, number>;
     capabilityDocCounts: Record<string, number>;
     categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>>;
-  } | null>(null);
-  const router = useRouter();
-
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const res = await request<DashboardData>('/dashboard');
-    if (res.success && res.data) setData(res.data);
-    else setError(res.error || '加载失败');
-    setLoading(false);
-  }, []);
-
-  const loadKnowledgeStats = useCallback(async () => {
-    try {
-      const res = await request<{
-        totalDocs: number; describedCapabilities: number; coveredCapabilities: number;
-        categoryCounts: Record<string, number>;
-        capabilityDocCounts: Record<string, number>;
-        categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>>;
-      }>('/knowledge-stats');
-      if (res.success && res.data) setKnowledgeStats(res.data);
-    } catch { /* 静默失败，不影响首页 */ }
-  }, []);
+  }>('/knowledge-stats', { autoLoad: false });
 
   useEffect(() => {
     if (authenticated && !authLoading) {

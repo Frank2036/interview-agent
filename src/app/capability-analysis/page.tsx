@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import ReactECharts from 'echarts-for-react';
-import { request } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
+import { useApi } from '@/hooks/use-api';
 import { ExpertTab } from '@/components/portal/expert-tab';
 import { VendorTab } from '@/components/portal/vendor-tab';
 
@@ -171,8 +171,6 @@ export default function CapabilityAnalysisPage() {
 function CapabilityAnalysisContent() {
   const { authenticated, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<TabKey>('employee');
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(false);
   // 默认选中"技术服务"
   const searchParams = useSearchParams();
   const initialMajor = searchParams.get('major') || '技术服务';
@@ -188,12 +186,7 @@ function CapabilityAnalysisContent() {
   // 数据源多选
   const [dataSources, setDataSources] = useState<{ employee: boolean; vendor: boolean; expert: boolean }>({ employee: true, vendor: false, expert: false });
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    const res = await request<DashboardData>('/dashboard');
-    if (res.success && res.data) setData(res.data);
-    setLoading(false);
-  }, []);
+  const { data, loading, reload: loadData } = useApi<DashboardData>('/dashboard', { autoLoad: false });
 
   useEffect(() => {
     if (authenticated && !authLoading) {
