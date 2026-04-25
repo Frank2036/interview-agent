@@ -201,6 +201,15 @@ export default function RecordsPage() {
       alert('该记录没有访谈纪要和录音，无法更新打分表。请先上传录音或录入访谈纪要。');
       return;
     }
+    // 二次确认
+    const hasExistingScore = !!record.score_table_md;
+    const confirmed = window.confirm(
+      hasExistingScore
+        ? '将重新生成打分表，已有内容会被覆盖，是否继续？'
+        : '确认生成打分表？'
+    );
+    if (!confirmed) return;
+
     setUpdatingScoreRecordId(record.id);
     setUpdateScoreStatus(record.summary_md ? '正在生成打分表...' : '正在从录音自动生成纪要...');
     try {
