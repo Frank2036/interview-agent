@@ -1,6 +1,6 @@
 # 天智院技术管理门户 - 产品规格说明书
 
-**版本**: 1.5.0 | **更新日期**: 2025-04-24
+**版本**: 1.6.0 | **更新日期**: 2025-04-25
 
 ---
 
@@ -38,12 +38,12 @@
 - 每个旭日图上方浮层显示：类别名 + 能力项数 + 能力均分
 - 颜色映射：4/5级绿色系，1-3级橙红色系
 
-### 3.2 能力分析
+### 3.2 能力清单
 
 **路由**: `/capability-analysis`
 
 三 Tab 结构：
-- **员工能力分析**（主 Tab）：单大类旭日图 + 双维度评分
+- **员工能力清单**（主 Tab）：单大类旭日图 + 双维度评分
 - **供应商清单**（隐藏，数据为空）
 - **专家资源**（隐藏，数据为空）
 
@@ -93,6 +93,9 @@
 2. 逐题回答：文本描述 + 能力评分(1-5) + 录音（可选）
 3. 结束调研 → 上传录音 → SSE流式生成纪要 + 打分表
 4. 评分自动回写到 answers
+5. has_rating=false 的问题不出现在打分表中（如"工作背景与职责"、"其他"）
+6. 手动评分优先：手动评分会覆盖LLM生成的评分，打分表Markdown标注"(手动评分)"
+7. 后期可点击"生成打分表"重新生成（含二次确认弹窗），补充信息会纳入打分考量
 
 录音技术参数：
 - 编码：Opus (audio/webm;codecs=opus)
@@ -116,11 +119,11 @@
 
 | 等级 | 描述 | 颜色 |
 |------|------|------|
-| 5 | 行业领先 | 深绿 #059669 |
-| 4 | 体系完善 | 浅绿 #10b981 |
-| 3 | 基本具备 | 黄色 #eab308 |
-| 2 | 初步建设 | 橙色 #f97316 |
-| 1 | 未起步 | 红色 #ef4444 |
+| 5 | 资深 | 深绿 #059669 |
+| 4 | 专家 | 浅绿 #10b981 |
+| 3 | 应用 | 黄色 #eab308 |
+| 2 | 参与 | 橙色 #f97316 |
+| 1 | 了解 | 红色 #ef4444 |
 
 评分聚合规则：
 - 公司能力 = 各能力项得分最高员工的得分
@@ -155,9 +158,12 @@
 | `/api/knowledge-stats` | GET | 知识库统计（缓存5分钟） |
 | `/api/interviews` | GET/POST | 访谈记录列表/创建 |
 | `/api/interviews/[id]` | GET/PUT/DELETE | 访谈记录详情/更新/删除 |
-| `/api/generate` | POST | 生成纪要+打分表（SSE流式） |
+| `/api/generate` | POST | 生成纪要+打分表（SSE流式，步骤拆分为generate-steps.ts） |
 | `/api/generate/update-score` | POST | 基于补充信息更新打分表（SSE流式） |
-| `/api/audios` | POST | 录音上传 |
+| `/api/audios` | POST | 录音上传（直传Supabase Storage） |
+| `/api/audios/[recordId]` | GET | 查询录音列表 |
+| `/api/questions` | GET/PUT | 问题列表/批量导入 |
+| `/api/questions/[id]` | GET/PUT/DELETE | 问题详情/更新/删除 |
 | `/api/questions/category` | GET | 问题分类列表 |
 | `/api/vendors` | GET | 供应商列表 |
 | `/api/experts` | GET | 专家列表 |
@@ -188,7 +194,16 @@
 - 字体栈：-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei'
 - 抗锯齿：antialiased + grayscale
 - 导航栏：核心功能 + 常用工具统一 14px 字号
-- 旭日图：首页大图 11/10px + emphasis，能力分析 8/7px + disabled emphasis
+- 旭日图：首页大图 11/10px + emphasis，能力清单 8/7px + disabled emphasis
+- 首页指标栏：数字+图标卡片，无百分比
+
+### 7.4 架构约定（v1.6.0 新增）
+
+- **共享打分模块**：`score-prompt.ts` 统一 generate/update-score 两路由的评分prompt和解析逻辑
+- **生成步骤拆分**：`generate-steps.ts` 将生成流程拆为独立函数（下载音频→ASR转写→纪要流→打分表流→保存）
+- **结构化日志**：`createLogger(recordId)` 所有后端日志自动带 recordId 前8位前缀
+- **前端数据加载**：`useApi<T>()` hook 统一 useState+useCallback+useEffect 模式
+- **评分数据一致性**：手动评分覆盖打分表Markdown（applyManualRatingsToScoreTable），确保评分聚合与展示一致
 
 ## 8. 技术栈
 
