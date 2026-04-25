@@ -308,7 +308,7 @@ function CapabilityAnalysisContent() {
 
   if (!data) return <div style={{ padding: 40, color: '#f87171' }}>加载失败</div>;
 
-  const { categories, overview } = data;
+  const { categories } = data;
   const sunburstCharts = overlayedCharts;
   const questionScores = overlayedQuestionScores;
 

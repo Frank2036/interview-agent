@@ -1,11 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import Link from 'next/link';
 import { interviewApi, questionApi, audioApi } from './api';
 import './interview.css';
 import type { InterviewRecord, InterviewQuestion, QuestionAnswer } from '@/lib/types';
-import { RATING_DESCRIPTIONS } from '@/lib/types';
 import { useRecording } from '@/hooks/use-recording';
 import { useAuth } from '@/hooks/use-auth';
 import { QuestionNav } from '@/components/interview/question-nav';

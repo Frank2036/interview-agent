@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { questionApi, exportQuestionsJson } from '../api';
+import { questionApi } from '../api';
 import type { InterviewQuestion } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
 import '../interview.css';

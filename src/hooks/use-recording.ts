@@ -160,7 +160,7 @@ export function useRecording(): UseRecordingReturn {
       setAudioError('无法访问麦克风，录音功能已禁用，但访谈仍可继续进行');
       return false;
     }
-  }, [handleRecorderStop]);
+  }, [handleRecorderStop, cleanupStream]);
 
   const stop = useCallback((): Promise<Blob | null> => {
     return new Promise<Blob | null>((resolve) => {

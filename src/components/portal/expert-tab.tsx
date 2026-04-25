@@ -145,9 +145,6 @@ export function ExpertTab({ categories }: { categories: Category[] }) {
     });
   }
 
-  // 按大类分组能力项
-  const groupedCategories = categories;
-
   return (
     <div>
       {/* 顶部操作栏 */}

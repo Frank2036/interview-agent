@@ -143,8 +143,6 @@ export function VendorTab({ categories }: { categories: Category[] }) {
     });
   }
 
-  const groupedCategories = categories;
-
   return (
     <div>
       {/* 顶部操作栏 */}

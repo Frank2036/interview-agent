@@ -276,18 +276,16 @@ export default function DashboardPage() {
     }
   }, [authenticated, authLoading, loadDashboard, loadKnowledgeStats]);
 
-  // 大类名 → 能力分析页的 selectedMajor 参数映射
-  const MAJOR_PARAM_MAP: Record<string, string> = {
-    '规划设计咨询': '规划设计咨询',
-    '运营运维服务': '运营运维服务',
-    '技术服务': '技术服务',
-  };
-
   const handleSunburstClick = useCallback((params: { data: SunburstChild; treeAncestors?: Array<{ name: string }> }) => {
     if (params.data?.questionId) {
       setSelectedQuestionId(params.data.questionId);
     }
     // 点击小旭日图（规划/运维）的任意扇区，跳转到能力分析页对应大类
+    const MAJOR_PARAM_MAP: Record<string, string> = {
+      '规划设计咨询': '规划设计咨询',
+      '运营运维服务': '运营运维服务',
+      '技术服务': '技术服务',
+    };
     const ancestors = params.treeAncestors || [];
     const chartName = ancestors.length > 0 ? ancestors[ancestors.length - 1]?.name : params.data?.name;
     if (chartName && MAJOR_PARAM_MAP[chartName] && chartName !== '技术服务') {

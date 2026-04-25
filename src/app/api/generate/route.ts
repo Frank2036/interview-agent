@@ -72,7 +72,7 @@ function sseData(data: object): string {
  */
 export async function POST(request: NextRequest) {
   try {
-    const { recordId, useAudio } = await request.json();
+    const { recordId } = await request.json();
 
     if (!recordId || typeof recordId !== 'string') {
       return new Response(sseData({ type: 'error', error: '缺少recordId参数' }), {
