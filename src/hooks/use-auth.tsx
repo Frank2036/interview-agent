@@ -60,7 +60,38 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
     setLoading(false);
   };
 
-  if (!mounted) return null;
+  // 即使未 mount 也渲染基础结构，避免 JS chunk 加载失败时用户完全卡住
+  if (!mounted) {
+    return createPortal(
+      <div style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 99999,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'rgba(0, 0, 0, 0.5)',
+      }}>
+        <div style={{ width: '100%', maxWidth: 380, margin: '0 16px' }}>
+          <div style={{
+            background: '#fff',
+            borderRadius: 16,
+            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+            padding: 32,
+          }}>
+            <div style={{ textAlign: 'center', marginBottom: 32 }}>
+              <h1 style={{ fontSize: 24, fontWeight: 700, color: '#1f2937', margin: 0 }}>天智院技术管理门户</h1>
+              <p style={{ color: '#9ca3af', marginTop: 8, fontSize: 14 }}>加载中...</p>
+            </div>
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  }
 
   return createPortal(
     <div style={{
@@ -83,7 +114,7 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
           padding: 32,
         }}>
           <div style={{ textAlign: 'center', marginBottom: 32 }}>
-            <h1 style={{ fontSize: 24, fontWeight: 700, color: '#1f2937', margin: 0 }}>员工访谈调研系统</h1>
+            <h1 style={{ fontSize: 24, fontWeight: 700, color: '#1f2937', margin: 0 }}>天智院技术管理门户</h1>
             <p style={{ color: '#9ca3af', marginTop: 8, fontSize: 14 }}>请输入访问密码</p>
           </div>
 
