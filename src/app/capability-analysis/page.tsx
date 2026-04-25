@@ -51,7 +51,6 @@ interface DashboardData {
   overview: {
     totalCapabilities: number;
     totalInterviewed: number;
-    employeeCompletionRate: number;
     companyScore: number;
     gapCount: number;
     uncoveredCount: number;

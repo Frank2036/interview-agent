@@ -300,9 +300,6 @@ export async function GET() {
     }
     gapItems.sort((a, b) => a.companyScore - b.companyScore);
 
-    // 完成率
-    const employeeCompletionRate = totalInterviewed > 0 ? Math.round((totalInterviewed / TOTAL_EMPLOYEE_TARGET) * 100) : 0;
-
     // 最新动态
     const recentActivity = records.slice(0, 5).map(r => ({
       id: r.id, employeeName: r.employee_name, department: r.department,
@@ -354,7 +351,6 @@ export async function GET() {
         overview: {
           totalCapabilities: questions.length,
           totalInterviewed,
-          employeeCompletionRate,
           supplierCount: vendors.length,
           supplierCompletionRate: null,
           expertCount: experts.length,

@@ -50,7 +50,6 @@ interface DashboardData {
   overview: {
     totalCapabilities: number;
     totalInterviewed: number;
-    employeeCompletionRate: number;
     supplierCount: number;
     supplierCompletionRate: number | null;
     expertCount: number;
@@ -218,20 +217,6 @@ function getSmallSunburstOption(chart: SunburstChart, dataSources: { employee: b
   };
 }
 
-// === 环形进度 ===
-function RingProgress({ value, size = 36, stroke = 3, color }: { value: number; size?: number; stroke?: number; color: string }) {
-  const r = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * r;
-  const offset = circumference - (value / 100) * circumference;
-  return (
-    <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={stroke} />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke}
-        strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" style={{ transition: 'stroke-dashoffset 1s ease' }} />
-    </svg>
-  );
-}
-
 // === 主页面 ===
 export default function DashboardPage() {
   const { authenticated, loading: authLoading } = useAuth();
@@ -357,28 +342,19 @@ export default function DashboardPage() {
       {/* ===== 指标栏 ===== */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
         {([
-          { label: '能力项总数', value: String(overview.totalCapabilities), icon: '◈', color: '#667eea', ring: false, rv: 0, rc: '', sub: '' },
-          { label: '已调研员工', value: String(overview.totalInterviewed), sub: `/30 ${overview.employeeCompletionRate}%`, ring: true, rv: overview.employeeCompletionRate, rc: '#22d3ee' },
-          { label: '已入库供应商', value: String(overview.supplierCount), sub: '', ring: true, rv: overview.supplierCount > 0 ? 100 : 0, rc: '#fb923c' },
-          { label: '已入库专家', value: String(overview.expertCount), sub: '', ring: true, rv: overview.expertCount > 0 ? 100 : 0, rc: '#a78bfa' },
-        ] as const).map((item, i) => (
+          { label: '能力项总数', value: String(overview.totalCapabilities), icon: '◈', color: '#667eea' },
+          { label: '已调研员工', value: String(overview.totalInterviewed), icon: '◉', color: '#22d3ee' },
+          { label: '已入库供应商', value: String(overview.supplierCount), icon: '◆', color: '#fb923c' },
+          { label: '已入库专家', value: String(overview.expertCount), icon: '◈', color: '#a78bfa' },
+        ]).map((item, i) => (
           <div key={i} style={{
             flex: 1, background: 'rgba(30,41,59,0.8)', borderRadius: 8, padding: '8px 12px',
             border: '1px solid rgba(148,163,184,0.12)', display: 'flex', alignItems: 'center', gap: 10,
           }}>
-            {item.ring ? (
-              <div style={{ position: 'relative', width: 36, height: 36, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <RingProgress value={item.rv} size={36} stroke={3} color={item.rc} />
-                <span style={{ position: 'absolute', fontSize: 8, fontWeight: 700, color: item.rv > 0 ? item.rc : '#64748b' }}>{item.rv > 0 ? `${item.rv}%` : '—'}</span>
-              </div>
-            ) : (
-              <div style={{ width: 32, height: 32, borderRadius: 7, background: `linear-gradient(135deg,${item.color},#764ba2)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>{item.icon}</div>
-            )}
+            <div style={{ width: 32, height: 32, borderRadius: 7, background: `linear-gradient(135deg,${item.color},#764ba2)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>{item.icon}</div>
             <div>
               <div style={{ fontSize: 11, color: '#94a3b8' }}>{item.label}</div>
-              <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2 }}>
-                {item.value}<span style={{ fontSize: 11, fontWeight: 400, color: '#64748b', marginLeft: 3 }}>{item.sub || ''}</span>
-              </div>
+              <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2 }}>{item.value}</div>
             </div>
           </div>
         ))}
