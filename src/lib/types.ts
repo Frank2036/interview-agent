@@ -47,6 +47,7 @@ export interface InterviewQuestion {
 export interface QuestionAnswer {
   knowledgeExperience: string;
   rating: number | null;
+  manual_override?: boolean; // 用户在打分表界面主动修改的评分，不应被 LLM 覆盖
 }
 
 // 录音文件类型

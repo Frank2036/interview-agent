@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
+import { parseScoreTableToAnswers } from '@/app/api/generate/score-prompt';
 
 // UUID 格式校验
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +59,51 @@ export async function PUT(
     }
     if (body.answers !== undefined) updateData.answers = body.answers;
     if (body.summaryMd !== undefined) updateData.summary_md = body.summaryMd;
-    if (body.scoreTableMd !== undefined) updateData.score_table_md = body.scoreTableMd;
+    if (body.scoreTableMd !== undefined) {
+      updateData.score_table_md = body.scoreTableMd;
+      
+      // 当打分表被编辑保存时，检测手动修改的评分并标记 manual_override
+      // 需要获取当前记录的 answers 和问题列表
+      if (body.detectManualOverrides) {
+        const { data: currentRecord } = await client
+          .from('interview_records')
+          .select('answers')
+          .eq('id', id)
+          .maybeSingle();
+
+        const { data: questions } = await client
+          .from('interview_questions')
+          .select('id, title, has_rating')
+          .order('question_order');
+
+        if (currentRecord?.answers && questions?.length) {
+          const existingAnswers = currentRecord.answers as Record<string, unknown>;
+          const newAnswers = parseScoreTableToAnswers(
+            body.scoreTableMd,
+            questions,
+            existingAnswers
+          );
+
+          // 比较新旧 answers，标记 manual_override
+          for (const q of questions) {
+            if (q.has_rating === false) continue;
+            const qId = q.id;
+            const oldRating = (existingAnswers[qId] as Record<string, unknown>)?.rating;
+            const newRating = (newAnswers[qId] as Record<string, unknown>)?.rating;
+
+            if (typeof oldRating === 'number' && typeof newRating === 'number' && oldRating !== newRating) {
+              // 评分被修改了，标记为手动覆盖
+              const answer = newAnswers[qId] as Record<string, unknown>;
+              if (answer) {
+                answer.manual_override = true;
+              }
+            }
+          }
+
+          updateData.answers = newAnswers;
+        }
+      }
+    }
     if (body.audioZipPath !== undefined) updateData.audio_zip_path = body.audioZipPath;
     if (body.additionalInfo !== undefined) updateData.additional_info = String(body.additionalInfo);
 

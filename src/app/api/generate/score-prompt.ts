@@ -119,6 +119,10 @@ ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须�
 /**
  * 从打分表 Markdown 中解析评分，回写到 answers
  * 仅回写 has_rating=true 的题目
+ * 
+ * 评分来源区分：
+ * - LLM 生成的评分：始终覆盖 answers 中的 rating（访谈评分是输入数据，不是最终评估）
+ * - manual_override=true 的评分：保留不变（用户在打分表界面主动修改的评分）
  */
 export function parseScoreTableToAnswers(
   scoreTableMd: string,
@@ -147,8 +151,9 @@ export function parseScoreTableToAnswers(
             updatedAnswers[qId] = { knowledgeExperience: '', rating: score };
           } else {
             const existing = updatedAnswers[qId] as Record<string, unknown>;
-            // 只在原有 rating 为空时回写，不覆盖手动评分
-            if (existing.rating == null || (typeof existing.rating === 'number' && existing.rating === 0)) {
+            // 只在非手动覆盖时回写 LLM 评分
+            // manual_override=true 表示用户主动修改过评分，不应被 LLM 覆盖
+            if (!existing.manual_override) {
               existing.rating = score;
             }
           }
@@ -175,11 +180,12 @@ export function applyManualRatingsToScoreTable(
 ): string {
   const scorableQuestions = questions.filter(q => q.has_rating !== false);
 
-  // 找出所有有手动评分的题目：rating > 0
+  // 仅收集 manual_override=true 的手动评分（用户在打分表界面主动修改的评分）
+  // 访谈时填的评分是 LLM 的输入数据，不是最终评估，不应覆盖 LLM 评分
   const manualRatings: Map<string, { score: number; level: string }> = new Map();
   for (const q of scorableQuestions) {
     const answer = answers[q.id] as Record<string, unknown> | undefined;
-    if (answer && typeof answer.rating === 'number' && answer.rating > 0) {
+    if (answer && answer.manual_override === true && typeof answer.rating === 'number' && answer.rating > 0) {
       const levelObj = SCORE_LEVELS.find(l => l.score === answer.rating);
       manualRatings.set(q.title, {
         score: answer.rating,

@@ -373,7 +373,7 @@ export default function RecordsPage() {
     try {
       const updateData = previewType === 'summary'
         ? { summaryMd: editContent }
-        : { scoreTableMd: editContent };
+        : { scoreTableMd: editContent, detectManualOverrides: true };
       const res = await interviewApi.update(selectedRecord.id, updateData);
       if (res.success && res.data) {
         const updatedRecord = res.data;
