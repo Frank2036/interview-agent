@@ -159,6 +159,81 @@ export function parseScoreTableToAnswers(
   return updatedAnswers;
 }
 
+/**
+ * 将 answers 中的手动评分覆盖到打分表 Markdown 中对应行
+ * 确保 score_table_md 与 answers.rating 数据一致
+ * 
+ * 逻辑：
+ * - 如果 answers[qId].rating 有值（>0），用该值覆盖打分表中的评分和等级
+ * - 如果 answers[qId].rating 为空/0，保留 LLM 生成的评分（已在 parseScoreTableToAnswers 中回写到 answers）
+ * - 同时更新评分依据，标注"(手动评分)"
+ */
+export function applyManualRatingsToScoreTable(
+  scoreTableMd: string,
+  questions: Array<{ id: string; title: string; has_rating?: boolean }>,
+  answers: Record<string, unknown>
+): string {
+  const scorableQuestions = questions.filter(q => q.has_rating !== false);
+
+  // 找出所有有手动评分的题目：rating > 0
+  const manualRatings: Map<string, { score: number; level: string }> = new Map();
+  for (const q of scorableQuestions) {
+    const answer = answers[q.id] as Record<string, unknown> | undefined;
+    if (answer && typeof answer.rating === 'number' && answer.rating > 0) {
+      const levelObj = SCORE_LEVELS.find(l => l.score === answer.rating);
+      manualRatings.set(q.title, {
+        score: answer.rating,
+        level: levelObj ? levelObj.level : String(answer.rating),
+      });
+    }
+  }
+
+  if (manualRatings.size === 0) return scoreTableMd;
+
+  const lines = scoreTableMd.split('\n');
+  const result: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) {
+      result.push(line);
+      continue;
+    }
+    // 跳过表头和分隔行
+    if (trimmed.includes('序号') || trimmed.match(/^\|[\s\-|:]+\|$/)) {
+      result.push(line);
+      continue;
+    }
+
+    const cells = trimmed.split('|').map(c => c.trim()).filter(c => c);
+    if (cells.length >= 5) {
+      const title = cells[2]; // 能力项
+      const manualRating = manualRatings.get(title);
+      if (manualRating) {
+        // 覆盖评分列(索引3)和等级列(索引4)，评分依据列标注手动评分
+        cells[3] = String(manualRating.score);
+        cells[4] = manualRating.level;
+        if (cells.length >= 6) {
+          // 保留原始依据，追加手动评分标记
+          const originalReason = cells[5];
+          if (originalReason.includes('(手动评分)')) {
+            cells[5] = originalReason;
+          } else {
+            cells[5] = `${originalReason} (手动评分)`;
+          }
+        }
+        // 重建 Markdown 行
+        result.push(`| ${cells.join(' | ')} |`);
+        continue;
+      }
+    }
+
+    result.push(line);
+  }
+
+  return result.join('\n');
+}
+
 // ==================== 纪要生成共享逻辑 ====================
 
 /**

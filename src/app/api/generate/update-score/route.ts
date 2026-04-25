@@ -10,6 +10,7 @@ import {
   buildScoreUserPrompt,
   buildSummaryUserPrompt,
   parseScoreTableToAnswers,
+  applyManualRatingsToScoreTable,
 } from '../score-prompt';
 
 // 更新打分表可能耗时较长
@@ -321,11 +322,14 @@ export async function POST(request: NextRequest) {
           const updatedAnswers = parseScoreTableToAnswers(generatedScoreTable, questions, record.answers || {});
           console.info(`[UpdateScore] 评分回写完成, answers条目数=${Object.keys(updatedAnswers).length}`);
 
+          // === 将手动评分覆盖到打分表 Markdown，确保数据源一致 ===
+          const finalScoreTable = applyManualRatingsToScoreTable(generatedScoreTable, questions, updatedAnswers);
+
           // 保存到数据库（更新打分表、answers 和状态）
           const { error: updateError } = await client
             .from('interview_records')
             .update({
-              score_table_md: generatedScoreTable,
+              score_table_md: finalScoreTable,
               answers: updatedAnswers,
               status: 'completed',
               updated_at: new Date().toISOString(),
@@ -341,7 +345,7 @@ export async function POST(request: NextRequest) {
 
           safeEnqueue(encoder.encode(sseData({
             type: 'complete',
-            scoreTableMd: generatedScoreTable,
+            scoreTableMd: finalScoreTable,
             scoreFileName: `${record.employee_name}_${record.interview_date}_能力打分表.md`,
           })));
 
