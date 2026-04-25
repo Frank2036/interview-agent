@@ -1,6 +1,6 @@
 # 天智院技术管理门户
 
-**版本**: 1.5.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
+**版本**: 1.6.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
 
 ## 项目概述
 
@@ -12,6 +12,7 @@
 
 | 版本 | 日期 | 变更内容 |
 |------|------|----------|
+| v1.6.0 | 2025-04-25 | 打分表has_rating过滤(不评分类目不再评分)；评分双重写入修复(手动评分覆盖打分表Markdown)；纪要生成prompt统一(两路由共用)；补充信息传入generate路由；录音上传413→直传Supabase；预览稳定性修复(删除/pnpm-lockyard+resolution-mode=lowest-direct)；首页指标栏简化(去掉百分比)；生成打分表二次确认；结构化日志(recordId前缀)；API步骤拆分(generate-steps.ts)；useApi hook；清理lint warning和冗余依赖 |
 | v1.5.0 | 2025-04-24 | 评分等级重定义(1了解/2参与/3应用/4专家/5资深)；"能力分析"→"能力清单"（导航+Tab）；首页右侧评分等级定义面板+技术类评分说明；供应商/专家擅长能力清单化展示；访谈记录页录音上传功能；纪要Markdown浅色主题；预览弹窗全屏观看；供应商标签保存修复+列表卡片优化 |
 | v1.4.1 | 2025-04-23 | 首页加载优化(内存缓存5min)；录音码率优化(16kbps Opus)；录音上传错误处理增强；补充信息+更新打分表；管理员初始化知识库；字体优化(全局字体栈+抗锯齿+旭日图字号)；导航栏字体统一(14px)；大类汇总"最高分"→"能力均分"；能力分析旭日图禁用emphasis；知识库增强(category/Markdown样式/校验) |
 | v1.4.0 | 2025-04-22 | P2知识库升级：新增knowledge页面(Wiki编辑/外部链接/文件上传/能力说明编辑)；capability_descriptions+knowledge_docs数据表；5个API路由(capability-descriptions/knowledge-docs/knowledge-upload/knowledge-stats)；43项能力说明预填充；能力详情面板集成知识展示；首页知识速览面板接入真实统计 |
