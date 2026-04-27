@@ -426,13 +426,12 @@ export default function ReportPage() {
             </p>
 
             {/* 五类知识 */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 16, marginBottom: 48 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 48 }}>
               {[
                 { icon: '🛠', title: '工作方法', color: '#22d3ee', desc: '标准化方法论和流程规范' },
+                { icon: '💡', title: '相关案例', color: '#10b981', desc: '项目实战经验和教训总结' },
                 { icon: '🔧', title: '产品工具', color: '#a78bfa', desc: '技术工具链和平台能力' },
-                { icon: '📋', title: '产品工具', color: '#f59e0b', desc: '文档模板和交付物标准' },
-                { icon: '💡', title: '实践案例', color: '#10b981', desc: '项目实战经验和教训总结' },
-                { icon: '📁', title: '其他资料', color: '#94a3b8', desc: '外部参考和学习资源' },
+                { icon: '📁', title: '其它资料', color: '#94a3b8', desc: '外部参考和学习资源' },
               ].map((item, i) => (
                 <div key={i} style={{ background: CARD_BG, borderRadius: 12, padding: 24, border: `1px solid ${BORDER}`, textAlign: 'center' }}>
                   <div style={{ fontSize: 32, marginBottom: 12 }}>{item.icon}</div>
