@@ -240,48 +240,64 @@ export default function ReportPage() {
             </h1>
             <div style={{ width: 80, height: 3, background: ACCENT, margin: '24px 0 48px' }} />
 
-            {/* 三条线 */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 32, marginBottom: 48 }}>
+            {/* 四条工作线 - 比例条 */}
+            <div style={{ marginBottom: 32, borderRadius: 8, overflow: 'hidden', display: 'flex', height: 48 }}>
+              <div style={{ flex: 50, background: '#a78bfa', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a', fontWeight: 700, fontSize: 14 }}>项目交付 50%</div>
+              <div style={{ flex: 30, background: '#22d3ee', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a', fontWeight: 700, fontSize: 14 }}>能力清单 30%</div>
+              <div style={{ flex: 10, background: '#a78bfa88', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e2e8f0', fontWeight: 600, fontSize: 12 }}>技术图谱 10%</div>
+              <div style={{ flex: 10, background: '#fb923c88', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e2e8f0', fontWeight: 600, fontSize: 12 }}>知识体系 10%</div>
+            </div>
+
+            {/* 三条管理线卡片 */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 3fr 1fr', gap: 24, marginBottom: 36 }}>
               {[
                 {
                   icon: '🎯', title: '做什么', subtitle: '技术图谱',
-                  pct: '30%', color: '#a78bfa',
+                  pct: '10%', color: '#a78bfa',
                   items: ['定义技术能力分类体系', '明确能力优先级和发展方向', '建立能力评估标准（5级评分）'],
+                  note: '第一年非重点，能力分类已初步建立',
                 },
                 {
                   icon: '👥', title: '谁来做', subtitle: '能力清单',
-                  pct: '10%', color: '#22d3ee',
-                  items: ['量化员工能力水平和缺口', '识别供应商和专家资源', '建立人才与能力的匹配关系'],
+                  pct: '30%', color: '#22d3ee',
+                  items: ['量化员工能力水平和缺口', '识别供应商和专家资源', '建立人才与能力的匹配关系', '年度重点：完成全员能力盘点'],
+                  note: '',
                 },
                 {
                   icon: '📚', title: '怎么做', subtitle: '知识体系',
                   pct: '10%', color: '#fb923c',
                   items: ['沉淀方法论和最佳实践', '建设知识库（方法/工具/案例）', 'AI辅助知识检索和问答'],
+                  note: '第一年非重点，逐步积累',
                 },
               ].map((item, i) => (
-                <div key={i} style={{ background: BG, borderRadius: 16, padding: 32, border: `1px solid ${BORDER}`, position: 'relative', overflow: 'hidden' }}>
+                <div key={i} style={{ background: BG, borderRadius: 16, padding: 28, border: `1px solid ${BORDER}`, position: 'relative', overflow: 'hidden' }}>
                   <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, background: item.color }} />
-                  <div style={{ fontSize: 32, marginBottom: 12 }}>{item.icon}</div>
-                  <div style={{ fontSize: 24, fontWeight: 700, marginBottom: 4 }}>{item.title}</div>
-                  <div style={{ fontSize: 14, color: item.color, fontWeight: 600, marginBottom: 20 }}>{item.subtitle}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+                    <span style={{ fontSize: 28 }}>{item.icon}</span>
+                    <div>
+                      <div style={{ fontSize: 20, fontWeight: 700 }}>{item.title}</div>
+                      <div style={{ fontSize: 13, color: item.color, fontWeight: 600 }}>{item.subtitle}</div>
+                    </div>
+                    <div style={{ marginLeft: 'auto', fontSize: 32, fontWeight: 800, color: item.color, opacity: 0.25 }}>{item.pct}</div>
+                  </div>
                   {item.items.map((text, j) => (
-                    <div key={j} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 10 }}>
+                    <div key={j} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
                       <div style={{ width: 6, height: 6, borderRadius: '50%', background: item.color, marginTop: 6, flexShrink: 0 }} />
                       <div style={{ fontSize: 13, color: '#cbd5e1', lineHeight: 1.5 }}>{text}</div>
                     </div>
                   ))}
-                  <div style={{ marginTop: 20, fontSize: 28, fontWeight: 800, color: item.color, opacity: 0.3 }}>{item.pct}</div>
+                  {item.note && <div style={{ marginTop: 12, fontSize: 12, color: '#64748b', fontStyle: 'italic' }}>{item.note}</div>}
                 </div>
               ))}
             </div>
 
-            {/* 项目支撑 */}
+            {/* 项目交付 */}
             <div style={{ background: CARD_BG, borderRadius: 12, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', alignItems: 'center', gap: 32 }}>
-              <div style={{ fontSize: 48, fontWeight: 800, color: '#a78bfa' }}>60%</div>
+              <div style={{ fontSize: 48, fontWeight: 800, color: '#a78bfa' }}>50%</div>
               <div>
-                <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 6 }}>项目技术支撑</div>
+                <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 6 }}>项目技术交付</div>
                 <div style={{ fontSize: 13, color: '#94a3b8', lineHeight: 1.6 }}>
-                  主力时间投入项目技术咨询、方案评审、技术选型等实际项目支撑工作，
+                  主力时间投入项目技术咨询、方案评审、技术选型等实际项目交付工作，
                   在项目实战中检验和提升技术能力，同时反哺能力图谱和知识库建设
                 </div>
               </div>
