@@ -67,8 +67,8 @@ type ViewMode = 'browse' | 'capability' | 'doc-view' | 'doc-edit' | 'doc-create'
 const KNOWLEDGE_CATEGORIES: Record<string, { label: string; icon: string; color: string }> = {
   methodology: { label: '工作方法', icon: '🛠', color: '#22d3ee' },
   case: { label: '相关案例', icon: '📋', color: '#f59e0b' },
-  standard: { label: '政策标准', icon: '📜', color: '#a78bfa' },
-  reference: { label: '其他资料', icon: '📁', color: '#94a3b8' },
+  standard: { label: '产品工具', icon: '🔧', color: '#a78bfa' },
+  reference: { label: '其它资料', icon: '📁', color: '#94a3b8' },
 };
 
 export default function KnowledgePage() {
