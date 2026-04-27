@@ -270,7 +270,7 @@ export default function ReportPage() {
                       <div style={{ fontSize: 20, fontWeight: 700 }}>{item.title}</div>
                       <div style={{ fontSize: 13, color: item.color, fontWeight: 600 }}>{item.subtitle}</div>
                     </div>
-                    <div style={{ marginLeft: 'auto', fontSize: 32, fontWeight: 800, color: item.color, opacity: 0.25 }}>{item.pct}</div>
+                    <div style={{ marginLeft: 'auto', fontSize: 32, fontWeight: 800, color: item.color }}>{item.pct}</div>
                   </div>
                   {item.items.map((text, j) => (
                     <div key={j} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
