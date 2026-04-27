@@ -21,6 +21,7 @@ const TOOL_ITEMS = [
 export function PortalNav() {
   const pathname = usePathname();
   const { authenticated, logout } = useAuth();
+
   const [adminOpen, setAdminOpen] = useState(false);
   const [backfilling, setBackfilling] = useState(false);
   const [backfillResult, setBackfillResult] = useState<string | null>(null);
@@ -82,6 +83,9 @@ export function PortalNav() {
       setSeeding(false);
     }
   }, []);
+
+  // 汇报页面独立全屏，不显示导航栏（必须在所有 hooks 之后）
+  if (pathname === '/report') return null;
 
   const isActive = (item: { href: string; matchPrefixes: string[] }) => {
     if (item.href === '/') return pathname === '/';
