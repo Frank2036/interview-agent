@@ -240,16 +240,8 @@ export default function ReportPage() {
             </h1>
             <div style={{ width: 80, height: 3, background: ACCENT, margin: '24px 0 48px' }} />
 
-            {/* 四条工作线 - 比例条 */}
-            <div style={{ marginBottom: 32, borderRadius: 8, overflow: 'hidden', display: 'flex', height: 48 }}>
-              <div style={{ flex: 50, background: '#a78bfa', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a', fontWeight: 700, fontSize: 14 }}>项目交付 50%</div>
-              <div style={{ flex: 30, background: '#22d3ee', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a', fontWeight: 700, fontSize: 14 }}>能力清单 30%</div>
-              <div style={{ flex: 10, background: '#a78bfa88', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e2e8f0', fontWeight: 600, fontSize: 12 }}>技术图谱 10%</div>
-              <div style={{ flex: 10, background: '#fb923c88', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e2e8f0', fontWeight: 600, fontSize: 12 }}>知识体系 10%</div>
-            </div>
-
             {/* 三条管理线卡片 */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 3fr 1fr', gap: 24, marginBottom: 36 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24, marginBottom: 36 }}>
               {[
                 {
                   icon: '🎯', title: '做什么', subtitle: '技术图谱',
@@ -266,7 +258,7 @@ export default function ReportPage() {
                 {
                   icon: '📚', title: '怎么做', subtitle: '知识体系',
                   pct: '10%', color: '#fb923c',
-                  items: ['沉淀方法论和最佳实践', '建设知识库（方法/工具/案例）', 'AI辅助知识检索和问答'],
+                  items: ['沉淀方法论和最佳实践', '建设知识库（方法/工具/案例）', '组织技术能力培训', 'AI辅助知识检索和问答'],
                   note: '第一年非重点，逐步积累',
                 },
               ].map((item, i) => (
