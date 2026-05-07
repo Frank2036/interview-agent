@@ -127,6 +127,7 @@ export async function POST(request: NextRequest) {
     });
 
     // 构建用户手动输入的回答摘要
+    // 更新打分表时，只传文本证据和人工确认评分，不传旧的LLM生成评分（避免锚定旧分数）
     let manualAnswersSummary = '';
     let hasManualContent = false;
     Object.entries(catGroups).forEach(([category, qs]) => {
@@ -136,12 +137,14 @@ export async function POST(request: NextRequest) {
         const answer = (answers[q.id] || {}) as Record<string, unknown>;
         const knowledgeExp = (answer.knowledgeExperience || answer.answerText || answer.description || '') as string;
         const rating = (answer.rating || answer.score || 0) as number;
-        if (knowledgeExp || rating > 0) {
+        const isManualOverride = answer.manual_override === true;
+        if (knowledgeExp || (rating > 0 && isManualOverride)) {
           hasManualContent = true;
           categoryHasContent = true;
           categoryText += `\n**${q.question_order}. ${q.title}**\n`;
-          if (rating > 0) {
-            categoryText += `- 评分: ${rating}分 - ${getScoreDescription(rating)}\n`;
+          // 仅传人工确认的评分（manual_override=true），避免LLM锚定在旧生成分数上
+          if (rating > 0 && isManualOverride) {
+            categoryText += `- 评分: ${rating}分 - ${getScoreDescription(rating)}（人工确认，请保留）\n`;
           }
           if (knowledgeExp) {
             categoryText += `- 描述: ${knowledgeExp}\n`;
