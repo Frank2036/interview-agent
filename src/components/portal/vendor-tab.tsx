@@ -67,6 +67,16 @@ export function VendorTab({ categories }: { categories: Category[] }) {
 
   useEffect(() => { loadVendors(); }, [loadVendors]);
 
+  // 当 vendors 列表更新时，同步 selectedVendor 到最新数据
+  useEffect(() => {
+    if (selectedVendor) {
+      const latest = vendors.find(v => v.id === selectedVendor.id);
+      if (latest && latest !== selectedVendor) {
+        setSelectedVendor(latest);
+      }
+    }
+  }, [vendors]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function openAddForm() {
     setEditingVendor(null);
     setForm(EMPTY_FORM);
@@ -89,8 +99,8 @@ export function VendorTab({ categories }: { categories: Category[] }) {
       description: vendor.description || '',
       security_level: vendor.security_level,
     });
-    setSelectedRatings(vendor.ratings || {});
-    setTags(vendor.tags || []);
+    setSelectedRatings(JSON.parse(JSON.stringify(vendor.ratings || {})));
+    setTags([...(vendor.tags || [])]);
     setTagInput('');
     setShowForm(true);
   }
@@ -108,13 +118,17 @@ export function VendorTab({ categories }: { categories: Category[] }) {
         const res = await request<Vendor>(`/vendors/${editingVendor.id}`, {
           method: 'PUT', body: JSON.stringify(payload),
         });
-        if (res.success) { setShowForm(false); loadVendors(); }
+        if (res.success) {
+          setShowForm(false);
+          await loadVendors();
+          // selectedVendor 会通过 useEffect 自动同步到最新数据
+        }
         else { alert(`保存失败: ${res.error || '未知错误'}`); }
       } else {
         const res = await request<Vendor>('/vendors', {
           method: 'POST', body: JSON.stringify(payload),
         });
-        if (res.success) { setShowForm(false); loadVendors(); }
+        if (res.success) { setShowForm(false); await loadVendors(); }
         else { alert(`保存失败: ${res.error || '未知错误'}`); }
       }
     } catch (err) {
@@ -126,7 +140,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
   async function handleDelete(id: string) {
     if (!confirm('确定删除该供应商？')) return;
     const res = await request(`/vendors/${id}`, { method: 'DELETE' });
-    if (res.success) { setSelectedVendor(null); loadVendors(); }
+    if (res.success) { setSelectedVendor(null); await loadVendors(); }
   }
 
   function addTag() {
