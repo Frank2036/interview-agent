@@ -395,11 +395,10 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                 <div>
                   <div style={{ fontSize: 10, color: '#64748b', marginBottom: 4 }}>擅长能力</div>
                   <div style={{ maxHeight: 260, overflow: 'auto' }}>
-                    {categories.map(cat => {
+                    {categories.filter(cat => cat.items.some(i => selectedVendor.ratings[i.id] !== undefined)).map(cat => {
                       const rated = cat.items.filter(i => selectedVendor.ratings[i.id] !== undefined);
-                      if (rated.length === 0) return null;
                       return (
-                        <div key={cat.majorCategory} style={{ marginBottom: 8 }}>
+                        <div key={cat.majorCategory + '-' + cat.name} style={{ marginBottom: 8 }}>
                           <div style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8', marginBottom: 3, borderBottom: '1px solid rgba(148,163,184,0.1)', paddingBottom: 2 }}>{cat.majorCategory} · {cat.name}</div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                             {rated.map(item => {
