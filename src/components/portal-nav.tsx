@@ -31,6 +31,7 @@ export function PortalNav() {
   const [migrateResult, setMigrateResult] = useState<string | null>(null);
   const [batchUpdating, setBatchUpdating] = useState(false);
   const [batchUpdateResult, setBatchUpdateResult] = useState<string | null>(null);
+  const [backingUp, setBackingUp] = useState(false);
   const adminRef = useRef<HTMLDivElement>(null);
 
   // 点击外部关闭菜单
@@ -155,6 +156,38 @@ export function PortalNav() {
       setBatchUpdateResult(`请求失败: ${(err as Error).message}`);
     } finally {
       setBatchUpdating(false);
+    }
+  }, []);
+
+  const handleBackup = useCallback(async () => {
+    if (!confirm('确认备份数据？将导出数据库和录音文件为ZIP下载。')) return;
+    setBackingUp(true);
+    try {
+      const token = localStorage.getItem('auth_token');
+      const res = await fetch('/api/admin/backup', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: '备份失败' }));
+        alert(err.error || '备份失败');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const disposition = res.headers.get('content-disposition') || '';
+      const match = disposition.match(/filename="?([^"]+)"?/);
+      a.download = match ? match[1] : `backup_${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(`备份失败: ${(err as Error).message}`);
+    } finally {
+      setBackingUp(false);
     }
   }, []);
 
@@ -454,6 +487,26 @@ export function PortalNav() {
                       {migrateResult}
                     </div>
                   )}
+
+                  <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
+                  <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>数据备份</div>
+                  <button
+                    onClick={handleBackup}
+                    disabled={backingUp}
+                    style={{
+                      width: '100%', padding: '8px 12px', borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.2)',
+                      background: backingUp ? 'rgba(148,163,184,0.1)' : 'rgba(14,165,233,0.15)',
+                      color: backingUp ? '#64748b' : '#7dd3fc',
+                      fontSize: 12, cursor: backingUp ? 'not-allowed' : 'pointer',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {backingUp ? '备份中...' : '一键备份'}
+                  </button>
+                  <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
+                    导出数据库+录音文件为ZIP下载（约1-2分钟）
+                  </div>
 
                   <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
                   <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>打分表更新</div>
