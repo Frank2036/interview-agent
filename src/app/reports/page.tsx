@@ -18,17 +18,41 @@ interface ReportRecord {
   created_at: string;
 }
 
-interface DashboardData {
-  overallScore: number;
-  gapCount: number;
+interface OverviewData {
   totalCapabilities: number;
-  coveredCapabilities: number;
-  employeeCount: number;
-  vendorCount: number;
-  majorCategoryScores: Array<{ name: string; score: number; count: number }>;
-  subCategoryScores: Array<{ name: string; score: number; count: number; major: string }>;
-  topEmployees: Array<{ name: string; avgScore: number; topCapabilities: number }>;
-  gapList: Array<{ name: string; score: number; major: string }>;
+  totalInterviewed: number;
+  supplierCount: number;
+  expertCount: number;
+  companyScore: number;
+  gapCount: number;
+  uncoveredCount: number;
+}
+
+interface CategoryItem {
+  id: string;
+  title: string;
+  question_order: number;
+  companyScore: number;
+  expertScore: number;
+  vendorScore: number;
+  ratingCount: number;
+  distribution: Record<number, number>;
+  employees: Array<{ name: string; department: string; score: number }>;
+  vendors: Array<{ company_name: string; score: number }>;
+}
+
+interface CategoryGroup {
+  majorCategory: string;
+  name: string;
+  order: number;
+  items: Array<CategoryItem>;
+}
+
+interface DashboardResponse {
+  overview: OverviewData;
+  categories: CategoryGroup[];
+  gapTop5: Array<{ name: string; score: number; major: string }>;
+  questionScores: Record<string, CategoryItem>;
 }
 
 const REPORT_TYPES = [
@@ -71,7 +95,7 @@ export default function ReportsPage() {
   const [analysisStatus, setAnalysisStatus] = useState('');
   const [analysisDone, setAnalysisDone] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [dashData, setDashData] = useState<DashboardResponse | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
 
@@ -88,8 +112,8 @@ export default function ReportsPage() {
 
   const loadDashboardData = useCallback(async () => {
     try {
-      const res = await request<DashboardData>('/dashboard');
-      if (res.success && res.data) setDashboardData(res.data);
+      const res = await request<DashboardResponse>('/dashboard');
+      if (res.success && res.data) setDashData(res.data);
     } catch (err) {
       console.error('加载仪表盘数据失败:', err);
     }
@@ -340,13 +364,45 @@ export default function ReportsPage() {
   for (const t of REPORT_TYPES) typeMap[t.type] = t;
 
   // === ECharts 配置 ===
+  // 从 categories 扁平结构中按 majorCategory 分组
+  const getMajorGroups = () => {
+    if (!dashData?.categories) return [];
+    const groups: Record<string, { total: number; count: number }> = {};
+    for (const cat of dashData.categories) {
+      const major = cat.majorCategory || cat.name;
+      if (!groups[major]) groups[major] = { total: 0, count: 0 };
+      for (const item of (cat.items || [])) {
+        const score = dashData.questionScores?.[item.id]?.companyScore;
+        if (score) { groups[major].total += score; groups[major].count += 1; }
+      }
+    }
+    return Object.entries(groups).map(([name, s]) => ({ name, avgScore: s.count > 0 ? Math.round((s.total / s.count) * 100) / 100 : 0 }));
+  };
+
+  // 从 categories 扁平结构中按子类分组
+  const getSubGroups = () => {
+    if (!dashData?.categories) return [];
+    const subs: { name: string; avgScore: number; major: string }[] = [];
+    for (const cat of dashData.categories) {
+      const major = cat.majorCategory || cat.name;
+      let total = 0, count = 0;
+      for (const item of (cat.items || [])) {
+        const score = dashData.questionScores?.[item.id]?.companyScore;
+        if (score) { total += score; count += 1; }
+      }
+      subs.push({ name: cat.name, avgScore: count > 0 ? Math.round((total / count) * 100) / 100 : 0, major });
+    }
+    return subs;
+  };
+
+  // 大类能力雷达图
   const getRadarOption = () => {
-    if (!dashboardData?.majorCategoryScores) return {};
-    const data = dashboardData.majorCategoryScores;
+    const majorData = getMajorGroups();
+    if (majorData.length === 0) return {};
     return {
       tooltip: { trigger: 'item' },
       radar: {
-        indicator: data.map((d: { name: string; score: number }) => ({ name: d.name, max: 5 })),
+        indicator: majorData.map(d => ({ name: d.name, max: 5 })),
         radius: '65%',
         axisName: { color: '#475569', fontSize: 11 },
         splitArea: { areaStyle: { color: ['#fff', '#F8FAFC'] } },
@@ -354,7 +410,7 @@ export default function ReportsPage() {
       series: [{
         type: 'radar',
         data: [{
-          value: data.map((d: { score: number }) => d.score),
+          value: majorData.map(d => d.avgScore),
           name: '能力评分',
           areaStyle: { color: 'rgba(79, 70, 229, 0.15)' },
           lineStyle: { color: '#4F46E5', width: 2 },
@@ -364,18 +420,20 @@ export default function ReportsPage() {
     };
   };
 
+  // 子类能力柱状图
   const getBarOption = () => {
-    if (!dashboardData?.subCategoryScores) return {};
-    const data = [...dashboardData.subCategoryScores].sort((a: { score: number }, b: { score: number }) => a.score - b.score);
+    const subData = getSubGroups();
+    if (subData.length === 0) return {};
+    subData.sort((a, b) => a.avgScore - b.avgScore);
     return {
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       grid: { left: 100, right: 30, top: 10, bottom: 30 },
       xAxis: { type: 'value', max: 5, splitNumber: 5, axisLabel: { fontSize: 11 } },
-      yAxis: { type: 'category', data: data.map((d: { name: string }) => d.name), axisLabel: { fontSize: 11 } },
+      yAxis: { type: 'category', data: subData.map(d => d.name), axisLabel: { fontSize: 11 } },
       series: [{
         type: 'bar',
-        data: data.map((d: { score: number; major: string }) => ({
-          value: d.score,
+        data: subData.map(d => ({
+          value: d.avgScore,
           itemStyle: {
             color: d.major === '规划设计咨询' ? '#4F46E5' : d.major === '运营运维服务' ? '#059669' : '#D97706',
           },
@@ -386,19 +444,22 @@ export default function ReportsPage() {
     };
   };
 
+  // 缺口能力柱状图：子类均分 ≤ 2
   const getGapOption = () => {
-    if (!dashboardData?.gapList || dashboardData.gapList.length === 0) return {};
-    const data = dashboardData.gapList.slice(0, 10);
+    const subData = getSubGroups().filter(d => d.avgScore > 0 && d.avgScore <= 2);
+    if (subData.length === 0) return {};
+    subData.sort((a, b) => a.avgScore - b.avgScore);
+    const data = subData.slice(0, 10);
     return {
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       grid: { left: 100, right: 30, top: 10, bottom: 30 },
       xAxis: { type: 'value', max: 5, axisLabel: { fontSize: 11 } },
-      yAxis: { type: 'category', data: data.map((d: { name: string }) => d.name), axisLabel: { fontSize: 11 } },
+      yAxis: { type: 'category', data: data.map(d => d.name), axisLabel: { fontSize: 11 } },
       series: [{
         type: 'bar',
-        data: data.map((d: { score: number }) => ({
-          value: d.score,
-          itemStyle: { color: d.score <= 1 ? '#EF4444' : '#F97316' },
+        data: data.map(d => ({
+          value: d.avgScore,
+          itemStyle: { color: d.avgScore <= 1 ? '#EF4444' : '#F97316' },
         })),
         barWidth: 14,
         label: { show: true, position: 'right', fontSize: 11, formatter: '{c}' },
@@ -406,27 +467,45 @@ export default function ReportsPage() {
     };
   };
 
+  // 重点员工分析
   const getTopEmployeeOption = () => {
-    if (!dashboardData?.topEmployees) return {};
-    const data = dashboardData.topEmployees.slice(0, 8);
+    if (!dashData?.questionScores) return {};
+    const qs = dashData.questionScores;
+    const employeeScores: Record<string, { total: number; count: number; highCount: number }> = {};
+    for (const qId of Object.keys(qs)) {
+      const q = qs[qId];
+      if (q.employees) {
+        for (const emp of q.employees) {
+          if (!employeeScores[emp.name]) employeeScores[emp.name] = { total: 0, count: 0, highCount: 0 };
+          employeeScores[emp.name].total += emp.score || 0;
+          employeeScores[emp.name].count += 1;
+          if ((emp.score || 0) >= 3) employeeScores[emp.name].highCount += 1;
+        }
+      }
+    }
+    const data = Object.entries(employeeScores)
+      .map(([name, s]) => ({ name, avgScore: s.count > 0 ? Math.round((s.total / s.count) * 100) / 100 : 0, highCount: s.highCount }))
+      .sort((a, b) => b.avgScore - a.avgScore)
+      .slice(0, 8);
+    if (data.length === 0) return {};
     return {
       tooltip: { trigger: 'axis' },
       legend: { data: ['平均评分', '高分能力项'], top: 0, textStyle: { fontSize: 11 } },
       grid: { left: 80, right: 30, top: 35, bottom: 20 },
-      xAxis: { type: 'category', data: data.map((d: { name: string }) => d.name), axisLabel: { fontSize: 11, rotate: 20 } },
+      xAxis: { type: 'category', data: data.map(d => d.name), axisLabel: { fontSize: 11, rotate: 20 } },
       yAxis: [
         { type: 'value', max: 5, name: '评分', axisLabel: { fontSize: 10 } },
         { type: 'value', name: '项数', axisLabel: { fontSize: 10 } },
       ],
       series: [
         {
-          name: '平均评分', type: 'bar', data: data.map((d: { avgScore: number }) => d.avgScore),
+          name: '平均评分', type: 'bar', data: data.map(d => d.avgScore),
           itemStyle: { color: '#4F46E5' }, barWidth: 18,
           label: { show: true, position: 'top', fontSize: 10, formatter: '{c}' },
         },
         {
           name: '高分能力项', type: 'line', yAxisIndex: 1,
-          data: data.map((d: { topCapabilities: number }) => d.topCapabilities),
+          data: data.map(d => d.highCount),
           itemStyle: { color: '#059669' }, lineStyle: { width: 2 },
           symbol: 'circle', symbolSize: 6,
         },
@@ -531,13 +610,13 @@ export default function ReportsPage() {
           </div>
 
           {/* 关键指标 */}
-          {dashboardData && (
+          {dashData && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 24 }}>
               {[
-                { label: '组织均分', value: dashboardData.overallScore?.toFixed(2) || '-', color: '#4F46E5', sub: `满分5.0` },
-                { label: '能力覆盖', value: `${dashboardData.coveredCapabilities || 0}/${dashboardData.totalCapabilities || 40}`, color: '#059669', sub: '已评估/总项' },
-                { label: '能力缺口', value: `${dashboardData.gapCount || 0}`, color: '#DC2626', sub: '评分≤2' },
-                { label: '已调研员工', value: `${dashboardData.employeeCount || 0}`, color: '#D97706', sub: `供应商${dashboardData.vendorCount || 0}` },
+                { label: '组织均分', value: dashData.overview?.companyScore?.toFixed(2) || '-', color: '#4F46E5', sub: `满分5.0` },
+                { label: '能力覆盖', value: `${(dashData.overview?.totalCapabilities || 0) - (dashData.overview?.uncoveredCount || 0)}/${dashData.overview?.totalCapabilities || 40}`, color: '#059669', sub: '已评估/总项' },
+                { label: '能力缺口', value: `${dashData.overview?.gapCount || 0}`, color: '#DC2626', sub: '评分≤2' },
+                { label: '已调研员工', value: `${dashData.overview?.totalInterviewed || 0}`, color: '#D97706', sub: `供应商${dashData.overview?.supplierCount || 0}` },
               ].map((m) => (
                 <div key={m.label} style={{
                   background: `${m.color}08`, borderRadius: 10, padding: '14px 16px',
@@ -552,7 +631,7 @@ export default function ReportsPage() {
           )}
 
           {/* 图表区域 */}
-          {dashboardData && (
+          {dashData && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 24 }}>
               {/* 雷达图：大类能力 */}
               <div style={{ background: '#FAFBFC', borderRadius: 10, padding: 16, border: '1px solid #F1F5F9' }}>
