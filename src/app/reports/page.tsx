@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { request } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
+import ReactECharts from 'echarts-for-react';
 
 // === 类型 ===
 interface ReportRecord {
@@ -15,6 +16,19 @@ interface ReportRecord {
   summary: string | null;
   status: string;
   created_at: string;
+}
+
+interface DashboardData {
+  overallScore: number;
+  gapCount: number;
+  totalCapabilities: number;
+  coveredCapabilities: number;
+  employeeCount: number;
+  vendorCount: number;
+  majorCategoryScores: Array<{ name: string; score: number; count: number }>;
+  subCategoryScores: Array<{ name: string; score: number; count: number; major: string }>;
+  topEmployees: Array<{ name: string; avgScore: number; topCapabilities: number }>;
+  gapList: Array<{ name: string; score: number; major: string }>;
 }
 
 const REPORT_TYPES = [
@@ -57,10 +71,13 @@ export default function ReportsPage() {
   const [analysisStatus, setAnalysisStatus] = useState('');
   const [analysisDone, setAnalysisDone] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const reportRef = useRef<HTMLDivElement>(null);
 
   const loadReports = useCallback(async () => {
     try {
-      const res = await request<ReportRecord[]>('/api/reports');
+      const res = await request<ReportRecord[]>('/reports');
       if (res.success && res.data) setReports(res.data);
     } catch (err) {
       console.error('加载报告列表失败:', err);
@@ -69,7 +86,16 @@ export default function ReportsPage() {
     }
   }, []);
 
-  useEffect(() => { loadReports(); }, [loadReports]);
+  const loadDashboardData = useCallback(async () => {
+    try {
+      const res = await request<DashboardData>('/dashboard');
+      if (res.success && res.data) setDashboardData(res.data);
+    } catch (err) {
+      console.error('加载仪表盘数据失败:', err);
+    }
+  }, []);
+
+  useEffect(() => { loadReports(); loadDashboardData(); }, [loadReports, loadDashboardData]);
 
   // 生成 R1-R3 Excel 报告
   const generateExcel = async (reportType: string) => {
@@ -87,7 +113,6 @@ export default function ReportsPage() {
         return;
       }
 
-      // 下载文件
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -97,8 +122,6 @@ export default function ReportsPage() {
       a.download = match ? decodeURIComponent(match[1]) : `${reportType}.xlsx`;
       a.click();
       window.URL.revokeObjectURL(url);
-
-      // 刷新列表
       await loadReports();
     } catch (err) {
       console.error('生成报告失败:', err);
@@ -108,7 +131,7 @@ export default function ReportsPage() {
     }
   };
 
-  // 生成 R4 分析报告（SSE流式 → 完成后生成Excel）
+  // 生成 R4 分析报告（SSE流式）
   const generateAnalysis = async () => {
     setGenerating('company_analysis');
     setAnalysisContent('');
@@ -152,7 +175,7 @@ export default function ReportsPage() {
               setAnalysisStatus(obj.message as string);
             } else if (obj.type === 'done') {
               setAnalysisDone(true);
-              setAnalysisStatus('AI分析完成，正在生成Excel报告...');
+              setAnalysisStatus('AI分析完成');
             } else if (obj.type === 'error') {
               alert(`生成失败: ${obj.error}`);
               setGenerating(null);
@@ -162,7 +185,7 @@ export default function ReportsPage() {
         }
       }
 
-      // 生成 Excel
+      // 保存分析报告到后端（生成Excel+记录）
       if (content) {
         const excelRes = await fetch('/api/reports/generate-analysis', {
           method: 'POST',
@@ -184,12 +207,81 @@ export default function ReportsPage() {
         }
       }
 
-      setAnalysisStatus('报告生成完成');
       setGenerating(null);
     } catch (err) {
       console.error('生成分析报告失败:', err);
       alert('生成分析报告失败');
       setGenerating(null);
+    }
+  };
+
+  // 下载 PDF（前端 html2canvas + jspdf）
+  const downloadPdf = async () => {
+    if (!reportRef.current) return;
+    setDownloadingPdf(true);
+    try {
+      const html2canvas = (await import('html2canvas-pro')).default;
+      const { jsPDF } = await import('jspdf');
+
+      const el = reportRef.current;
+      // 临时设置白色背景确保截图质量
+      const origBg = el.style.background;
+      el.style.background = '#ffffff';
+
+      const canvas = await html2canvas(el, {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#ffffff',
+      });
+
+      el.style.background = origBg;
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const imgWidth = canvas.width;
+      const imgHeight = canvas.height;
+
+      // A4: 210 x 297 mm
+      const pdfWidth = 210;
+      const pdfHeight = 297;
+      const margin = 10;
+      const contentWidth = pdfWidth - margin * 2;
+      const scaleFactor = contentWidth / imgWidth;
+      const contentHeight = imgHeight * scaleFactor;
+
+      const pdf = new jsPDF('p', 'mm', 'a4');
+
+      // 如果内容超过一页，分页处理
+      let position = 0;
+      const pageContentHeight = pdfHeight - margin * 2;
+      let remainingHeight = contentHeight;
+
+      while (remainingHeight > 0) {
+        if (position > 0) pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', margin, margin - position * scaleFactor / (contentHeight / imgHeight) + margin, contentWidth, contentHeight);
+
+        // 更精确的分页：裁剪canvas
+        remainingHeight -= pageContentHeight;
+        position += pageContentHeight;
+      }
+
+      // 简单方式：一页一页添加
+      // 重新生成：按页切分
+      const pdf2 = new jsPDF('p', 'mm', 'a4');
+      const totalPages = Math.ceil(contentHeight / pageContentHeight);
+
+      for (let i = 0; i < totalPages; i++) {
+        if (i > 0) pdf2.addPage();
+        // 每页放置对应位置的内容
+        pdf2.addImage(imgData, 'JPEG', margin, margin - i * pageContentHeight, contentWidth, contentHeight);
+      }
+
+      pdf2.save(`公司技术能力分析报告_${new Date().toISOString().slice(0, 10)}.pdf`);
+    } catch (err) {
+      console.error('PDF生成失败:', err);
+      alert('PDF生成失败，请重试');
+    } finally {
+      setDownloadingPdf(false);
     }
   };
 
@@ -206,7 +298,7 @@ export default function ReportsPage() {
       a.href = url;
       const disposition = res.headers.get('Content-Disposition') || '';
       const match = disposition.match(/filename="?(.+?)"?$/);
-      a.download = match ? decodeURIComponent(match[1]) : `${report.title}.xlsx`;
+      a.download = match ? decodeURIComponent(match[1]) : `${report.title}.${report.file_format}`;
       a.click();
       window.URL.revokeObjectURL(url);
     } catch {
@@ -219,7 +311,7 @@ export default function ReportsPage() {
     if (!confirm('确定要删除此报告吗？')) return;
     setDeleting(id);
     try {
-      await request(`/api/reports/${id}`, { method: 'DELETE' });
+      await request(`/reports/${id}`, { method: 'DELETE' });
       await loadReports();
     } catch {
       alert('删除失败');
@@ -247,10 +339,119 @@ export default function ReportsPage() {
   const typeMap: Record<string, typeof REPORT_TYPES[number]> = {};
   for (const t of REPORT_TYPES) typeMap[t.type] = t;
 
+  // === ECharts 配置 ===
+  const getRadarOption = () => {
+    if (!dashboardData?.majorCategoryScores) return {};
+    const data = dashboardData.majorCategoryScores;
+    return {
+      tooltip: { trigger: 'item' },
+      radar: {
+        indicator: data.map((d: { name: string; score: number }) => ({ name: d.name, max: 5 })),
+        radius: '65%',
+        axisName: { color: '#475569', fontSize: 11 },
+        splitArea: { areaStyle: { color: ['#fff', '#F8FAFC'] } },
+      },
+      series: [{
+        type: 'radar',
+        data: [{
+          value: data.map((d: { score: number }) => d.score),
+          name: '能力评分',
+          areaStyle: { color: 'rgba(79, 70, 229, 0.15)' },
+          lineStyle: { color: '#4F46E5', width: 2 },
+          itemStyle: { color: '#4F46E5' },
+        }],
+      }],
+    };
+  };
+
+  const getBarOption = () => {
+    if (!dashboardData?.subCategoryScores) return {};
+    const data = [...dashboardData.subCategoryScores].sort((a: { score: number }, b: { score: number }) => a.score - b.score);
+    return {
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      grid: { left: 100, right: 30, top: 10, bottom: 30 },
+      xAxis: { type: 'value', max: 5, splitNumber: 5, axisLabel: { fontSize: 11 } },
+      yAxis: { type: 'category', data: data.map((d: { name: string }) => d.name), axisLabel: { fontSize: 11 } },
+      series: [{
+        type: 'bar',
+        data: data.map((d: { score: number; major: string }) => ({
+          value: d.score,
+          itemStyle: {
+            color: d.major === '规划设计咨询' ? '#4F46E5' : d.major === '运营运维服务' ? '#059669' : '#D97706',
+          },
+        })),
+        barWidth: 14,
+        label: { show: true, position: 'right', fontSize: 11, formatter: '{c}' },
+      }],
+    };
+  };
+
+  const getGapOption = () => {
+    if (!dashboardData?.gapList || dashboardData.gapList.length === 0) return {};
+    const data = dashboardData.gapList.slice(0, 10);
+    return {
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      grid: { left: 100, right: 30, top: 10, bottom: 30 },
+      xAxis: { type: 'value', max: 5, axisLabel: { fontSize: 11 } },
+      yAxis: { type: 'category', data: data.map((d: { name: string }) => d.name), axisLabel: { fontSize: 11 } },
+      series: [{
+        type: 'bar',
+        data: data.map((d: { score: number }) => ({
+          value: d.score,
+          itemStyle: { color: d.score <= 1 ? '#EF4444' : '#F97316' },
+        })),
+        barWidth: 14,
+        label: { show: true, position: 'right', fontSize: 11, formatter: '{c}' },
+      }],
+    };
+  };
+
+  const getTopEmployeeOption = () => {
+    if (!dashboardData?.topEmployees) return {};
+    const data = dashboardData.topEmployees.slice(0, 8);
+    return {
+      tooltip: { trigger: 'axis' },
+      legend: { data: ['平均评分', '高分能力项'], top: 0, textStyle: { fontSize: 11 } },
+      grid: { left: 80, right: 30, top: 35, bottom: 20 },
+      xAxis: { type: 'category', data: data.map((d: { name: string }) => d.name), axisLabel: { fontSize: 11, rotate: 20 } },
+      yAxis: [
+        { type: 'value', max: 5, name: '评分', axisLabel: { fontSize: 10 } },
+        { type: 'value', name: '项数', axisLabel: { fontSize: 10 } },
+      ],
+      series: [
+        {
+          name: '平均评分', type: 'bar', data: data.map((d: { avgScore: number }) => d.avgScore),
+          itemStyle: { color: '#4F46E5' }, barWidth: 18,
+          label: { show: true, position: 'top', fontSize: 10, formatter: '{c}' },
+        },
+        {
+          name: '高分能力项', type: 'line', yAxisIndex: 1,
+          data: data.map((d: { topCapabilities: number }) => d.topCapabilities),
+          itemStyle: { color: '#059669' }, lineStyle: { width: 2 },
+          symbol: 'circle', symbolSize: 6,
+        },
+      ],
+    };
+  };
+
+  // === Markdown 渲染 ===
+  const renderMarkdown = (text: string) => {
+    let html = text
+      .replace(/^### (.+)$/gm, '<h3 style="font-size:15px;font-weight:700;color:#1E293B;margin:16px 0 8px">$1</h3>')
+      .replace(/^## (.+)$/gm, '<h2 style="font-size:17px;font-weight:700;color:#0F172A;margin:20px 0 10px;border-bottom:1px solid #E2E8F0;padding-bottom:6px">$1</h2>')
+      .replace(/^# (.+)$/gm, '<h1 style="font-size:20px;font-weight:700;color:#0F172A;margin:24px 0 12px">$1</h1>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong style="color:#1E293B">$1</strong>')
+      .replace(/^- (.+)$/gm, '<div style="padding-left:16px;margin:4px 0;position:relative"><span style="position:absolute;left:4px;top:0;color:#94A3B8">•</span>$1</div>')
+      .replace(/^\d+\. (.+)$/gm, '<div style="padding-left:20px;margin:4px 0">$1</div>')
+      .replace(/\n{2,}/g, '<div style="height:8px"></div>')
+      .replace(/\n/g, '<br/>');
+    return html;
+  };
+
   if (!authenticated) return null;
 
   return (
-    <div style={{ padding: '24px 32px', maxWidth: 1200, margin: '0 auto' }}>
+    <div style={{ padding: '24px 32px', maxWidth: 1400, margin: '0 auto' }}>
       {/* 标题 */}
       <div style={{ marginBottom: 32 }}>
         <h1 style={{ fontSize: 24, fontWeight: 700, color: '#1E293B', margin: 0 }}>报告生成</h1>
@@ -298,29 +499,107 @@ export default function ReportsPage() {
         })}
       </div>
 
-      {/* R4 分析进度 */}
+      {/* R4 分析报告在线展示 */}
       {(generating === 'company_analysis' || analysisDone) && (
-        <div style={{
-          background: '#fff', borderRadius: 12, padding: 20, marginBottom: 24,
+        <div ref={reportRef} style={{
+          background: '#fff', borderRadius: 12, padding: 24, marginBottom: 24,
           border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
         }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#1E293B', marginBottom: 12 }}>
-            {analysisStatus}
+          {/* 报告头 */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, borderBottom: '2px solid #4F46E5', paddingBottom: 16 }}>
+            <div>
+              <h2 style={{ fontSize: 20, fontWeight: 700, color: '#1E293B', margin: 0 }}>公司技术能力分析报告</h2>
+              <div style={{ fontSize: 13, color: '#64748B', marginTop: 6 }}>
+                生成时间：{new Date().toLocaleString('zh-CN')} | 数据截止：{new Date().toISOString().slice(0, 10)}
+              </div>
+            </div>
+            {analysisDone && (
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  onClick={downloadPdf}
+                  disabled={downloadingPdf}
+                  style={{
+                    padding: '8px 16px', borderRadius: 8, border: '1px solid #DC2626',
+                    background: downloadingPdf ? '#FEE2E2' : '#fff', color: '#DC2626',
+                    fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
+                  }}
+                >
+                  {downloadingPdf ? '生成中...' : 'PDF下载'}
+                </button>
+              </div>
+            )}
           </div>
-          {analysisContent && (
-            <div style={{
-              background: '#F8FAFC', borderRadius: 8, padding: 16,
-              maxHeight: 400, overflow: 'auto', fontSize: 13, lineHeight: 1.8,
-              color: '#334155', whiteSpace: 'pre-wrap',
-            }}>
-              {analysisContent}
+
+          {/* 关键指标 */}
+          {dashboardData && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 24 }}>
+              {[
+                { label: '组织均分', value: dashboardData.overallScore?.toFixed(2) || '-', color: '#4F46E5', sub: `满分5.0` },
+                { label: '能力覆盖', value: `${dashboardData.coveredCapabilities || 0}/${dashboardData.totalCapabilities || 40}`, color: '#059669', sub: '已评估/总项' },
+                { label: '能力缺口', value: `${dashboardData.gapCount || 0}`, color: '#DC2626', sub: '评分≤2' },
+                { label: '已调研员工', value: `${dashboardData.employeeCount || 0}`, color: '#D97706', sub: `供应商${dashboardData.vendorCount || 0}` },
+              ].map((m) => (
+                <div key={m.label} style={{
+                  background: `${m.color}08`, borderRadius: 10, padding: '14px 16px',
+                  border: `1px solid ${m.color}20`,
+                }}>
+                  <div style={{ fontSize: 12, color: '#64748B', marginBottom: 4 }}>{m.label}</div>
+                  <div style={{ fontSize: 24, fontWeight: 700, color: m.color }}>{m.value}</div>
+                  <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>{m.sub}</div>
+                </div>
+              ))}
             </div>
           )}
-          {generating === 'company_analysis' && !analysisContent && (
-            <div style={{ textAlign: 'center', padding: 20, color: '#94A3B8' }}>
-              <span style={{ animation: 'pulse 1.5s infinite' }}>●</span> AI正在分析中，请稍候...
+
+          {/* 图表区域 */}
+          {dashboardData && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 24 }}>
+              {/* 雷达图：大类能力 */}
+              <div style={{ background: '#FAFBFC', borderRadius: 10, padding: 16, border: '1px solid #F1F5F9' }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#475569', marginBottom: 8 }}>大类能力雷达图</div>
+                <ReactECharts option={getRadarOption()} style={{ height: 260 }} />
+              </div>
+              {/* 柱状图：子类评分 */}
+              <div style={{ background: '#FAFBFC', borderRadius: 10, padding: 16, border: '1px solid #F1F5F9' }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#475569', marginBottom: 8 }}>子类能力评分</div>
+                <ReactECharts option={getBarOption()} style={{ height: 260 }} />
+              </div>
+              {/* 缺口分析 */}
+              <div style={{ background: '#FAFBFC', borderRadius: 10, padding: 16, border: '1px solid #F1F5F9' }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#475569', marginBottom: 8 }}>能力缺口（评分≤2）</div>
+                <ReactECharts option={getGapOption()} style={{ height: 260 }} />
+              </div>
+              {/* 重点员工 */}
+              <div style={{ background: '#FAFBFC', borderRadius: 10, padding: 16, border: '1px solid #F1F5F9' }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#475569', marginBottom: 8 }}>重点员工分析</div>
+                <ReactECharts option={getTopEmployeeOption()} style={{ height: 260 }} />
+              </div>
             </div>
           )}
+
+          {/* AI 分析内容 */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 15, fontWeight: 600, color: '#1E293B', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ width: 4, height: 18, background: '#4F46E5', borderRadius: 2, display: 'inline-block' }} />
+              AI 分析与建议
+              {generating === 'company_analysis' && !analysisDone && (
+                <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 400 }}>{analysisStatus}</span>
+              )}
+            </div>
+            {analysisContent ? (
+              <div
+                style={{
+                  background: '#F8FAFC', borderRadius: 8, padding: 20,
+                  fontSize: 13, lineHeight: 1.9, color: '#334155',
+                }}
+                dangerouslySetInnerHTML={{ __html: renderMarkdown(analysisContent) }}
+              />
+            ) : (
+              <div style={{ textAlign: 'center', padding: 32, color: '#94A3B8' }}>
+                <span style={{ animation: 'pulse 1.5s infinite' }}>●</span> AI正在分析中，请稍候...
+              </div>
+            )}
+          </div>
         </div>
       )}
 
