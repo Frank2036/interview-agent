@@ -729,7 +729,7 @@ function CapabilityAnalysisContent() {
                         </div>
                       </div>
 
-                      {/* 按大类分组显示 */}
+                      {/* 按大类分组显示 - 表格布局 */}
                       {(() => {
                         const grouped = new Map<string, typeof personScores>();
                         for (const ps of personScores) {
@@ -740,32 +740,50 @@ function CapabilityAnalysisContent() {
                           const theme = MAJOR_THEMES[major];
                           const majorAvg = items.reduce((s, p) => s + p.score, 0) / items.length;
                           return (
-                            <div key={`person-${selectedPerson}-${major}`} style={{ marginBottom: 12 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                            <div key={`person-${selectedPerson}-${major}`} style={{
+                              marginBottom: 10,
+                              background: 'rgba(15,23,42,0.4)',
+                              borderRadius: 8,
+                              border: '1px solid rgba(148,163,184,0.08)',
+                              overflow: 'hidden',
+                            }}>
+                              {/* 大类标题栏 */}
+                              <div style={{
+                                display: 'flex', alignItems: 'center', gap: 6,
+                                padding: '8px 12px',
+                                background: theme?.bg || 'rgba(102,126,234,0.08)',
+                                borderBottom: '1px solid rgba(148,163,184,0.08)',
+                              }}>
                                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: theme?.primary || '#667eea' }} />
                                 <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{major}</span>
-                                <span style={{ fontSize: 11, color: '#64748b' }}>均分 <span style={{ fontWeight: 700, color: getScoreColor(majorAvg) }}>{majorAvg.toFixed(1)}</span></span>
+                                <span style={{ fontSize: 11, color: '#64748b', marginLeft: 4 }}>均分 <span style={{ fontWeight: 700, color: getScoreColor(majorAvg) }}>{majorAvg.toFixed(1)}</span></span>
+                                <span style={{ fontSize: 10, color: '#475569', marginLeft: 'auto' }}>{items.length}项</span>
                               </div>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                                {items.map(item => (
-                                  <div key={item.questionId} style={{
-                                    display: 'flex', alignItems: 'center', gap: 8,
-                                    padding: '5px 10px', borderRadius: 4,
-                                    background: 'rgba(15,23,42,0.4)',
-                                  }}>
-                                    <span style={{ flex: 1, fontSize: 11, color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</span>
-                                    <span style={{
-                                      fontSize: 11, color: 'rgba(148,163,184,0.5)', flexShrink: 0,
-                                      padding: '1px 5px', borderRadius: 3,
-                                      background: 'rgba(148,163,184,0.06)',
-                                    }}>{item.category}</span>
-                                    <span style={{
-                                      fontSize: 13, fontWeight: 700, color: getScoreColor(item.score), flexShrink: 0,
-                                      width: 18, textAlign: 'center',
-                                    }}>{item.score}</span>
-                                  </div>
-                                ))}
-                              </div>
+                              {/* 能力项表格 */}
+                              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                                <tbody>
+                                  {items.map((item, idx) => (
+                                    <tr key={item.questionId} style={{
+                                      background: idx % 2 === 0 ? 'transparent' : 'rgba(148,163,184,0.03)',
+                                    }}>
+                                      <td style={{ padding: '5px 12px', color: '#cbd5e1', width: '55%' }}>{item.title}</td>
+                                      <td style={{ padding: '5px 8px', color: '#64748b', fontSize: 10, width: '25%' }}>{item.category}</td>
+                                      <td style={{
+                                        padding: '5px 12px', textAlign: 'center', fontWeight: 700,
+                                        color: getScoreColor(item.score), width: '12%',
+                                      }}>{item.score}</td>
+                                      <td style={{
+                                        padding: '3px 8px', textAlign: 'center', width: '8%',
+                                      }}>
+                                        <span style={{
+                                          fontSize: 10, padding: '1px 5px', borderRadius: 3,
+                                          background: getScoreColor(item.score, 0.15), color: getScoreColor(item.score),
+                                        }}>{SCORE_LABELS[item.score] || '—'}</span>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
                             </div>
                           );
                         });
