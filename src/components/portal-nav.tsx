@@ -32,6 +32,8 @@ export function PortalNav() {
   const [batchUpdating, setBatchUpdating] = useState(false);
   const [batchUpdateResult, setBatchUpdateResult] = useState<string | null>(null);
   const [backingUp, setBackingUp] = useState(false);
+  const [removingCirculation, setRemovingCirculation] = useState(false);
+  const [removeCirculationResult, setRemoveCirculationResult] = useState('');
   const adminRef = useRef<HTMLDivElement>(null);
 
   // 点击外部关闭菜单
@@ -188,6 +190,28 @@ export function PortalNav() {
       alert(`备份失败: ${(err as Error).message}`);
     } finally {
       setBackingUp(false);
+    }
+  }, []);
+
+  const handleRemoveCirculation = useCallback(async () => {
+    if (!confirm('确定删除"流通技术"能力项？\n\n将删除题目、评分数据和能力说明，此操作不可恢复。建议先执行数据备份。\n\n删除后请手动点击"批量更新打分表"重新生成打分表。')) return;
+    setRemovingCirculation(true);
+    try {
+      const token = localStorage.getItem('interview_auth_token');
+      const res = await fetch('/api/admin/migrate-remove-circulation', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message || '删除流通技术完成');
+      } else {
+        alert(`操作失败: ${data.error || '未知错误'}`);
+      }
+    } catch (err) {
+      alert(`操作失败: ${(err as Error).message}`);
+    } finally {
+      setRemovingCirculation(false);
     }
   }, []);
 
@@ -488,6 +512,33 @@ export function PortalNav() {
                     </div>
                   )}
 
+                  <button
+                    onClick={handleRemoveCirculation}
+                    disabled={removingCirculation}
+                    style={{
+                      width: '100%', padding: '8px 12px', borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.2)',
+                      background: removingCirculation ? 'rgba(148,163,184,0.1)' : 'rgba(239,68,68,0.12)',
+                      color: removingCirculation ? '#64748b' : '#fca5a5',
+                      fontSize: 12, cursor: removingCirculation ? 'not-allowed' : 'pointer',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {removingCirculation ? '执行中...' : '删除流通技术能力项'}
+                  </button>
+                  <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
+                    删除流通技术题目及评分，数据管理5项→4项，完成后请批量更新打分表
+                  </div>
+                  {removeCirculationResult && (
+                    <div style={{
+                      fontSize: 11, marginTop: 8, padding: '6px 8px', borderRadius: 4,
+                      background: removeCirculationResult.startsWith('删除完成') || removeCirculationResult.startsWith('已执行') ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+                      color: removeCirculationResult.startsWith('删除完成') || removeCirculationResult.startsWith('已执行') ? '#4ade80' : '#f87171',
+                    }}>
+                      {removeCirculationResult}
+                    </div>
+                  )}
+
                   <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
                   <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>数据备份</div>
                   <button
@@ -567,7 +618,7 @@ export function PortalNav() {
             </button>
           </>
         )}
-        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.7.0</span>
+        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.8.0</span>
       </div>
     </nav>
   );

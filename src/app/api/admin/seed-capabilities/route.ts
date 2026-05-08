@@ -5,7 +5,7 @@ import { clearCache, CACHE_KEYS } from '@/lib/cache';
 /**
  * POST /api/admin/seed-capabilities
  *
- * 初始化知识库：自动创建 Storage bucket + 写入43项能力说明
+ * 初始化知识库：自动创建 Storage bucket + 写入39项能力说明
  * 按标题匹配 interview_questions，upsert 到 capability_descriptions
  * 幂等操作，已有说明会被更新，已有 bucket 不会重复创建
  */
@@ -22,7 +22,7 @@ const BUCKET_CONFIG = {
   ],
 };
 
-// 43项能力说明数据（按 title 匹配 question_id，跨环境通用）
+// 39项能力说明数据（按 title 匹配 question_id，跨环境通用）
 const CAPABILITY_SEEDS: Array<{
   title: string;
   description: string;
@@ -43,10 +43,9 @@ const CAPABILITY_SEEDS: Array<{
   { title: '网络与连接设施', description: '网络与连接设施能力，包括网络架构设计、SDN、负载均衡、CDN、VPN、无线网络等。', key_technologies: 'SDN, 负载均衡, CDN, 防火墙', level_definitions: { '1': '了解网络基础概念和协议', '2': '能进行网络设备配置和日常运维', '3': '能独立规划和部署企业网络', '4': '能设计大规模复杂网络架构', '5': '能设计行业领先的新型网络架构' } },
   { title: '安全与治理', description: '安全与治理设施能力，包括安全运营中心、身份认证、访问控制、安全审计、合规治理等。', key_technologies: 'SOC, IAM, 零信任, 等保合规', level_definitions: { '1': '了解信息安全基本概念', '2': '能执行安全巡检和基线配置', '3': '能独立设计和实施安全方案', '4': '能主导企业级安全体系规划', '5': '能设计行业领先的安全治理架构' } },
 
-  // 二、技术服务 - 数据管理 (5项)
+  // 二、技术服务 - 数据管理 (4项)
   { title: '采集技术', description: '数据采集技术能力，包括数据采集工具、ETL流程、实时数据接入、多源数据整合等。', key_technologies: 'ETL, CDC, Kafka, Flume', level_definitions: { '1': '了解数据采集基本方法', '2': '能使用工具完成数据采集任务', '3': '能独立设计和优化采集流程', '4': '能设计企业级数据采集架构', '5': '能设计大规模实时数据集成平台' } },
   { title: '存储技术', description: '数据存储技术能力，包括关系数据库、NoSQL、数据仓库、数据湖、时序数据库等。', key_technologies: 'PostgreSQL, MySQL, Hadoop, 数据湖', level_definitions: { '1': '了解数据库基本概念', '2': '能进行数据库日常运维和SQL开发', '3': '能独立设计数据库方案和性能优化', '4': '能设计企业级数据存储架构', '5': '能设计超大规模数据平台架构' } },
-  { title: '流通技术', description: '数据流通技术能力，包括数据交换、API网关、消息队列、数据共享平台、隐私计算等。', key_technologies: 'API网关, 消息队列, 隐私计算, 数据沙箱', level_definitions: { '1': '了解数据流通基本概念', '2': '能使用API和消息队列进行数据对接', '3': '能独立设计数据交换和共享方案', '4': '能设计企业级数据流通平台', '5': '能设计行业级数据要素流通体系' } },
   { title: '数据治理', description: '数据治理能力，包括数据标准、元数据管理、数据质量管理、数据资产管理、数据血缘追踪等。', key_technologies: '元数据, 数据质量, 数据资产, 数据血缘', level_definitions: { '1': '了解数据治理基本概念', '2': '能参与数据标准和质量管理工作', '3': '能独立设计数据治理方案', '4': '能主导企业级数据治理体系建设', '5': '能设计行业级数据治理标杆体系' } },
   { title: '数据应用', description: '数据应用能力，包括数据分析、BI报表、数据可视化、决策支持系统、数据产品开发等。', key_technologies: 'BI, 数据可视化, 决策支持, 数据产品', level_definitions: { '1': '了解数据分析基本方法', '2': '能使用BI工具制作报表和分析', '3': '能独立设计数据应用方案和产品', '4': '能主导企业级数据应用平台建设', '5': '能设计行业领先的数据智能应用' } },
 

@@ -61,3 +61,17 @@
 | `/api/admin/seed-capabilities` | POST | 知识库 | 初始化知识库：创建Storage bucket + 按title匹配写入能力说明（幂等） | docs/module-knowledge.md |
 | `/api/admin/migrate-categories` | POST | 全局 | 结构变更：合并信创方案到定制开发，迁移评分数据（幂等，v1.7.0） | docs/database.md |
 | `/api/admin/batch-update-scores` | POST | 调研管理 | 批量重新生成所有已完成访谈的打分表（SSE流式进度，v1.7.0） | docs/module-interview.md |
+| `/api/admin/migrate-remove-circulation` | POST | 全局 | 结构变更：删除流通技术能力项及评分数据（幂等，v1.8.0） | docs/database.md |
+| `/api/admin/backup` | GET | 全局 | 一键数据备份：导出6张表JSON+Storage文件为ZIP（v1.7.0） | - |
+
+## 报告生成
+
+| 端点 | 方法 | 模块 | 描述 | 详情文档 |
+|------|------|------|------|----------|
+| `/api/reports` | GET | 报告 | 获取报告列表 | - |
+| `/api/reports` | POST | 报告 | 创建报告（返回报告记录） | - |
+| `/api/reports/[id]` | DELETE | 报告 | 删除报告 | - |
+| `/api/reports/[id]/download` | GET | 报告 | 下载报告文件 | - |
+| `/api/reports/generate-excel` | POST | 报告 | 生成员工/供应商/专家能力清单Excel（R1-R3） | - |
+| `/api/reports/generate-analysis` | POST | 报告 | 生成公司技术能力分析报告Excel（R4非流式） | - |
+| `/api/reports/generate-analysis-stream` | POST | 报告 | 生成公司技术能力分析报告（R4 SSE流式） | - |
