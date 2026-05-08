@@ -17,27 +17,15 @@ const ID_MAP = {
   '9b906b0e-157d-4035-8f54-c33244e67950': '668817df-0273-4c31-b6ce-3f5cbcc8a6c8', // 安全与治理
 };
 
-// IDs to remove (已删除的能力项)
+// IDs to remove (已删除的能力项 - 仅保留真正已删除的)
 const REMOVED_IDS = [
   '603ac178-16b3-4a27-8a5e-44b34d17fdd3', // 流通技术
-  'bf056c26-95ab-44d2-9eaf-8ecdb7caa7ab', // 软件评测 (已合并到信创改造)
-  '6c6556de-6643-4f23-b419-c2d4b7fbc0b1', // 工作背景 (非评分)
-  '6cb4629f-abe4-473e-965d-cfac45427aec', // 培训需求 (非评分)
-  // 信创方案旧题（已合并为信创改造）
-  'c20ee708-553a-4410-a3e9-aeb3dfb3354a', // 基础硬件 → 已移除
-  '90580c06-24d0-4303-aaef-cae0334fe7a8', // 基础软件 → 已移除
-  'ca8623ed-126b-40e4-a513-1b5027f774b4', // 应用软件 → 已移除
-  '61dd0e53-2691-4238-be0b-d190702aa028', // 信息安全 → 已移除
 ];
 
 const CATEGORY_MAP = {
-  '技术能力-数据管理': '数据管理',
-  '技术能力-基础设施': '基础设施',
-  '技术能力-人工智能': '人工智能',
-  '技术能力-应用系统': '应用系统',
-  '技术能力-行业方案': '行业方案',
-  '技术能力-定制开发': '定制开发',
-  '技术能力-信创方案': '定制开发',
+  // Dev now uses same category names as prod (with 技术能力- prefix)
+  // Only keep mappings for removed/merged categories
+  '技术能力-信创方案': '技术能力-定制开发',
 };
 
 function mapCategory(cat) {
