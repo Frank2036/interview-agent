@@ -483,7 +483,6 @@ export default function DashboardPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 4 }}>
               {[
                 '仅做过方案编制/规划咨询/售前支持，无技术实现经验 → 最高1分（了解）',
-                '做过行业方案 ≠ 具备该行业技术实现能力',
                 '售前对接、标书制作、项目投标等 → 不属于技术实现经验',
               ].map((rule, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 4 }}>
