@@ -60,3 +60,4 @@
 | `/api/admin/backfill-ratings` | POST | 技术图谱 | 回填历史评分数据：从score_table_md解析评分写入answers.rating | docs/module-portal.md |
 | `/api/admin/seed-capabilities` | POST | 知识库 | 初始化知识库：创建Storage bucket + 按title匹配写入能力说明（幂等） | docs/module-knowledge.md |
 | `/api/admin/migrate-categories` | POST | 全局 | 结构变更：合并信创方案到定制开发，迁移评分数据（幂等，v1.7.0） | docs/database.md |
+| `/api/admin/batch-update-scores` | POST | 调研管理 | 批量重新生成所有已完成访谈的打分表（SSE流式进度，v1.7.0） | docs/module-interview.md |

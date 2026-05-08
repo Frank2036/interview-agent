@@ -29,6 +29,8 @@ export function PortalNav() {
   const [seedResult, setSeedResult] = useState<string | null>(null);
   const [migrating, setMigrating] = useState(false);
   const [migrateResult, setMigrateResult] = useState<string | null>(null);
+  const [batchUpdating, setBatchUpdating] = useState(false);
+  const [batchUpdateResult, setBatchUpdateResult] = useState<string | null>(null);
   const adminRef = useRef<HTMLDivElement>(null);
 
   // 点击外部关闭菜单
@@ -106,6 +108,53 @@ export function PortalNav() {
       setMigrateResult(`请求失败: ${(err as Error).message}`);
     } finally {
       setMigrating(false);
+    }
+  }, []);
+
+  const handleBatchUpdateScores = useCallback(async () => {
+    if (!confirm('确认批量更新所有已完成访谈的打分表？每条约需10-30秒，请耐心等待。')) return;
+    setBatchUpdating(true);
+    setBatchUpdateResult(null);
+    try {
+      const token = localStorage.getItem('auth_token');
+      const res = await fetch('/api/admin/batch-update-scores', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        setBatchUpdateResult(`HTTP错误: ${res.status}`);
+        return;
+      }
+      const reader = res.body?.getReader();
+      if (!reader) {
+        setBatchUpdateResult('无法读取响应流');
+        return;
+      }
+      const decoder = new TextDecoder();
+      let lastMessage = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const text = decoder.decode(value, { stream: true });
+        const lines = text.split('\n');
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              if (data.type === 'progress') {
+                lastMessage = data.message;
+                setBatchUpdateResult(lastMessage);
+              } else if (data.type === 'complete') {
+                setBatchUpdateResult(data.message);
+              }
+            } catch { /* ignore parse errors */ }
+          }
+        }
+      }
+    } catch (err) {
+      setBatchUpdateResult(`请求失败: ${(err as Error).message}`);
+    } finally {
+      setBatchUpdating(false);
     }
   }, []);
 
@@ -403,6 +452,38 @@ export function PortalNav() {
                       color: migrateResult.startsWith('迁移完成') || migrateResult.startsWith('已执行') ? '#4ade80' : '#f87171',
                     }}>
                       {migrateResult}
+                    </div>
+                  )}
+
+                  <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
+                  <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>打分表更新</div>
+                  <button
+                    onClick={handleBatchUpdateScores}
+                    disabled={batchUpdating}
+                    style={{
+                      width: '100%', padding: '8px 12px', borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.2)',
+                      background: batchUpdating ? 'rgba(148,163,184,0.1)' : 'rgba(168,85,247,0.15)',
+                      color: batchUpdating ? '#64748b' : '#d8b4fe',
+                      fontSize: 12, cursor: batchUpdating ? 'not-allowed' : 'pointer',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {batchUpdating ? '更新中...' : '批量更新打分表'}
+                  </button>
+                  <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
+                    重新生成所有已完成访谈的打分表（适配40项结构）
+                  </div>
+                  {batchUpdateResult && (
+                    <div style={{
+                      fontSize: 11, marginTop: 8, padding: '6px 8px', borderRadius: 4,
+                      background: batchUpdateResult.includes('失败 0') || batchUpdateResult.startsWith('[')
+                        ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+                      color: batchUpdateResult.includes('失败 0') || batchUpdateResult.startsWith('[')
+                        ? '#4ade80' : '#f87171',
+                      maxHeight: 60, overflow: 'auto',
+                    }}>
+                      {batchUpdateResult}
                     </div>
                   )}
                 </div>
