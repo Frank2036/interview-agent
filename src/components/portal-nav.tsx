@@ -49,7 +49,7 @@ export function PortalNav() {
     setBackfilling(true);
     setBackfillResult(null);
     try {
-      const token = localStorage.getItem('auth_token');
+      const token = localStorage.getItem('interview_auth_token');
       const res = await fetch('/api/admin/backfill-ratings', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -71,7 +71,7 @@ export function PortalNav() {
     setSeeding(true);
     setSeedResult(null);
     try {
-      const token = localStorage.getItem('auth_token');
+      const token = localStorage.getItem('interview_auth_token');
       const res = await fetch('/api/admin/seed-capabilities', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -94,7 +94,7 @@ export function PortalNav() {
     setMigrating(true);
     setMigrateResult(null);
     try {
-      const token = localStorage.getItem('auth_token');
+      const token = localStorage.getItem('interview_auth_token');
       const res = await fetch('/api/admin/migrate-categories', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -117,7 +117,7 @@ export function PortalNav() {
     setBatchUpdating(true);
     setBatchUpdateResult(null);
     try {
-      const token = localStorage.getItem('auth_token');
+      const token = localStorage.getItem('interview_auth_token');
       const res = await fetch('/api/admin/batch-update-scores', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -163,7 +163,7 @@ export function PortalNav() {
     if (!confirm('确认备份数据？将导出数据库和录音文件为ZIP下载。')) return;
     setBackingUp(true);
     try {
-      const token = localStorage.getItem('auth_token');
+      const token = localStorage.getItem('interview_auth_token');
       const res = await fetch('/api/admin/backup', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },

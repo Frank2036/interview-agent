@@ -229,7 +229,7 @@ export default function ReportsPage() {
   };
 
   function getAuthHeaders(): Record<string, string> {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : '';
+    const token = typeof window !== 'undefined' ? localStorage.getItem('interview_auth_token') : '';
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
