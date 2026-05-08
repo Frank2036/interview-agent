@@ -14,7 +14,7 @@ const NAV_ITEMS = [
 const TOOL_ITEMS = [
   { href: '/survey', label: '调研管理', icon: '◧', matchPrefixes: ['/survey', '/interview'], comingSoon: false },
   { href: '', label: '智能问答', icon: '◈', matchPrefixes: [] as string[], comingSoon: true },
-  { href: '', label: '报告生成', icon: '▤', matchPrefixes: [] as string[], comingSoon: true },
+  { href: '/reports', label: '报告生成', icon: '▤', matchPrefixes: ['/reports'], comingSoon: false },
   { href: '', label: '知识搜索', icon: '◉', matchPrefixes: [] as string[], comingSoon: true },
 ];
 
