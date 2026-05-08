@@ -12,7 +12,6 @@ const TECH_SERVICE_SUBS = [
   '应用系统', '技术能力-应用系统',
   '行业方案', '技术能力-行业方案',
   '定制开发', '技术能力-定制开发',
-  '信创方案', '技术能力-信创方案',
 ];
 
 function getMajorCategory(category: string): string | null {

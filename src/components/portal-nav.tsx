@@ -27,6 +27,8 @@ export function PortalNav() {
   const [backfillResult, setBackfillResult] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [seedResult, setSeedResult] = useState<string | null>(null);
+  const [migrating, setMigrating] = useState(false);
+  const [migrateResult, setMigrateResult] = useState<string | null>(null);
   const adminRef = useRef<HTMLDivElement>(null);
 
   // 点击外部关闭菜单
@@ -81,6 +83,29 @@ export function PortalNav() {
       setSeedResult(`请求失败: ${(err as Error).message}`);
     } finally {
       setSeeding(false);
+    }
+  }, []);
+
+  const handleMigrate = useCallback(async () => {
+    if (!confirm('确认执行结构变更？将删除信创方案5题+软件评测1题，新增信创改造1题，迁移已有评分数据。此操作不可撤销。')) return;
+    setMigrating(true);
+    setMigrateResult(null);
+    try {
+      const token = localStorage.getItem('auth_token');
+      const res = await fetch('/api/admin/migrate-categories', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMigrateResult(data.skipped ? '已执行过，跳过' : data.message);
+      } else {
+        setMigrateResult(`失败: ${data.error || '未知错误'}`);
+      }
+    } catch (err) {
+      setMigrateResult(`请求失败: ${(err as Error).message}`);
+    } finally {
+      setMigrating(false);
     }
   }, []);
 
@@ -340,7 +365,7 @@ export function PortalNav() {
                     {seeding ? '执行中...' : '初始化知识库'}
                   </button>
                   <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
-                    创建文件存储桶 + 写入43项能力说明，已有数据会被更新
+                    创建文件存储桶 + 写入能力说明，已有数据会被更新
                   </div>
                   {seedResult && (
                     <div style={{
@@ -349,6 +374,35 @@ export function PortalNav() {
                       color: seedResult.startsWith('初始化完成') ? '#4ade80' : '#f87171',
                     }}>
                       {seedResult}
+                    </div>
+                  )}
+
+                  <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
+                  <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>结构变更</div>
+                  <button
+                    onClick={handleMigrate}
+                    disabled={migrating}
+                    style={{
+                      width: '100%', padding: '8px 12px', borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.2)',
+                      background: migrating ? 'rgba(148,163,184,0.1)' : 'rgba(251,146,60,0.15)',
+                      color: migrating ? '#64748b' : '#fed7aa',
+                      fontSize: 12, cursor: migrating ? 'not-allowed' : 'pointer',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {migrating ? '执行中...' : '合并信创方案到定制开发'}
+                  </button>
+                  <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
+                    删除信创方案4题+软件评测1题，新增信创改造题，迁移已有评分
+                  </div>
+                  {migrateResult && (
+                    <div style={{
+                      fontSize: 11, marginTop: 8, padding: '6px 8px', borderRadius: 4,
+                      background: migrateResult.startsWith('迁移完成') || migrateResult.startsWith('已执行') ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+                      color: migrateResult.startsWith('迁移完成') || migrateResult.startsWith('已执行') ? '#4ade80' : '#f87171',
+                    }}>
+                      {migrateResult}
                     </div>
                   )}
                 </div>
@@ -379,7 +433,7 @@ export function PortalNav() {
             </button>
           </>
         )}
-        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.6.0</span>
+        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.7.0</span>
       </div>
     </nav>
   );
