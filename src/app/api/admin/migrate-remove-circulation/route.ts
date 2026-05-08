@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
 /**
  * POST /api/admin/migrate-remove-circulation
@@ -96,13 +97,8 @@ export async function POST(request: NextRequest) {
     }
 
     // ============ 5. 清除仪表盘缓存 ============
-    try {
-      await fetch(`${process.env.COZE_PROJECT_DOMAIN_DEFAULT || 'http://localhost:5000'}/api/dashboard`, {
-        method: 'PURGE',
-      });
-    } catch {
-      // 缓存清除失败不影响迁移
-    }
+    clearCache(CACHE_KEYS.DASHBOARD);
+    clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
 
     console.info('[Migrate] 流通技术删除完成:', results);
 

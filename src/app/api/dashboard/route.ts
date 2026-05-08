@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
-import { getCache, setCache, CACHE_KEYS } from '@/lib/cache';
+import { getCache, setCache, clearCache, CACHE_KEYS } from '@/lib/cache';
 
 // 排除的能力维度（非技术能力评估项）
 const EXCLUDED_CATEGORIES = ['工作背景与职责', '其他'];
@@ -372,4 +372,11 @@ export async function GET() {
     console.error('获取仪表盘数据失败:', error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });
   }
+}
+
+// PURGE /api/dashboard — 清除仪表盘缓存
+export async function PURGE() {
+  clearCache(CACHE_KEYS.DASHBOARD);
+  clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
+  return NextResponse.json({ success: true, message: '缓存已清除' });
 }
