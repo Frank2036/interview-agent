@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
       .select('category')
       .limit(5);
 
-    const hasPrefix = (sampleQuestions || []).some(q => q.category?.startsWith('技术能力-'));
+    const hasPrefix = (sampleQuestions || []).some((q: { category?: string }) => q.category?.startsWith('技术能力-'));
     const prefix = hasPrefix ? '技术能力-' : '';
     console.info(`[Migrate] 环境: ${hasPrefix ? '生产' : '开发'}, category前缀: "${prefix}"`);
 

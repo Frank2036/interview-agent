@@ -155,7 +155,7 @@ export async function DELETE(
     // 删除Storage中的录音文件（静默失败，不影响主流程）
     const storagePaths: string[] = [];
     if (audios?.length) {
-      storagePaths.push(...audios.map(a => a.storage_path).filter(Boolean));
+      storagePaths.push(...audios.map((a: { storage_path?: string }) => a.storage_path).filter((p: string | undefined): p is string => Boolean(p)));
     }
     if (record?.audio_zip_path) {
       storagePaths.push(record.audio_zip_path);

@@ -160,8 +160,8 @@ async function listAllFolders(
 
   // 过滤出文件夹（id 以 / 结尾或包含 /. 占位符）
   return data
-    .filter(item => item.id && typeof item.id === 'string' && item.id.endsWith('/.'))
-    .map(item => item.name);
+    .filter((item: { id?: string; name?: string }) => item.id && typeof item.id === 'string' && item.id.endsWith('/.'))
+    .map((item: { id?: string; name?: string }) => item.name as string);
 }
 
 /** 列出文件夹中的文件 */
@@ -178,5 +178,5 @@ async function listFilesInFolder(
   if (error || !data) return [];
 
   // 只返回文件，不返回子文件夹
-  return data.filter(item => item.id && typeof item.id === 'string' && !item.id.endsWith('/.'));
+  return data.filter((item: { id?: string }) => item.id && typeof item.id === 'string' && !item.id.endsWith('/.'));
 }

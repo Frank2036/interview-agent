@@ -147,7 +147,7 @@ export async function POST(request: Request) {
     for (const major of ['规划设计咨询', '技术服务', '运营运维服务']) {
       const majorQs = capQuestions.filter((q: QItem) => getMajorCategory(q.category) === major);
       const covered = majorQs.filter((q: QItem) => calcStats(q.id).avg > 0).length;
-      const avgs = majorQs.map((q: QItem) => calcStats(q.id).avg).filter(a => a > 0);
+      const avgs = majorQs.map((q: QItem) => calcStats(q.id).avg).filter((a: number) => a > 0);
       const orgAvg = avgs.length > 0 ? Math.round(avgs.reduce((a: number, b: number) => a + b, 0) / avgs.length * 100) / 100 : 0;
       const gaps = majorQs.filter((q: QItem) => calcStats(q.id).avg > 0 && calcStats(q.id).avg <= 2).length;
       const strong = majorQs.filter((q: QItem) => calcStats(q.id).avg >= 4).length;
@@ -155,7 +155,7 @@ export async function POST(request: Request) {
     }
 
     // 总计行
-    const allAvgs = capQuestions.map((q: QItem) => calcStats(q.id).avg).filter(a => a > 0);
+    const allAvgs = capQuestions.map((q: QItem) => calcStats(q.id).avg).filter((a: number) => a > 0);
     const totalAvg = allAvgs.length > 0 ? Math.round(allAvgs.reduce((a: number, b: number) => a + b, 0) / allAvgs.length * 100) / 100 : 0;
     s1.addRow(['合计', capQuestions.length,
       capQuestions.filter((q: QItem) => calcStats(q.id).avg > 0).length,

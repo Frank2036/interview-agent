@@ -118,9 +118,9 @@ export async function POST(request: Request) {
           const majorQs = capQuestions.filter((q: QItem) => getMajorCategory(q.category) === major);
           const avgs = majorQs.map((q: QItem) => {
             const scores = employees.map((e: EmpData) => e.ratings[q.id]).filter((s): s is number => !!s);
-            return scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
-          }).filter(a => a > 0);
-          const orgAvg = avgs.length > 0 ? (avgs.reduce((a, b) => a + b, 0) / avgs.length).toFixed(2) : '0';
+            return scores.length > 0 ? scores.reduce((a: number, b: number) => a + b, 0) / scores.length : 0;
+          }).filter((a: number) => a > 0);
+          const orgAvg = avgs.length > 0 ? (avgs.reduce((a: number, b: number) => a + b, 0) / avgs.length).toFixed(2) : '0';
           const gaps = majorQs.filter((q: QItem) => {
             const scores = employees.map((e: EmpData) => e.ratings[q.id]).filter((s): s is number => !!s);
             const avg = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;

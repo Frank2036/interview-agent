@@ -149,5 +149,5 @@ export async function listFiles(
     return [];
   }
 
-  return (data || []).filter(f => !f.id.endsWith('/'));
+  return (data || []).filter((f: { id: string }) => !f.id.endsWith('/'));
 }

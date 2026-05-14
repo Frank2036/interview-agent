@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
     // === Step 1: 确保 Storage bucket 存在 ===
     let bucketCreated = false;
     const { data: buckets } = await client.storage.listBuckets();
-    const bucketExists = (buckets || []).some(b => b.id === BUCKET_ID || b.name === BUCKET_ID);
+    const bucketExists = (buckets || []).some((b: { id: string; name: string }) => b.id === BUCKET_ID || b.name === BUCKET_ID);
     if (!bucketExists) {
       const { error: createBucketError } = await client.storage.createBucket(BUCKET_ID, BUCKET_CONFIG);
       if (createBucketError) {

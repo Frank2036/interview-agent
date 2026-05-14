@@ -103,7 +103,7 @@ export async function GET() {
     const records = recordsResult.data || [];
     const experts = expertsResult.data || [];
     const vendors = vendorsResult.data || [];
-    const questions = allQuestions.filter(q => !EXCLUDED_CATEGORIES.includes(q.category));
+    const questions = allQuestions.filter((q: { category: string }) => !EXCLUDED_CATEGORIES.includes(q.category));
 
     // 构建 title → questionId 映射（用于 score_table_md 回退）
     const titleToId = new Map<string, string>();
@@ -219,7 +219,7 @@ export async function GET() {
 
       let children;
       if (isSingleSub) {
-        children = subCats[0].items.map(item => {
+        children = subCats[0].items.map((item: { id: string; title: string }) => {
           const scoreData = questionScoreMap.get(item.id);
           const maxScore = getMaxScore(scoreData);
           return { name: item.title, value: 1, questionId: item.id, companyScore: maxScore, expertScore: getExpertMaxScore(item.id), vendorScore: getVendorMaxScore(item.id), ratingCount: scoreData?.ratings.length || 0, expertRatingCount: expertScoreMap.get(item.id)?.ratings.length || 0, vendorRatingCount: vendorScoreMap.get(item.id)?.ratings.length || 0 };
@@ -227,7 +227,7 @@ export async function GET() {
       } else {
         children = subCats.map(sub => ({
           name: sub.display,
-          children: sub.items.map(item => {
+          children: sub.items.map((item: { id: string; title: string }) => {
             const scoreData = questionScoreMap.get(item.id);
             const maxScore = getMaxScore(scoreData);
             return { name: item.title, value: 1, questionId: item.id, companyScore: maxScore, expertScore: getExpertMaxScore(item.id), vendorScore: getVendorMaxScore(item.id), ratingCount: scoreData?.ratings.length || 0, expertRatingCount: expertScoreMap.get(item.id)?.ratings.length || 0, vendorRatingCount: vendorScoreMap.get(item.id)?.ratings.length || 0 };
@@ -262,7 +262,7 @@ export async function GET() {
           name: sub.display,
           order: sub.order,
           majorCategory: major.name,
-          items: sub.items.map(q => ({
+          items: sub.items.map((q: { id: string; title: string; concept?: string; has_rating?: boolean; question_order: number }) => ({
             id: q.id, title: q.title, concept: q.concept || '',
             hasRating: q.has_rating ?? true, questionOrder: q.question_order,
           })),
@@ -298,7 +298,7 @@ export async function GET() {
     gapItems.sort((a, b) => a.companyScore - b.companyScore);
 
     // 最新动态
-    const recentActivity = records.slice(0, 5).map(r => ({
+    const recentActivity = records.slice(0, 5).map((r: { id: string; employee_name: string; department: string; interview_date: string; created_at: string }) => ({
       id: r.id, employeeName: r.employee_name, department: r.department,
       interviewDate: r.interview_date, createdAt: r.created_at,
     }));
