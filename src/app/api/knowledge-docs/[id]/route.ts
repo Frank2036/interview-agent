@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { getSignedUrl, deleteFile } from '@/lib/storage';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
+import { requireAdminRole } from '@/lib/auth';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -29,6 +30,8 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
 
 /** PUT /api/knowledge-docs/[id] — 更新知识文档 */
 export async function PUT(request: NextRequest, { params }: RouteContext) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const { id } = await params;
     const client = getSupabaseClient();
@@ -66,6 +69,8 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
 
 /** DELETE /api/knowledge-docs/[id] — 删除知识文档 */
 export async function DELETE(_request: NextRequest, { params }: RouteContext) {
+  const roleError = await requireAdminRole(_request);
+  if (roleError) return roleError;
   try {
     const { id } = await params;
     const client = getSupabaseClient();

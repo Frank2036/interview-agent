@@ -7,6 +7,7 @@ import { AUTH_TOKEN_KEY } from '@/lib/auth';
 interface AuthContextType {
   authenticated: boolean;
   loading: boolean;
+  role: 'admin' | 'viewer' | null;
   login: (password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
 }
@@ -14,6 +15,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   authenticated: false,
   loading: true,
+  role: null,
   login: async () => ({ success: false }),
   logout: () => {},
 });
@@ -36,6 +38,32 @@ function setStoredToken(token: string): void {
 // 清除 localStorage 中的 token
 function clearStoredToken(): void {
   localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem('interview_auth_role');
+}
+
+// 从 token 中解析 role
+function parseRoleFromToken(token: string): 'admin' | 'viewer' | null {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const decoded = JSON.parse(atob(payload));
+    return decoded.role === 'viewer' ? 'viewer' : 'admin';
+  } catch {
+    return null;
+  }
+}
+
+// 获取存储的 role
+function getStoredRole(): 'admin' | 'viewer' | null {
+  if (typeof window === 'undefined') return null;
+  const stored = localStorage.getItem('interview_auth_role');
+  if (stored === 'admin' || stored === 'viewer') return stored;
+  return null;
+}
+
+// 存储 role
+function setStoredRole(role: 'admin' | 'viewer'): void {
+  localStorage.setItem('interview_auth_role', role);
 }
 
 function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ success: boolean; error?: string }> }) {
@@ -116,6 +144,7 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
           <div style={{ textAlign: 'center', marginBottom: 32 }}>
             <h1 style={{ fontSize: 24, fontWeight: 700, color: '#1f2937', margin: 0 }}>天智院技术管理门户</h1>
             <p style={{ color: '#9ca3af', marginTop: 8, fontSize: 14 }}>请输入访问密码</p>
+            <p style={{ color: '#b0b0b0', marginTop: 4, fontSize: 12 }}>管理员密码 / 管理者密码均可登录</p>
           </div>
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -185,6 +214,7 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false);
+  const [role, setRole] = useState<'admin' | 'viewer'>('viewer');
   const [loading, setLoading] = useState(true);
 
   // 初始化：检查 localStorage 中是否有有效 token
@@ -202,6 +232,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .then(data => {
         if (data.authenticated) {
           setAuthenticated(true);
+          if (data.role === 'admin' || data.role === 'viewer') {
+            setRole(data.role);
+          }
         } else {
           clearStoredToken();
         }
@@ -217,6 +250,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const handleUnauthorized = () => {
       clearStoredToken();
       setAuthenticated(false);
+      setRole('viewer');
     };
     window.addEventListener('auth:unauthorized', handleUnauthorized);
     return () => {
@@ -235,6 +269,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (data.success && data.token) {
         setStoredToken(data.token);
         setAuthenticated(true);
+        if (data.role === 'admin' || data.role === 'viewer') {
+          setRole(data.role);
+        }
         return { success: true };
       }
       return { success: false, error: data.error || '登录失败' };
@@ -246,10 +283,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     clearStoredToken();
     setAuthenticated(false);
+    setRole('viewer');
   }, []);
 
   return (
-    <AuthContext.Provider value={{ authenticated, loading, login, logout }}>
+    <AuthContext.Provider value={{ authenticated, loading, login, logout, role }}>
       {children}
       {!loading && !authenticated && <LoginModal onLogin={login} />}
     </AuthContext.Provider>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { request } from '@/lib/api';
+import { useAuth } from '@/hooks/use-auth';
 import { renderMarkdownToHtml } from '@/lib/markdown';
 import { RATING_DESCRIPTIONS } from '@/lib/types';
 
@@ -72,6 +73,8 @@ const KNOWLEDGE_CATEGORIES: Record<string, { label: string; icon: string; color:
 };
 
 export default function KnowledgePage() {
+  const { role } = useAuth();
+  const isAdmin = role !== 'viewer';
   const [categories, setCategories] = useState<Category[]>([]);
   const [descriptions, setDescriptions] = useState<Record<string, CapabilityDescription>>({});
   const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
@@ -441,7 +444,7 @@ export default function KnowledgePage() {
             <div>
               <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 12 }}>搜索结果：{docs.length} 篇文档</div>
               {docs.map(doc => (
-                <DocCard key={doc.id} doc={doc} onClick={() => { setSelectedDoc(doc); setViewMode('doc-view'); }} onDelete={deleteDoc} />
+                <DocCard key={doc.id} doc={doc} onClick={() => { setSelectedDoc(doc); setViewMode('doc-view'); }} onDelete={deleteDoc} isAdmin={isAdmin} />
               ))}
             </div>
           )}
@@ -459,7 +462,7 @@ export default function KnowledgePage() {
               </div>
               {docs.filter(d => (d.knowledge_category || 'reference') === filterCategory).length > 0 ? (
                 docs.filter(d => (d.knowledge_category || 'reference') === filterCategory).map(doc => (
-                  <DocCard key={doc.id} doc={doc} onClick={() => { setSelectedDoc(doc); setViewMode('doc-view'); }} onDelete={deleteDoc} />
+                  <DocCard key={doc.id} doc={doc} onClick={() => { setSelectedDoc(doc); setViewMode('doc-view'); }} onDelete={deleteDoc} isAdmin={isAdmin} />
                 ))
               ) : (
                 <div style={{ fontSize: 12, color: '#475569', padding: '20px 0', textAlign: 'center' }}>暂无{KNOWLEDGE_CATEGORIES[filterCategory]?.label}</div>
@@ -539,9 +542,9 @@ export default function KnowledgePage() {
               <div style={{ background: '#1e293b', borderRadius: 10, padding: 16, marginBottom: 16 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                   <div style={{ fontSize: 15, fontWeight: 700, color: '#e2e8f0' }}>{selectedCapItem.title}</div>
-                  <button onClick={openEditDescription} style={{ fontSize: 11, color: '#22d3ee', background: 'none', border: '1px solid #22d3ee33', borderRadius: 4, padding: '3px 10px', cursor: 'pointer' }}>
+                  {isAdmin && <button onClick={openEditDescription} style={{ fontSize: 11, color: '#22d3ee', background: 'none', border: '1px solid #22d3ee33', borderRadius: 4, padding: '3px 10px', cursor: 'pointer' }}>
                     {selectedCapDesc ? '编辑说明' : '+ 添加说明'}
-                  </button>
+                  </button>}
                 </div>
                 {selectedCapDesc ? (
                   <div>
@@ -588,9 +591,9 @@ export default function KnowledgePage() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#cbd5e1' }}>关联文档 ({docs.length})</div>
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <button onClick={openCreateWiki} style={actionBtnStyle('#22d3ee')}>📝 新建Wiki</button>
-                  <button onClick={openCreateLink} style={actionBtnStyle('#fb923c')}>🔗 添加链接</button>
-                  <button onClick={openFileUpload} style={actionBtnStyle('#a78bfa')}>📎 上传文件</button>
+                  {isAdmin && <button onClick={openCreateWiki} style={actionBtnStyle('#22d3ee')}>📝 新建Wiki</button>}
+                  {isAdmin && <button onClick={openCreateLink} style={actionBtnStyle('#fb923c')}>🔗 添加链接</button>}
+                  {isAdmin && <button onClick={openFileUpload} style={actionBtnStyle('#a78bfa')}>📎 上传文件</button>}
                 </div>
               </div>
               {docs.length === 0 ? (
@@ -607,7 +610,7 @@ export default function KnowledgePage() {
                         {catInfo.icon} {catInfo.label} ({catDocs.length})
                       </div>
                       {catDocs.map(doc => (
-                        <DocCard key={doc.id} doc={doc} onClick={() => { setSelectedDoc(doc); setViewMode('doc-view'); }} onDelete={deleteDoc} onEdit={() => openEditDoc(doc)} onDownload={doc.file_storage_path ? () => downloadFile(doc) : undefined} />
+                        <DocCard key={doc.id} doc={doc} onClick={() => { setSelectedDoc(doc); setViewMode('doc-view'); }} onDelete={deleteDoc} onEdit={() => openEditDoc(doc)} onDownload={doc.file_storage_path ? () => downloadFile(doc) : undefined} isAdmin={isAdmin} />
                       ))}
                     </div>
                   );
@@ -643,9 +646,9 @@ export default function KnowledgePage() {
                         下载原文件
                       </button>
                     )}
-                    <button onClick={() => openEditDoc(selectedDoc)} style={{ fontSize: 11, color: '#fb923c', background: 'none', border: '1px solid #fb923c33', borderRadius: 4, padding: '3px 10px', cursor: 'pointer' }}>
+                    {isAdmin && <button onClick={() => openEditDoc(selectedDoc)} style={{ fontSize: 11, color: '#fb923c', background: 'none', border: '1px solid #fb923c33', borderRadius: 4, padding: '3px 10px', cursor: 'pointer' }}>
                       编辑
-                    </button>
+                    </button>}
                   </div>
                 </div>
                 {/* 元信息 */}
@@ -884,8 +887,8 @@ export default function KnowledgePage() {
 // ===== 子组件 =====
 
 /** 文档卡片 */
-function DocCard({ doc, onClick, onDelete, onEdit, onDownload }: {
-  doc: KnowledgeDoc; onClick: () => void; onDelete: (id: string) => void; onEdit?: () => void; onDownload?: () => void;
+function DocCard({ doc, onClick, onDelete, onEdit, onDownload, isAdmin: showActions }: {
+  doc: KnowledgeDoc; onClick: () => void; onDelete: (id: string) => void; onEdit?: () => void; onDownload?: () => void; isAdmin?: boolean;
 }) {
   const [hover, setHover] = useState(false);
   const platformLabels: Record<string, string> = { feishu: '飞书', dingtalk: '钉钉', other: '外部' };
@@ -912,7 +915,7 @@ function DocCard({ doc, onClick, onDelete, onEdit, onDownload }: {
           {doc.tags.length > 0 && ` · ${doc.tags.slice(0, 3).join(', ')}`}
         </div>
       </div>
-      {hover && (
+      {hover && showActions && (
         <div style={{ display: 'flex', gap: 4 }} onClick={e => e.stopPropagation()}>
           {onDownload && <button onClick={onDownload} style={miniBtnStyle}>⬇</button>}
           {onEdit && <button onClick={onEdit} style={miniBtnStyle}>✏</button>}

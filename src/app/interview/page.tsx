@@ -22,12 +22,19 @@ const INITIAL_FORM = {
 };
 
 export default function InterviewPage() {
-  const { authenticated, loading: authLoading } = useAuth();
+  const { authenticated, role, loading: authLoading } = useAuth();
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [currentRecord, setCurrentRecord] = useState<InterviewRecord | null>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});
   const [isInterviewStarted, setIsInterviewStarted] = useState(false);
+
+  // 管理者(viewer)无权访问调研页面，重定向到首页
+  useEffect(() => {
+    if (!authLoading && authenticated && role === 'viewer') {
+      window.location.href = '/';
+    }
+  }, [authLoading, authenticated, role]);
   const [activeTab, setActiveTab] = useState<'basic' | 'questions'>('basic');
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [isGenerating, setIsGenerating] = useState(false);

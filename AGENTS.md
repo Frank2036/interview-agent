@@ -1,6 +1,6 @@
 # 天智院技术管理门户
 
-**版本**: 1.8.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
+**版本**: 1.9.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
 
 ## 项目概述
 
@@ -37,6 +37,7 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts (ec
 | `/` | 技术图谱首页（驾驶舱：技术服务大旭日图+左右信息栏） | 技术图谱 |
 | `/capability-analysis` | 能力清单（员工/供应商/专家三Tab，单大类旭日图+双维度评分表） | 能力清单 |
 | `/knowledge` | 知识库（能力说明+Wiki文档+外部链接+文件上传） | 知识库 |
+| `/reports` | 报告生成（4类报告+历史列表+在线展示+PDF下载） | 报告生成 |
 | `/survey` | 重定向到 /survey/interview | 调研管理 |
 | `/survey/interview` | 调研访谈 | 调研管理 |
 | `/survey/records` | 访谈记录 | 调研管理 |
@@ -98,6 +99,17 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts (ec
 - **描述**: 性能(缓存/渲染/录音/文件上传)、安全(认证/文件访问/内容安全/密级)、UI规范(主题/字体/旭日图/指标栏)
 - **详情**: `docs/non-functional.md`
 - **关键词**: 性能、安全、UI规范、缓存、录音、文件上传、密级
+
+### 角色与权限
+- **描述**: 双角色认证体系（admin/viewer），管理者可查看但不可编辑，所有写操作后端校验role
+- **角色**:
+  - `admin`: 全部权限（调研、管理、数据维护）
+  - `viewer`: 只读查询（首页、能力清单、知识库只读、报告生成），不可访问调研管理和管理员功能
+- **认证**: 密码自动识别角色——匹配管理员密码→admin，匹配管理者密码→viewer
+- **环境变量**: `APP_PASSWORD`(管理员密码)、`VIEWER_PASSWORD`(管理者密码，默认Viewer2026)
+- **后端校验**: `requireAdminRole(request)` 用于 admin API 和写操作，viewer 返回 403
+- **文件**: lib/auth.ts, hooks/use-auth.tsx, api/auth/login/route.ts
+- **关键词**: 角色、权限、viewer、admin、403
 
 ## 模块间依赖关系
 

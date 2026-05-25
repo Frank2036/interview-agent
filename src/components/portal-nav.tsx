@@ -20,7 +20,7 @@ const TOOL_ITEMS = [
 
 export function PortalNav() {
   const pathname = usePathname();
-  const { authenticated, logout } = useAuth();
+  const { authenticated, logout, role } = useAuth();
 
   const [adminOpen, setAdminOpen] = useState(false);
   const [backfilling, setBackfilling] = useState(false);
@@ -323,7 +323,7 @@ export function PortalNav() {
           borderLeft: '2px solid rgba(148,163,184,0.4)',
           letterSpacing: '0.5px',
         }}>常用工具</span>
-        {TOOL_ITEMS.map(item => {
+        {TOOL_ITEMS.filter(item => role === 'admin' || item.href !== '/survey').map(item => {
           const active = !item.comingSoon && isActive(item);
 
           if (item.comingSoon) {
@@ -392,7 +392,8 @@ export function PortalNav() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         {authenticated && (
           <>
-            {/* 管理菜单 */}
+            {/* 管理菜单 - 仅管理员可见 */}
+            {role === 'admin' && (
             <div ref={adminRef} style={{ position: 'relative' }}>
               <button
                 onClick={() => { setAdminOpen(!adminOpen); setBackfillResult(null); }}
@@ -593,6 +594,7 @@ export function PortalNav() {
                 </div>
               )}
             </div>
+            )}
             <button
               onClick={logout}
               style={{

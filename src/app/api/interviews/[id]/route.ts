@@ -32,11 +32,15 @@ export async function GET(
   }
 }
 
+import { requireAdminRole } from '@/lib/auth';
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const adminErr = await requireAdminRole(request);
+    if (adminErr) return adminErr;
     const { id } = await params;
     const client = getSupabaseClient();
     const body = await request.json();
@@ -130,6 +134,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const adminErr = await requireAdminRole(request);
+    if (adminErr) return adminErr;
     const { id } = await params;
 
     // 校验 ID 格式

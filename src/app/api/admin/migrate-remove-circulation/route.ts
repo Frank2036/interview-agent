@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { requireAdminRole } from '@/lib/auth';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
 /**
@@ -15,11 +16,9 @@ import { clearCache, CACHE_KEYS } from '@/lib/cache';
  * 幂等设计：已执行过不会重复执行
  */
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  if (!token) {
-    return NextResponse.json({ success: false, error: '需要认证' }, { status: 401 });
-  }
+  // 鉴权：验证管理员权限
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
 
   try {
     const client = getSupabaseClient();

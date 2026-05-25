@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { requireAdminRole } from '@/lib/auth';
 import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
@@ -56,6 +57,9 @@ function buildAllQuestionsList(
  * 不重新生成纪要
  */
 export async function POST(request: NextRequest) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
+
   try {
     const { recordId } = await request.json();
     const log = createLogger(recordId || 'unknown');

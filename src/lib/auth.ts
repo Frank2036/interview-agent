@@ -1,8 +1,11 @@
-// 简单密码认证工具
+// 简单密码认证工具（支持管理员和管理者两种角色）
 // 使用 Web Crypto API（兼容 Edge Runtime 和 Node.js）
+
+export type UserRole = 'admin' | 'viewer';
 
 // 从环境变量读取密码和密钥，优先使用环境变量，否则使用内置默认值
 const APP_PASSWORD = process.env.APP_PASSWORD || 'Havearest20240801';
+const VIEWER_PASSWORD = process.env.VIEWER_PASSWORD || 'Viewer2026';
 // HMAC 密钥，用于签名 token（生产环境务必通过环境变量 APP_SECRET 设置独立密钥）
 const SECRET_KEY = process.env.APP_SECRET || 'cfbabbd37b7a7e15b8b1bcf32b33bbd154ef81bcc0dd5d4dd07ea02f26df10df';
 
@@ -21,47 +24,125 @@ async function hmacSign(payload: string): Promise<string> {
     .join('');
 }
 
-// 生成签名 token
-export async function generateAuthToken(): Promise<string> {
+// 生成签名 token（包含 role 信息）
+export async function generateAuthToken(role: UserRole = 'admin'): Promise<string> {
   const timestamp = Date.now().toString();
-  const signature = await hmacSign(timestamp);
-  return `${timestamp}.${signature}`;
+  const payload = `${timestamp}:${role}`;
+  const signature = await hmacSign(payload);
+  return `${timestamp}:${role}.${signature}`;
 }
 
-// 验证 token 有效性
-export async function verifyAuthToken(token: string): Promise<boolean> {
+// 验证 token 有效性，返回 role 或 null
+export async function verifyAuthToken(token: string): Promise<UserRole | null> {
   try {
     const dotIndex = token.indexOf('.');
-    if (dotIndex === -1) return false;
-    const payload = token.substring(0, dotIndex);
+    if (dotIndex === -1) return null;
+    const beforeDot = token.substring(0, dotIndex);
     const signature = token.substring(dotIndex + 1);
 
+    // 兼容旧格式 token（timestamp.signature，不含 role）
+    let payload: string;
+    let role: UserRole = 'admin'; // 旧 token 默认 admin
+    const colonIndex = beforeDot.lastIndexOf(':');
+    if (colonIndex !== -1) {
+      const extractedRole = beforeDot.substring(colonIndex + 1);
+      if (extractedRole === 'admin' || extractedRole === 'viewer') {
+        role = extractedRole as UserRole;
+        payload = beforeDot;
+      } else {
+        // 旧格式：整个 beforeDot 是 timestamp
+        payload = beforeDot;
+      }
+    } else {
+      // 旧格式：无冒号
+      payload = beforeDot;
+    }
+
     // 检查 token 是否过期（7天）
-    const tokenAge = Date.now() - parseInt(payload, 10);
-    if (isNaN(tokenAge) || tokenAge > 7 * 24 * 60 * 60 * 1000) return false;
+    const timestampStr = payload.substring(0, colonIndex !== -1 ? colonIndex : payload.length);
+    const tokenAge = Date.now() - parseInt(timestampStr, 10);
+    if (isNaN(tokenAge) || tokenAge > 7 * 24 * 60 * 60 * 1000) return null;
 
     const expected = await hmacSign(payload);
     // 恒定时间比较防时序攻击
-    if (signature.length !== expected.length) return false;
+    if (signature.length !== expected.length) return null;
     let result = 0;
     for (let i = 0; i < signature.length; i++) {
       result |= signature.charCodeAt(i) ^ expected.charCodeAt(i);
     }
-    return result === 0;
+    return result === 0 ? role : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-// 验证密码
-export function verifyPassword(password: string): boolean {
-  const expected = APP_PASSWORD;
-  if (password.length !== expected.length) return false;
-  let result = 0;
-  for (let i = 0; i < password.length; i++) {
-    result |= password.charCodeAt(i) ^ expected.charCodeAt(i);
+// 验证密码，返回对应的 role 或 null
+export function verifyPassword(password: string): UserRole | null {
+  // 优先检查管理员密码
+  if (password.length === APP_PASSWORD.length) {
+    let result = 0;
+    for (let i = 0; i < password.length; i++) {
+      result |= password.charCodeAt(i) ^ APP_PASSWORD.charCodeAt(i);
+    }
+    if (result === 0) return 'admin';
   }
-  return result === 0;
+  // 检查管理者密码（需配置 VIEWER_PASSWORD 才生效）
+  if (VIEWER_PASSWORD && password.length === VIEWER_PASSWORD.length) {
+    let result = 0;
+    for (let i = 0; i < password.length; i++) {
+      result |= password.charCodeAt(i) ^ VIEWER_PASSWORD.charCodeAt(i);
+    }
+    if (result === 0) return 'viewer';
+  }
+  return null;
+}
+
+/**
+ * 从请求中提取 token 并验证角色权限
+ * @param request - Next.js Request 对象
+ * @param requiredRole - 需要的最低角色（'admin' 表示仅管理员）
+ * @returns 验证后的 role，或 null 表示未授权/权限不足
+ */
+export async function verifyRequestRole(
+  request: Request,
+  requiredRole: UserRole = 'viewer'
+): Promise<UserRole | null> {
+  const authHeader = request.headers.get('Authorization');
+  if (!authHeader?.startsWith('Bearer ')) return null;
+  const token = authHeader.substring(7);
+  const role = await verifyAuthToken(token);
+  if (!role) return null;
+  if (requiredRole === 'admin' && role !== 'admin') return null;
+  return role;
+}
+
+/**
+ * 验证请求是否具有管理员权限，用于 API 路由保护
+ * @returns null 表示已授权，NextResponse 表示权限不足（可直接返回）
+ */
+export async function requireAdminRole(request: Request): Promise<Response | null> {
+  const authHeader = request.headers.get('Authorization');
+  if (!authHeader?.startsWith('Bearer ')) {
+    return new Response(JSON.stringify({ error: '未登录' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  const token = authHeader.substring(7);
+  const role = await verifyAuthToken(token);
+  if (!role) {
+    return new Response(JSON.stringify({ error: '认证无效或已过期' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  if (role !== 'admin') {
+    return new Response(JSON.stringify({ error: '权限不足，需要管理员权限' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  return null;
 }
 
 // === 防暴力破解：内存中的失败计数 ===

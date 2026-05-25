@@ -1,13 +1,21 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { questionApi } from '../api';
 import type { InterviewQuestion } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
 import '../interview.css';
 
 export default function ManagePage() {
-  const { authenticated, loading: authLoading } = useAuth();
+  const { authenticated, loading: authLoading, role } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!authLoading && role === 'viewer') {
+      router.replace('/');
+    }
+  }, [authLoading, role, router]);
   const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
   const [groupedQuestions, setGroupedQuestions] = useState<Record<string, InterviewQuestion[]>>({});
   const [categoryOrders, setCategoryOrders] = useState<Record<string, number>>({});

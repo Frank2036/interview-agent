@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { verifyAuthToken } from '@/lib/auth';
+import { requireAdminRole } from '@/lib/auth';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
 
@@ -52,11 +52,8 @@ interface SyncRequest {
 
 export async function POST(request: Request) {
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    if (!token || !verifyAuthToken(token)) {
-      return NextResponse.json({ error: '未授权' }, { status: 401 });
-    }
+    const adminCheck = await requireAdminRole(request);
+    if (adminCheck) return adminCheck;
 
     const body = await request.json() as SyncRequest;
     const { table, data } = body;

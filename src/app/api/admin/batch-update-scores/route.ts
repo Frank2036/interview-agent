@@ -1,6 +1,7 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
+import { requireAdminRole } from '@/lib/auth';
 
 /**
  * POST /api/admin/batch-update-scores
@@ -15,6 +16,10 @@ function sseData(data: Record<string, unknown>): string {
 }
 
 export async function POST(request: NextRequest) {
+  // 鉴权：验证管理员权限
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
+
   const client = getSupabaseClient();
 
   // 获取所有已完成访谈记录

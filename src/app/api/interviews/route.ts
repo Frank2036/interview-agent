@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
+import { requireAdminRole } from '@/lib/auth';
 
 // 搜索关键词最大长度
 const MAX_SEARCH_LENGTH = 128;
@@ -53,6 +54,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const client = getSupabaseClient();
     const body = await request.json();

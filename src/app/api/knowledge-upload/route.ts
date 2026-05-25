@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { uploadFile } from '@/lib/storage';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
+import { requireAdminRole } from '@/lib/auth';
 
 /** 文件类型对应的正确MIME类型（用于修正浏览器传递的通用MIME） */
 const CORRECT_MIME_TYPES: Record<string, string> = {
@@ -44,6 +45,9 @@ const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 /** POST /api/knowledge-upload — 上传文件 + 提取内容 + 创建文档记录 */
 export async function POST(request: NextRequest) {
   try {
+    const roleError = await requireAdminRole(request);
+    if (roleError) return roleError;
+
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     const title = formData.get('title') as string | null;

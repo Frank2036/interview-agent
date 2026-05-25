@@ -1,20 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { requireAdminRole } from '@/lib/auth';
 
 /**
  * POST /api/admin/backfill-ratings
  * 
  * 回填历史数据：从 score_table_md 解析评分，写入 answers.rating
  * 仅更新 answers 中 rating 为 null 或 0 的条目
- * 需要 Authorization header（与系统登录 token 一致）
+ * 需要管理员权限
  */
 export async function POST(request: NextRequest) {
-  // 验证认证
-  const authHeader = request.headers.get('authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  if (!token) {
-    return NextResponse.json({ success: false, error: '需要认证' }, { status: 401 });
-  }
+  // 验证认证和权限
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const client = getSupabaseClient();
 

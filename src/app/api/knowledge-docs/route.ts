@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
+import { requireAdminRole } from '@/lib/auth';
 
 /** GET /api/knowledge-docs — 获取知识文档列表 */
 export async function GET(request: NextRequest) {
@@ -42,6 +43,8 @@ export async function GET(request: NextRequest) {
 
 /** POST /api/knowledge-docs — 创建知识文档 */
 export async function POST(request: NextRequest) {
+  const roleCheck = await requireAdminRole(request);
+  if (roleCheck) return roleCheck;
   try {
     const client = getSupabaseClient();
     const body = await request.json();

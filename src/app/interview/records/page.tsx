@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { interviewApi, audioApi } from '../api';
 import { downloadFile } from '@/lib/api';
 import { AUTH_TOKEN_KEY } from '@/lib/auth';
@@ -111,7 +112,15 @@ function getLevelShort(score: number): string {
 }
 
 export default function RecordsPage() {
-  const { authenticated, loading: authLoading } = useAuth();
+  const { authenticated, loading: authLoading, role } = useAuth();
+  const router = useRouter();
+
+  // 管理者无权限访问调研管理
+  useEffect(() => {
+    if (!authLoading && role === 'viewer') {
+      router.replace('/');
+    }
+  }, [authLoading, role, router]);
   const [records, setRecords] = useState<InterviewRecord[]>([]);
   const [filteredRecords, setFilteredRecords] = useState<InterviewRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);

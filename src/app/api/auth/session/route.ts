@@ -6,9 +6,14 @@ export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
   const token = authHeader?.replace('Bearer ', '');
 
-  if (!token || !(await verifyAuthToken(token))) {
+  if (!token) {
     return NextResponse.json({ authenticated: false });
   }
 
-  return NextResponse.json({ authenticated: true });
+  const payload = await verifyAuthToken(token);
+  if (!payload) {
+    return NextResponse.json({ authenticated: false });
+  }
+
+  return NextResponse.json({ authenticated: true, role: payload });
 }

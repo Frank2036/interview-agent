@@ -1,22 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
-import { verifyAuthToken } from '@/lib/auth';
-
-async function authenticate(request: Request): Promise<string | null> {
-  const authHeader = request.headers.get('authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  if (!token || !(await verifyAuthToken(token))) return null;
-  return token;
-}
+import { requireAdminRole } from '@/lib/auth';
 
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const token = await authenticate(request);
-  if (!token) {
-    return NextResponse.json({ error: '未登录', code: 'UNAUTHORIZED' }, { status: 401 });
-  }
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
 
   try {
     const { id } = await params;
