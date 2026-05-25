@@ -18,8 +18,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN">
-      <body className="antialiased" style={{ margin: 0, padding: 0 }}>
+    <html lang="zh-CN" suppressHydrationWarning>
+      <body className="antialiased" style={{ margin: 0, padding: 0 }} suppressHydrationWarning>
         <AuthProvider>
           <PortalNav />
           <main>{children}</main>
