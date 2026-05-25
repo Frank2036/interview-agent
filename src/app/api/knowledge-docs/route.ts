@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
-import { requireAdminRole } from '@/lib/auth';
+import { requireAdminRole, requireAuth } from '@/lib/auth';
+import { accessibleLevels } from '@/lib/security';
+import { auditLog, getClientIp } from '@/lib/audit';
+import type { UserRole } from '@/lib/auth';
 
 /** GET /api/knowledge-docs — 获取知识文档列表 */
 export async function GET(request: NextRequest) {
+  const [role, authErr] = await requireAuth(request);
+  if (authErr) return authErr;
   try {
     const client = getSupabaseClient();
     const searchParams = request.nextUrl.searchParams;
@@ -13,9 +18,13 @@ export async function GET(request: NextRequest) {
     const capabilityId = searchParams.get('capability_id');
     const knowledgeCategory = searchParams.get('knowledge_category');
 
+    // 根据角色过滤密级
+    const levels = accessibleLevels(role as UserRole);
+
     let query = client
       .from('knowledge_docs')
       .select('*')
+      .in('security_level', levels)
       .order('updated_at', { ascending: false });
 
     if (keyword && keyword.length <= 200) {
@@ -79,6 +88,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await client.from('knowledge_docs').insert(insertData).select().single();
     if (error) throw new Error(`创建失败: ${error.message}`);
 
+    auditLog({ action: 'create', resource: 'knowledge_docs', resource_id: data?.id, role: 'admin', ip: getClientIp(request) });
     clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
 
     return NextResponse.json({ success: true, data });

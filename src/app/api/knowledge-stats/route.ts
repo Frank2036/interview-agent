@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { getCache, setCache, CACHE_KEYS } from '@/lib/cache';
+import { requireAuth } from '@/lib/auth';
 
 /** GET /api/knowledge-stats — 知识库统计信息 */
-export async function GET() {
+export async function GET(request: Request) {
+  const [role, authErr] = await requireAuth(request);
+  if (authErr) return authErr;
+  void role;
   // 尝试读取缓存
   const cached = getCache(CACHE_KEYS.KNOWLEDGE_STATS);
   if (cached) {

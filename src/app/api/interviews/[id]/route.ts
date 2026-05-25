@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
 import { parseScoreTableToAnswers } from '@/app/api/generate/score-prompt';
+import { requireAdminRole } from '@/lib/auth';
+import { auditLog, getClientIp } from '@/lib/audit';
 
 // UUID 格式校验
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,8 +33,6 @@ export async function GET(
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });
   }
 }
-
-import { requireAdminRole } from '@/lib/auth';
 
 export async function PUT(
   request: NextRequest,
@@ -120,6 +120,7 @@ export async function PUT(
 
     if (error) throw new Error(`更新失败: ${error.message}`);
 
+    auditLog({ action: 'update', resource: 'interview_records', resource_id: id, role: 'admin', ip: getClientIp(request) });
     clearCache(CACHE_KEYS.DASHBOARD);
 
     return NextResponse.json({ success: true, data });
@@ -197,6 +198,7 @@ export async function DELETE(
 
     if (error) throw new Error(`删除失败: ${error.message}`);
 
+    auditLog({ action: 'delete', resource: 'interview_records', resource_id: id, role: 'admin', ip: getClientIp(request) });
     clearCache(CACHE_KEYS.DASHBOARD);
 
     return NextResponse.json({ success: true, data });

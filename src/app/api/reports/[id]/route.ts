@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { requireAdminRole } from '@/lib/auth';
+import { auditLog, getClientIp } from '@/lib/audit';
 
 export async function DELETE(
   request: Request,
@@ -42,6 +43,7 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
+    auditLog({ action: 'delete', resource: 'generated_reports', resource_id: id, role: 'admin', ip: getClientIp(request) });
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error('[Reports] 删除异常:', err);

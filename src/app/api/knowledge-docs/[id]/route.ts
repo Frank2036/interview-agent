@@ -2,16 +2,22 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { getSignedUrl, deleteFile } from '@/lib/storage';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
-import { requireAdminRole } from '@/lib/auth';
+import { requireAdminRole, requireAuth } from '@/lib/auth';
+import { accessibleLevels } from '@/lib/security';
+import { auditLog, getClientIp } from '@/lib/audit';
+import type { UserRole } from '@/lib/auth';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 /** GET /api/knowledge-docs/[id] — 获取知识文档详情 */
-export async function GET(_request: NextRequest, { params }: RouteContext) {
+export async function GET(request: NextRequest, { params }: RouteContext) {
+  const [role, authErr] = await requireAuth(request);
+  if (authErr) return authErr;
   try {
     const { id } = await params;
+    const levels = accessibleLevels(role as UserRole);
     const client = getSupabaseClient();
-    const { data, error } = await client.from('knowledge_docs').select('*').eq('id', id).single();
+    const { data, error } = await client.from('knowledge_docs').select('*').eq('id', id).in('security_level', levels).single();
     if (error) throw new Error(`查询失败: ${error.message}`);
     if (!data) return NextResponse.json({ success: false, error: '未找到该文档' }, { status: 404 });
 
@@ -58,6 +64,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     const { data, error } = await client.from('knowledge_docs').update(updateData).eq('id', id).select().single();
     if (error) throw new Error(`更新失败: ${error.message}`);
 
+    auditLog({ action: 'update', resource: 'knowledge_docs', resource_id: id, role: 'admin', ip: getClientIp(request) });
     clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
 
     return NextResponse.json({ success: true, data });
@@ -68,8 +75,8 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
 }
 
 /** DELETE /api/knowledge-docs/[id] — 删除知识文档 */
-export async function DELETE(_request: NextRequest, { params }: RouteContext) {
-  const roleError = await requireAdminRole(_request);
+export async function DELETE(request: NextRequest, { params }: RouteContext) {
+  const roleError = await requireAdminRole(request);
   if (roleError) return roleError;
   try {
     const { id } = await params;
@@ -87,6 +94,7 @@ export async function DELETE(_request: NextRequest, { params }: RouteContext) {
       await deleteFile('knowledge-files', doc.file_storage_path).catch(() => {});
     }
 
+    auditLog({ action: 'delete', resource: 'knowledge_docs', resource_id: id, role: 'admin', ip: getClientIp(request) });
     clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
 
     return NextResponse.json({ success: true });

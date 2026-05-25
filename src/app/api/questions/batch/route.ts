@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { requireAdminRole } from '@/lib/auth';
 
 /**
  * POST /api/questions/batch
@@ -7,6 +8,8 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
  * body: { updates: [{ id, categoryOrder?, questionOrder?, category?, section? }] }
  */
 export async function POST(request: NextRequest) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const client = getSupabaseClient();
     const body = await request.json();

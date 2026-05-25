@@ -1,5 +1,5 @@
 import { getSupabaseClient } from '@/storage/database/supabase-client';
-import { verifyAuthToken } from '@/lib/auth';
+import { requireAuth } from '@/lib/auth';
 
 const EXCLUDED_CATEGORIES = ['工作背景与职责', '其他'];
 
@@ -19,21 +19,10 @@ function getSubName(cat: string): string {
   return cat;
 }
 
-async function authenticate(request: Request): Promise<string | null> {
-  const authHeader = request.headers.get('authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  if (!token || !(await verifyAuthToken(token))) return null;
-  return token;
-}
-
 export async function POST(request: Request) {
-  const token = await authenticate(request);
-  if (!token) {
-    return new Response(JSON.stringify({ error: '未登录', code: 'UNAUTHORIZED' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  const [role, authErr] = await requireAuth(request);
+  if (authErr) return authErr;
+  void role;
 
   const encoder = new TextEncoder();
   let controllerClosed = false;

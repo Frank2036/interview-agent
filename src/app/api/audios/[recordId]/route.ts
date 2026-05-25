@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { requireAuth } from '@/lib/auth';
 
 // UUID 格式校验
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // 获取某个访谈的所有录音
 export async function GET(
-  request: NextRequest,
+  request: Request,
   { params }: { params: Promise<{ recordId: string }> }
 ) {
+  const [role, authErr] = await requireAuth(request);
+  if (authErr) return authErr;
+  void role;
   try {
     const { recordId } = await params;
 

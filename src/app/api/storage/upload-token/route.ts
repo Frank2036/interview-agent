@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdminRole } from '@/lib/auth';
 
 /**
  * 获取 Supabase Storage 上传凭证
  * 前端拿到凭证后可直接上传到 Supabase Storage，绕过 Next.js 代理层的 body size 限制
  */
-export async function GET(request: NextRequest) {
-  // 认证检查
-  const authHeader = request.headers.get('authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  if (!token) {
-    return NextResponse.json({ error: '未登录', code: 'UNAUTHORIZED' }, { status: 401 });
-  }
+export async function GET(request: Request) {
+  // 仅管理员可获取上传凭证
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
 
   const url = process.env.COZE_SUPABASE_URL;
   const anonKey = process.env.COZE_SUPABASE_ANON_KEY;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { requireAuth, requireAdminRole } from '@/lib/auth';
 
 // UUID 格式校验
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -10,9 +11,12 @@ const MAX_CATEGORY_LENGTH = 128;
 const MAX_TEXT_LENGTH = 10000;
 
 export async function GET(
-  request: NextRequest,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const [role, authErr] = await requireAuth(request);
+  if (authErr) return authErr;
+  void role;
   try {
     const { id } = await params;
     const client = getSupabaseClient();
@@ -39,6 +43,8 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const { id } = await params;
     const client = getSupabaseClient();
@@ -73,9 +79,11 @@ export async function PUT(
 }
 
 export async function DELETE(
-  request: NextRequest,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const { id } = await params;
 

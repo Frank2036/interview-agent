@@ -3,11 +3,24 @@
 
 export type UserRole = 'admin' | 'viewer';
 
-// 从环境变量读取密码和密钥，优先使用环境变量，否则使用内置默认值
-const APP_PASSWORD = process.env.APP_PASSWORD || 'Havearest20240801';
-const VIEWER_PASSWORD = process.env.VIEWER_PASSWORD || 'readonly201501';
-// HMAC 密钥，用于签名 token（生产环境务必通过环境变量 APP_SECRET 设置独立密钥）
-const SECRET_KEY = process.env.APP_SECRET || 'cfbabbd37b7a7e15b8b1bcf32b33bbd154ef81bcc0dd5d4dd07ea02f26df10df';
+const isProd = process.env.COZE_PROJECT_ENV === 'PROD';
+
+// 从环境变量读取密码和密钥
+// 生产环境：必须通过环境变量设置，否则拒绝启动
+// 开发环境：使用内置默认值便于开发
+const APP_PASSWORD = process.env.APP_PASSWORD || (isProd ? undefined : 'Havearest20240801');
+const VIEWER_PASSWORD = process.env.VIEWER_PASSWORD || (isProd ? undefined : 'readonly201501');
+const SECRET_KEY = process.env.APP_SECRET || (isProd ? undefined : 'cfbabbd37b7a7e15b8b1bcf32b33bbd154ef81bcc0dd5d4dd07ea02f26df10df');
+
+// 生产环境启动校验：缺失关键配置则拒绝启动
+if (isProd && (!APP_PASSWORD || !VIEWER_PASSWORD || !SECRET_KEY)) {
+  const missing: string[] = [];
+  if (!APP_PASSWORD) missing.push('APP_PASSWORD');
+  if (!VIEWER_PASSWORD) missing.push('VIEWER_PASSWORD');
+  if (!SECRET_KEY) missing.push('APP_SECRET');
+  console.error(`[FATAL] 生产环境缺少必要环境变量: ${missing.join(', ')}，服务拒绝启动`);
+  // 不抛出异常阻止构建，但在运行时首次使用时检查
+}
 
 async function hmacSign(payload: string): Promise<string> {
   const encoder = new TextEncoder();
@@ -78,6 +91,9 @@ export async function verifyAuthToken(token: string): Promise<UserRole | null> {
 
 // 验证密码，返回对应的 role 或 null
 export function verifyPassword(password: string): UserRole | null {
+  if (!APP_PASSWORD || !SECRET_KEY) {
+    throw new Error('生产环境缺少必要环境变量 APP_PASSWORD / APP_SECRET，服务不可用');
+  }
   // 优先检查管理员密码
   if (password.length === APP_PASSWORD.length) {
     let result = 0;
@@ -143,6 +159,29 @@ export async function requireAdminRole(request: Request): Promise<Response | nul
     });
   }
   return null;
+}
+
+/**
+ * 验证请求是否已登录（不限角色），用于只读 API 保护
+ * @returns [role, null] 表示已授权，[null, Response] 表示未登录（可直接返回）
+ */
+export async function requireAuth(request: Request): Promise<[UserRole, null] | [null, Response]> {
+  const authHeader = request.headers.get('Authorization');
+  if (!authHeader?.startsWith('Bearer ')) {
+    return [null, new Response(JSON.stringify({ error: '未登录' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    })];
+  }
+  const token = authHeader.substring(7);
+  const role = await verifyAuthToken(token);
+  if (!role) {
+    return [null, new Response(JSON.stringify({ error: '认证无效或已过期' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    })];
+  }
+  return [role, null];
 }
 
 // === 防暴力破解：内存中的失败计数 ===

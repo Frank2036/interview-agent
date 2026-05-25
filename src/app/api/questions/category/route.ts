@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { requireAdminRole } from '@/lib/auth';
 
 /**
  * DELETE /api/questions/category?name=xxx
  * 删除整个分类及其下所有问题
  */
 export async function DELETE(request: NextRequest) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const categoryName = request.nextUrl.searchParams.get('name');
     if (!categoryName) {

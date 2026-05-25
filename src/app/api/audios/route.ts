@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { requireAdminRole } from '@/lib/auth';
 
 // 录音上传可能耗时较长
 export const maxDuration = 60;
@@ -22,6 +23,8 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 // 上传录音文件 / 注册直传录音路径
 export async function POST(request: NextRequest) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const client = getSupabaseClient();
     const contentType = request.headers.get('content-type') || '';

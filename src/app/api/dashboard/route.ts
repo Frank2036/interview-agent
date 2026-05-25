@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { getCache, setCache, clearCache, CACHE_KEYS } from '@/lib/cache';
+import { requireAuth } from '@/lib/auth';
 
 // 排除的能力维度（非技术能力评估项）
 const EXCLUDED_CATEGORIES = ['工作背景与职责', '其他'];
@@ -65,7 +66,10 @@ function parseScoreTableMd(md: string): Map<string, number> {
 }
 
 // GET /api/dashboard
-export async function GET() {
+export async function GET(request: Request) {
+  const [role, authErr] = await requireAuth(request);
+  if (authErr) return authErr;
+  void role; // 已认证，后续可按 role 过滤密级
   // 尝试读取缓存
   const cached = getCache(CACHE_KEYS.DASHBOARD);
   if (cached) {

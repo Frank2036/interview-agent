@@ -1,19 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
-import { verifyAuthToken } from '@/lib/auth';
-
-async function authenticate(request: Request): Promise<string | null> {
-  const authHeader = request.headers.get('authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  if (!token || !(await verifyAuthToken(token))) return null;
-  return token;
-}
+import { requireAuth, verifyRequestRole } from '@/lib/auth';
 
 export async function GET(request: Request) {
-  const token = await authenticate(request);
-  if (!token) {
-    return NextResponse.json({ error: '未登录', code: 'UNAUTHORIZED' }, { status: 401 });
-  }
+  const [role, authErr] = await requireAuth(request);
+  if (authErr) return authErr;
+  void role;
 
   try {
     const supabase = getSupabaseClient();
@@ -35,8 +27,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const token = await authenticate(request);
-  if (!token) {
+  const authResult = await verifyRequestRole(request);
+  if (!authResult) {
     return NextResponse.json({ error: '未登录', code: 'UNAUTHORIZED' }, { status: 401 });
   }
 

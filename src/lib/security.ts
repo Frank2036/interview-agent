@@ -7,6 +7,8 @@
  * - confidential: 需授权的管理层可见
  */
 
+import type { UserRole } from './auth';
+
 export type SecurityLevel = 'public' | 'internal' | 'confidential';
 
 export const SECURITY_LEVELS: Record<SecurityLevel, { label: string; color: string; order: number }> = {
@@ -23,6 +25,25 @@ export function getSecurityLabel(level: SecurityLevel): string {
 /** 获取密级颜色 */
 export function getSecurityColor(level: SecurityLevel): string {
   return SECURITY_LEVELS[level]?.color || '#64748b';
+}
+
+/**
+ * 将用户角色映射为可访问的最高密级
+ * admin → confidential, viewer → internal
+ */
+export function roleToSecurityLevel(role: UserRole): SecurityLevel {
+  return role === 'admin' ? 'confidential' : 'internal';
+}
+
+/**
+ * 获取指定角色可访问的密级列表（用于后端查询过滤）
+ * admin → ['public', 'internal', 'confidential']
+ * viewer → ['public', 'internal']
+ */
+export function accessibleLevels(role: UserRole): SecurityLevel[] {
+  return role === 'admin'
+    ? ['public', 'internal', 'confidential']
+    : ['public', 'internal'];
 }
 
 /**

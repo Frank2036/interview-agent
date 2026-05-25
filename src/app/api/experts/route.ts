@@ -1,14 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { requireAuth, requireAdminRole } from '@/lib/auth';
+import { accessibleLevels } from '@/lib/security';
+import { auditLog, getClientIp } from '@/lib/audit';
+import type { UserRole } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
+  const [role, authErr] = await requireAuth(request);
+  if (authErr) return authErr;
   try {
     const client = getSupabaseClient();
     const searchParams = request.nextUrl.searchParams;
     const keyword = searchParams.get('keyword');
     const field = searchParams.get('field');
 
-    let query = client.from('experts').select('*').order('created_at', { ascending: false });
+    // 根据角色过滤密级
+    const levels = accessibleLevels(role as UserRole);
+
+    let query = client.from('experts').select('*').in('security_level', levels).order('created_at', { ascending: false });
 
     if (keyword && keyword.length <= 128) {
       query = query.or(`name.ilike.%${keyword}%,organization.ilike.%${keyword}%,field.ilike.%${keyword}%`);
@@ -28,6 +37,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const client = getSupabaseClient();
     const body = await request.json();
@@ -53,6 +64,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await client.from('experts').insert(insertData).select().single();
     if (error) throw new Error(`创建失败: ${error.message}`);
 
+    auditLog({ action: 'create', resource: 'experts', resource_id: data?.id, role: 'admin', ip: getClientIp(request) });
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('创建专家失败:', error);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { requireAuth, requireAdminRole } from '@/lib/auth';
 
 // 字段最大长度
 const MAX_TITLE_LENGTH = 256;
@@ -7,7 +8,10 @@ const MAX_CATEGORY_LENGTH = 128;
 const MAX_TEXT_LENGTH = 10000;
 
 // 获取所有问题（按分类和顺序排序）
-export async function GET() {
+export async function GET(request: Request) {
+  const [role, authErr] = await requireAuth(request);
+  if (authErr) return authErr;
+  void role;
   try {
     const client = getSupabaseClient();
 
@@ -28,6 +32,8 @@ export async function GET() {
 
 // 创建问题
 export async function POST(request: NextRequest) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const client = getSupabaseClient();
     const body = await request.json();
@@ -73,6 +79,8 @@ export async function POST(request: NextRequest) {
 
 // 批量导入问题（先删后插）
 export async function PUT(request: NextRequest) {
+  const roleError = await requireAdminRole(request);
+  if (roleError) return roleError;
   try {
     const client = getSupabaseClient();
     const body = await request.json();
