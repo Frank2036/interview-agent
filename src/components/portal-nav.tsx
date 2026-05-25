@@ -388,10 +388,23 @@ export function PortalNav() {
         })}
       </div>
 
-      {/* 右侧：管理 + 登出 + 版本号 */}
+      {/* 右侧：角色标识 + 管理 + 登出 + 版本号 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         {authenticated && (
           <>
+            {/* 角色标识 */}
+            <span style={{
+              fontSize: 11,
+              color: role === 'admin' ? 'rgba(250,204,21,0.9)' : 'rgba(148,163,184,0.8)',
+              fontWeight: 500,
+              padding: '3px 10px',
+              borderRadius: 4,
+              border: `1px solid ${role === 'admin' ? 'rgba(250,204,21,0.3)' : 'rgba(148,163,184,0.3)'}`,
+              background: role === 'admin' ? 'rgba(250,204,21,0.1)' : 'rgba(148,163,184,0.1)',
+            }}>
+              {role === 'admin' ? '管理员' : '管理者'}
+            </span>
+
             {/* 管理菜单 - 仅管理员可见 */}
             {role === 'admin' && (
             <div ref={adminRef} style={{ position: 'relative' }}>

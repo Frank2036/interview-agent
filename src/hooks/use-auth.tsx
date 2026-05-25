@@ -234,6 +234,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setAuthenticated(true);
           if (data.role === 'admin' || data.role === 'viewer') {
             setRole(data.role);
+            setStoredRole(data.role);
           }
         } else {
           clearStoredToken();
@@ -271,6 +272,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAuthenticated(true);
         if (data.role === 'admin' || data.role === 'viewer') {
           setRole(data.role);
+          setStoredRole(data.role);
         }
         return { success: true };
       }
