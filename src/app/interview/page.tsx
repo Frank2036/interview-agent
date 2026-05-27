@@ -29,7 +29,7 @@ export default function InterviewPage() {
   const [answers, setAnswers] = useState<Record<string, QuestionAnswer>>({});
   const [isInterviewStarted, setIsInterviewStarted] = useState(false);
 
-  // 管理者(viewer)无权访问调研页面，重定向到首页
+  // 只读(viewer)无权访问调研页面，重定向到首页
   useEffect(() => {
     if (!authLoading && authenticated && role === 'viewer') {
       window.location.href = '/';

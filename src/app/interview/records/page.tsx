@@ -115,7 +115,7 @@ export default function RecordsPage() {
   const { authenticated, loading: authLoading, role } = useAuth();
   const router = useRouter();
 
-  // 管理者无权限访问调研管理
+  // 只读无权限访问调研管理
   useEffect(() => {
     if (!authLoading && role === 'viewer') {
       router.replace('/');
