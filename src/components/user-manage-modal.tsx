@@ -151,7 +151,7 @@ export function UserManageModal({ open, onClose }: UserManageModalProps) {
               border: '1px solid rgba(148,163,184,0.3)', background: '#0f172a', color: '#f1f5f9', fontSize: 13,
             }}
           >
-            <option value="viewer">管理者</option>
+            <option value="viewer">只读</option>
             <option value="admin">管理员</option>
           </select>
           <button
@@ -195,7 +195,7 @@ export function UserManageModal({ open, onClose }: UserManageModalProps) {
                       background: user.role === 'admin' ? 'rgba(251,191,36,0.15)' : 'rgba(148,163,184,0.15)',
                       color: user.role === 'admin' ? '#fbbf24' : '#94a3b8',
                     }}>
-                      {user.role === 'admin' ? '管理员' : '管理者'}
+                      {user.role === 'admin' ? '管理员' : '只读'}
                     </span>
                   </td>
                   <td style={{ padding: '10px 6px', textAlign: 'right' }}>
@@ -216,7 +216,7 @@ export function UserManageModal({ open, onClose }: UserManageModalProps) {
         )}
 
         <div style={{ marginTop: 16, fontSize: 11, color: '#475569', lineHeight: 1.6 }}>
-          说明：用户登录时需输入已登记的用户名。角色由登录密码决定（管理员密码→管理员，管理者密码→管理者），用户表中的角色仅供参考。
+          说明：用户登录时需输入已登记的用户名。角色由登录密码决定（管理员密码→管理员，只读密码→只读），用户表中的角色仅供参考。
         </div>
       </div>
     </div>

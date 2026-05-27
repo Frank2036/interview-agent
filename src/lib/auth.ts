@@ -1,4 +1,4 @@
-// 密码认证工具（支持管理员和管理者两种角色，含用户名登记）
+// 密码认证工具（支持管理员和只读两种角色，含用户名登记）
 // 使用 Web Crypto API（兼容 Edge Runtime 和 Node.js）
 
 export type UserRole = 'admin' | 'viewer';
@@ -44,9 +44,11 @@ async function hmacSign(payload: string): Promise<string> {
 }
 
 // 生成签名 token（包含 username 和 role）
+// username 用 encodeURIComponent 编码，确保中文等非 ASCII 字符在 HTTP header 中安全传输
 export async function generateAuthToken(username: string, role: UserRole = 'admin'): Promise<string> {
   const timestamp = Date.now().toString();
-  const payload = `${timestamp}:${username}.${role}`;
+  const encodedUsername = encodeURIComponent(username);
+  const payload = `${timestamp}:${encodedUsername}.${role}`;
   const signature = await hmacSign(payload);
   return `${payload}.${signature}`;
 }
@@ -72,11 +74,12 @@ export async function verifyAuthToken(token: string): Promise<AuthInfo | null> {
     // username 可能包含非 . 字符，role 是最后一个 . 后面的部分
     const lastDotInRest = rest.lastIndexOf('.');
     if (lastDotInRest === -1) return null;
-    const username = rest.substring(0, lastDotInRest);
+    const encodedUsername = rest.substring(0, lastDotInRest);
     const roleStr = rest.substring(lastDotInRest + 1);
 
-    if (!username || (roleStr !== 'admin' && roleStr !== 'viewer')) return null;
+    if (!encodedUsername || (roleStr !== 'admin' && roleStr !== 'viewer')) return null;
     const role = roleStr as UserRole;
+    const username = decodeURIComponent(encodedUsername);
 
     // 检查 token 是否过期（7天）
     const tokenAge = Date.now() - parseInt(timestampStr, 10);
@@ -109,7 +112,7 @@ export function verifyPassword(password: string): UserRole | null {
     }
     if (result === 0) return 'admin';
   }
-  // 检查管理者密码
+  // 检查只读密码
   if (VIEWER_PASSWORD && password.length === VIEWER_PASSWORD.length) {
     let result = 0;
     for (let i = 0; i < password.length; i++) {
