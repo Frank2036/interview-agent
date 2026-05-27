@@ -380,8 +380,8 @@ export default function KnowledgePage() {
         <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
           {[
             { label: '文档总数', value: stats.totalDocs, color: '#22d3ee' },
-            { label: '能力说明', value: `${stats.describedCapabilities}/43`, color: '#a78bfa' },
-            { label: '文档覆盖', value: `${stats.coveredCapabilities}/43`, color: '#34d399' },
+            { label: '能力说明', value: `${stats.describedCapabilities}/${stats.totalCapabilities}`, color: '#a78bfa' },
+            { label: '文档覆盖', value: `${stats.coveredCapabilities}/${stats.totalCapabilities}`, color: '#34d399' },
           ].map(s => (
             <div key={s.label} style={{ flex: 1, padding: '10px 14px', borderRadius: 8, background: '#1e293b', borderLeft: `3px solid ${s.color}` }}>
               <div style={{ fontSize: 10, color: '#64748b' }}>{s.label}</div>

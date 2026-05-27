@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { AUTH_TOKEN_KEY } from '@/lib/auth';
 
 interface User {
   id: string;
@@ -27,7 +28,7 @@ export function UserManageModal({ open, onClose }: UserManageModalProps) {
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('interview_auth_token');
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const res = await fetch('/api/users', {
         headers: { 'Authorization': `Bearer ${token}` },
       });
@@ -54,7 +55,7 @@ export function UserManageModal({ open, onClose }: UserManageModalProps) {
     setAdding(true);
     setError(null);
     try {
-      const token = localStorage.getItem('interview_auth_token');
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const res = await fetch('/api/users', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -80,7 +81,7 @@ export function UserManageModal({ open, onClose }: UserManageModalProps) {
     if (!confirm(`确定要删除用户 "${username}" 吗？`)) return;
     setError(null);
     try {
-      const token = localStorage.getItem('interview_auth_token');
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const res = await fetch(`/api/users/${id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` },

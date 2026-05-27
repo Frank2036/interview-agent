@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
+import { AUTH_TOKEN_KEY } from '@/lib/auth';
 import { UserManageModal } from './user-manage-modal';
 
 const NAV_ITEMS = [
@@ -53,7 +54,7 @@ export function PortalNav() {
     setBackfilling(true);
     setBackfillResult(null);
     try {
-      const token = localStorage.getItem('interview_auth_token');
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const res = await fetch('/api/admin/backfill-ratings', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -75,7 +76,7 @@ export function PortalNav() {
     setSeeding(true);
     setSeedResult(null);
     try {
-      const token = localStorage.getItem('interview_auth_token');
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const res = await fetch('/api/admin/seed-capabilities', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -98,7 +99,7 @@ export function PortalNav() {
     setMigrating(true);
     setMigrateResult(null);
     try {
-      const token = localStorage.getItem('interview_auth_token');
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const res = await fetch('/api/admin/migrate-categories', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -121,7 +122,7 @@ export function PortalNav() {
     setBatchUpdating(true);
     setBatchUpdateResult(null);
     try {
-      const token = localStorage.getItem('interview_auth_token');
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const res = await fetch('/api/admin/batch-update-scores', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
@@ -167,7 +168,7 @@ export function PortalNav() {
     if (!confirm('确认备份数据？将导出数据库和录音文件为ZIP下载。')) return;
     setBackingUp(true);
     try {
-      const token = localStorage.getItem('interview_auth_token');
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const res = await fetch('/api/admin/backup', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -199,7 +200,7 @@ export function PortalNav() {
     if (!confirm('确定删除"流通技术"能力项？\n\n将删除题目、评分数据和能力说明，此操作不可恢复。建议先执行数据备份。\n\n删除后请手动点击"批量更新打分表"重新生成打分表。')) return;
     setRemovingCirculation(true);
     try {
-      const token = localStorage.getItem('interview_auth_token');
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const res = await fetch('/api/admin/migrate-remove-circulation', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -597,7 +598,7 @@ export function PortalNav() {
                     {batchUpdating ? '更新中...' : '批量更新打分表'}
                   </button>
                   <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
-                    重新生成所有已完成访谈的打分表（适配40项结构）
+                    重新生成所有已完成访谈的打分表（适配38项结构）
                   </div>
                   {batchUpdateResult && (
                     <div style={{
@@ -640,7 +641,7 @@ export function PortalNav() {
             </button>
           </>
         )}
-        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.8.0</span>
+        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.9.1</span>
       </div>
       <UserManageModal open={userManageOpen} onClose={() => setUserManageOpen(false)} />
     </nav>

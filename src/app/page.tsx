@@ -226,7 +226,7 @@ export default function DashboardPage() {
 
   const { data, loading, error, reload: loadDashboard } = useApi<DashboardData>('/dashboard', { autoLoad: false });
   const { data: knowledgeStats, reload: loadKnowledgeStats } = useApi<{
-    totalDocs: number; describedCapabilities: number; coveredCapabilities: number;
+    totalDocs: number; totalCapabilities: number; describedCapabilities: number; coveredCapabilities: number;
     categoryCounts: Record<string, number>;
     capabilityDocCounts: Record<string, number>;
     categoryRecentDocs: Record<string, Array<{ id: string; title: string; doc_type: string; knowledge_category: string; updated_at: string }>>;
@@ -506,11 +506,11 @@ export default function DashboardPage() {
                 <div style={{ fontSize: 10, color: '#64748b' }}>文档</div>
               </div>
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 18, fontWeight: 700, color: '#22c55e' }}>{knowledgeStats?.coveredCapabilities ?? 0}<span style={{ fontSize: 11, color: '#64748b' }}>/43</span></div>
+                <div style={{ fontSize: 18, fontWeight: 700, color: '#22c55e' }}>{knowledgeStats?.coveredCapabilities ?? 0}<span style={{ fontSize: 11, color: '#64748b' }}>/{knowledgeStats?.totalCapabilities ?? 0}</span></div>
                 <div style={{ fontSize: 10, color: '#64748b' }}>能力项覆盖</div>
               </div>
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 18, fontWeight: 700, color: '#f59e0b' }}>{knowledgeStats?.describedCapabilities ?? 0}<span style={{ fontSize: 11, color: '#64748b' }}>/43</span></div>
+                <div style={{ fontSize: 18, fontWeight: 700, color: '#f59e0b' }}>{knowledgeStats?.describedCapabilities ?? 0}<span style={{ fontSize: 11, color: '#64748b' }}>/{knowledgeStats?.totalCapabilities ?? 0}</span></div>
                 <div style={{ fontSize: 10, color: '#64748b' }}>能力说明</div>
               </div>
             </div>

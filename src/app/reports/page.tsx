@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { request } from '@/lib/api';
+import { AUTH_TOKEN_KEY } from '@/lib/auth';
 import { useAuth } from '@/hooks/use-auth';
 import ReactECharts from 'echarts-for-react';
 
@@ -59,7 +60,7 @@ const REPORT_TYPES = [
   {
     type: 'employee_capability',
     title: '员工能力清单总表',
-    desc: '所有已调研员工在40项能力上的评分汇总，含员工基本信息',
+    desc: '所有已调研员工在38项能力上的评分汇总，含员工基本信息',
     icon: '👤',
     color: '#4F46E5',
   },
@@ -345,7 +346,7 @@ export default function ReportsPage() {
   };
 
   function getAuthHeaders(): Record<string, string> {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('interview_auth_token') : '';
+    const token = typeof window !== 'undefined' ? localStorage.getItem(AUTH_TOKEN_KEY) : '';
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 

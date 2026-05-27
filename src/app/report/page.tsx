@@ -306,7 +306,7 @@ export default function ReportPage() {
             </h1>
             <div style={{ width: 80, height: 3, background: ACCENT, margin: '24px 0 16px' }} />
             <p style={{ fontSize: 15, color: '#94a3b8', marginBottom: 40, maxWidth: 700 }}>
-              基于公司业务定位，构建 3 大类、9 子类、43 项能力评估体系，形成完整的技术能力全景图
+              基于公司业务定位，构建 3 大类、8 子类、38 项能力评估体系，形成完整的技术能力全景图
             </p>
 
             {/* 旭日图 + 分类统计 */}
@@ -326,7 +326,7 @@ export default function ReportPage() {
                 )}
                 {/* 中心覆盖 */}
                 <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center', pointerEvents: 'none' }}>
-                  <div style={{ fontSize: 28, fontWeight: 700 }}>{overview?.totalCapabilities || 43}</div>
+                  <div style={{ fontSize: 28, fontWeight: 700 }}>{overview?.totalCapabilities || 38}</div>
                   <div style={{ fontSize: 11, color: '#94a3b8' }}>能力项</div>
                 </div>
               </div>
@@ -447,8 +447,8 @@ export default function ReportPage() {
               <div style={{ background: CARD_BG, borderRadius: 16, padding: 28, border: `1px solid ${BORDER}` }}>
                 <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 20 }}>能力说明覆盖</div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12 }}>
-                  <span style={{ fontSize: 48, fontWeight: 800, color: ACCENT }}>43</span>
-                  <span style={{ fontSize: 16, color: '#94a3b8'}}>/ 43 项能力</span>
+                  <span style={{ fontSize: 48, fontWeight: 800, color: ACCENT }}>38</span>
+                  <span style={{ fontSize: 16, color: '#94a3b8'}}>/ 38 项能力</span>
                 </div>
                 <div style={{ fontSize: 13, color: '#94a3b8', lineHeight: 1.6 }}>
                   每项能力包含：能力描述、等级定义（1-5级）、关键技术、典型案例

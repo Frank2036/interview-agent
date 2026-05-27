@@ -58,6 +58,13 @@ export async function GET(request: Request) {
       .select('*', { count: 'exact', head: true });
     if (e3) throw e3;
 
+    // 能力项总数（从问题表动态统计，排除非能力评估类目）
+    const { count: totalCapabilities, error: e4 } = await client
+      .from('interview_questions')
+      .select('*', { count: 'exact', head: true })
+      .not('category', 'in', '("工作背景与职责","其他")');
+    if (e4) throw e4;
+
     // 获取全部文档（按更新时间倒序），用于按分类分组
     const { data: allDocs, error: e5 } = await client
       .from('knowledge_docs')
@@ -76,7 +83,7 @@ export async function GET(request: Request) {
       success: true,
       data: {
         totalDocs: totalDocs || 0,
-        totalCapabilities: 43,
+        totalCapabilities: totalCapabilities || 0,
         coveredCapabilities: coveredCapabilities.size,
         describedCapabilities: describedCapabilities || 0,
         categoryCounts,

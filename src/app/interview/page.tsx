@@ -6,6 +6,7 @@ import './interview.css';
 import type { InterviewRecord, InterviewQuestion, QuestionAnswer } from '@/lib/types';
 import { useRecording } from '@/hooks/use-recording';
 import { useAuth } from '@/hooks/use-auth';
+import { AUTH_TOKEN_KEY } from '@/lib/auth';
 import { QuestionNav } from '@/components/interview/question-nav';
 import { BasicInfoForm } from '@/components/interview/basic-info-form';
 import { QuestionDetail } from '@/components/interview/question-detail';
@@ -252,7 +253,7 @@ export default function InterviewPage() {
       await interviewApi.update(currentRecord.id, { answers });
 
       // 调用生成API (SSE流式)
-      const token = localStorage.getItem('interview_auth_token');
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       const res = await fetch('/api/generate', {
         method: 'POST',
         headers: {
