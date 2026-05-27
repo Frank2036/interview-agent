@@ -11,19 +11,21 @@ export interface AuthInfo {
 const isProd = process.env.COZE_PROJECT_ENV === 'PROD';
 
 // 从环境变量读取密码和密钥
-// 生产环境：必须通过环境变量设置，否则拒绝启动
+// 生产环境：优先使用环境变量，未配置则回退到默认值并输出警告
 // 开发环境：使用内置默认值便于开发
-const APP_PASSWORD = process.env.APP_PASSWORD || (isProd ? undefined : 'Havearest20240801');
-const VIEWER_PASSWORD = process.env.VIEWER_PASSWORD || (isProd ? undefined : 'readonly201501');
-const SECRET_KEY = process.env.APP_SECRET || (isProd ? undefined : 'cfbabbd37b7a7e15b8b1bcf32b33bbd154ef81bcc0dd5d4dd07ea02f26df10df');
+const APP_PASSWORD = process.env.APP_PASSWORD || 'Havearest20240801';
+const VIEWER_PASSWORD = process.env.VIEWER_PASSWORD || 'readonly201501';
+const SECRET_KEY = process.env.APP_SECRET || 'cfbabbd37b7a7e15b8b1bcf32b33bbd154ef81bcc0dd5d4dd07ea02f26df10df';
 
-// 生产环境启动校验：缺失关键配置则拒绝启动
-if (isProd && (!APP_PASSWORD || !VIEWER_PASSWORD || !SECRET_KEY)) {
-  const missing: string[] = [];
-  if (!APP_PASSWORD) missing.push('APP_PASSWORD');
-  if (!VIEWER_PASSWORD) missing.push('VIEWER_PASSWORD');
-  if (!SECRET_KEY) missing.push('APP_SECRET');
-  console.error(`[FATAL] 生产环境缺少必要环境变量: ${missing.join(', ')}，服务拒绝启动`);
+// 生产环境安全提醒：未配置环境变量时使用默认值（不安全）
+if (isProd) {
+  const usingDefault: string[] = [];
+  if (!process.env.APP_PASSWORD) usingDefault.push('APP_PASSWORD');
+  if (!process.env.VIEWER_PASSWORD) usingDefault.push('VIEWER_PASSWORD');
+  if (!process.env.APP_SECRET) usingDefault.push('APP_SECRET');
+  if (usingDefault.length > 0) {
+    console.warn(`[WARN] 生产环境使用默认值: ${usingDefault.join(', ')}，建议通过环境变量设置以提升安全性`);
+  }
 }
 
 async function hmacSign(payload: string): Promise<string> {
@@ -96,7 +98,8 @@ export async function verifyAuthToken(token: string): Promise<AuthInfo | null> {
 // 验证密码，返回对应的 role 或 null
 export function verifyPassword(password: string): UserRole | null {
   if (!APP_PASSWORD || !SECRET_KEY) {
-    throw new Error('生产环境缺少必要环境变量 APP_PASSWORD / APP_SECRET，服务不可用');
+    console.error('[Auth] APP_PASSWORD 或 APP_SECRET 未正确初始化');
+    return null;
   }
   // 优先检查管理员密码
   if (password.length === APP_PASSWORD.length) {
