@@ -11,11 +11,11 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 /** GET /api/knowledge-docs/[id] — 获取知识文档详情 */
 export async function GET(request: NextRequest, { params }: RouteContext) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
   try {
     const { id } = await params;
-    const levels = accessibleLevels(role as UserRole);
+    const levels = accessibleLevels(auth.role);
     const client = getSupabaseClient();
     const { data, error } = await client.from('knowledge_docs').select('*').eq('id', id).in('security_level', levels).single();
     if (error) throw new Error(`查询失败: ${error.message}`);
@@ -36,8 +36,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
 /** PUT /api/knowledge-docs/[id] — 更新知识文档 */
 export async function PUT(request: NextRequest, { params }: RouteContext) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const { id } = await params;
     const client = getSupabaseClient();
@@ -64,7 +64,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     const { data, error } = await client.from('knowledge_docs').update(updateData).eq('id', id).select().single();
     if (error) throw new Error(`更新失败: ${error.message}`);
 
-    auditLog({ action: 'update', resource: 'knowledge_docs', resource_id: id, role: 'admin', ip: getClientIp(request) });
+    auditLog({ action: 'update', resource: 'knowledge_docs', resource_id: id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
     clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
 
     return NextResponse.json({ success: true, data });
@@ -76,8 +76,8 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
 
 /** DELETE /api/knowledge-docs/[id] — 删除知识文档 */
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const { id } = await params;
     const client = getSupabaseClient();
@@ -94,7 +94,7 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
       await deleteFile('knowledge-files', doc.file_storage_path).catch(() => {});
     }
 
-    auditLog({ action: 'delete', resource: 'knowledge_docs', resource_id: id, role: 'admin', ip: getClientIp(request) });
+    auditLog({ action: 'delete', resource: 'knowledge_docs', resource_id: id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
     clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
 
     return NextResponse.json({ success: true });

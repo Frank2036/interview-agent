@@ -6,12 +6,13 @@ import {
   recordFailedAttempt,
   clearFailedAttempts,
 } from '@/lib/auth';
+import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 export async function POST(request: NextRequest) {
   try {
-    const { password } = await request.json();
-    if (!password) {
-      return NextResponse.json({ success: false, error: '请输入密码' }, { status: 400 });
+    const { username, password } = await request.json();
+    if (!username || !password) {
+      return NextResponse.json({ success: false, error: '请输入用户名和密码' }, { status: 400 });
     }
 
     // 获取客户端 IP
@@ -29,18 +30,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 验证密码，返回角色
+    // 验证用户名是否已登记
+    const supabase = getSupabaseClient();
+    const { data: user, error: userError } = await supabase
+      .from('users')
+      .select('username, display_name, role')
+      .eq('username', username)
+      .single();
+
+    if (userError || !user) {
+      recordFailedAttempt(ip);
+      return NextResponse.json({ success: false, error: '用户名未登记' }, { status: 401 });
+    }
+
+    // 验证密码，返回角色（以密码为准）
     const role = verifyPassword(password);
     if (!role) {
       recordFailedAttempt(ip);
       return NextResponse.json({ success: false, error: '密码错误' }, { status: 401 });
     }
 
-    // 登录成功：返回 token + role，由前端存储到 localStorage
+    // 登录成功：返回 token + role + username
     clearFailedAttempts(ip);
-    const token = await generateAuthToken(role);
+    const token = await generateAuthToken(username, role);
 
-    return NextResponse.json({ success: true, token, role });
+    return NextResponse.json({
+      success: true,
+      token,
+      role,
+      username: user.username,
+      displayName: user.display_name || user.username,
+    });
   } catch (err) {
     console.error('[Auth] 登录异常:', err);
     return NextResponse.json({ success: false, error: '登录失败，请重试' }, { status: 500 });

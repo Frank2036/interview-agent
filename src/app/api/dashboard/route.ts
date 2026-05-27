@@ -67,9 +67,9 @@ function parseScoreTableMd(md: string): Map<string, number> {
 
 // GET /api/dashboard
 export async function GET(request: Request) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void role; // 已认证，后续可按 role 过滤密级
+  void auth; // 已认证，后续可按 auth.role 过滤密级
   // 尝试读取缓存
   const cached = getCache(CACHE_KEYS.DASHBOARD);
   if (cached) {

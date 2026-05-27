@@ -6,7 +6,7 @@ import { auditLog, getClientIp } from '@/lib/audit';
 import type { UserRole } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
   try {
     const client = getSupabaseClient();
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     const field = searchParams.get('field');
 
     // 根据角色过滤密级
-    const levels = accessibleLevels(role as UserRole);
+    const levels = accessibleLevels(auth.role);
 
     let query = client.from('vendors').select('*').in('security_level', levels).order('created_at', { ascending: false });
 
@@ -37,8 +37,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const client = getSupabaseClient();
     const body = await request.json();
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await client.from('vendors').insert(insertData).select().single();
     if (error) throw new Error(`创建失败: ${error.message}`);
 
-    auditLog({ action: 'create', resource: 'vendors', resource_id: data?.id, role: 'admin', ip: getClientIp(request) });
+    auditLog({ action: 'create', resource: 'vendors', resource_id: data?.id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('创建供应商失败:', error);

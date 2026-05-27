@@ -11,6 +11,7 @@ interface AuditLogEntry {
   action: AuditAction;
   resource: string;
   resource_id?: string;
+  username?: string;
   role: UserRole;
   ip?: string;
   detail?: Record<string, unknown>;
@@ -41,6 +42,7 @@ async function writeAuditLog(entry: AuditLogEntry): Promise<void> {
     action: entry.action,
     resource: entry.resource,
     resource_id: entry.resource_id || null,
+    username: entry.username || null,
     role: entry.role,
     ip: entry.ip || null,
     detail: entry.detail || null,

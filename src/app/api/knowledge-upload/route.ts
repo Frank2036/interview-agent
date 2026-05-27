@@ -45,8 +45,8 @@ const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 /** POST /api/knowledge-upload — 上传文件 + 提取内容 + 创建文档记录 */
 export async function POST(request: NextRequest) {
   try {
-    const roleError = await requireAdminRole(request);
-    if (roleError) return roleError;
+    const adminCheck = await requireAdminRole(request);
+    if (adminCheck instanceof Response) return adminCheck;
 
     const formData = await request.formData();
     const file = formData.get('file') as File | null;

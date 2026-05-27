@@ -14,9 +14,9 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void role;
+  void auth;
   try {
     const { id } = await params;
     const client = getSupabaseClient();
@@ -43,8 +43,8 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const { id } = await params;
     const client = getSupabaseClient();
@@ -82,8 +82,8 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const { id } = await params;
 

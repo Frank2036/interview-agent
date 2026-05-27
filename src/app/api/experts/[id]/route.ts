@@ -6,11 +6,11 @@ import { auditLog, getClientIp } from '@/lib/audit';
 import type { UserRole } from '@/lib/auth';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
   try {
     const { id } = await params;
-    const levels = accessibleLevels(role as UserRole);
+    const levels = accessibleLevels(auth.role);
     const client = getSupabaseClient();
     const { data, error } = await client.from('experts').select('*').eq('id', id).in('security_level', levels).single();
     if (error) throw new Error(`查询失败: ${error.message}`);
@@ -23,8 +23,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const { id } = await params;
     const client = getSupabaseClient();
@@ -46,7 +46,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const { data, error } = await client.from('experts').update(updateData).eq('id', id).select().single();
     if (error) throw new Error(`更新失败: ${error.message}`);
 
-    auditLog({ action: 'update', resource: 'experts', resource_id: id, role: 'admin', ip: getClientIp(request) });
+    auditLog({ action: 'update', resource: 'experts', resource_id: id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('更新专家失败:', error);
@@ -55,14 +55,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const { id } = await params;
     const client = getSupabaseClient();
     const { error } = await client.from('experts').delete().eq('id', id);
     if (error) throw new Error(`删除失败: ${error.message}`);
-    auditLog({ action: 'delete', resource: 'experts', resource_id: id, role: 'admin', ip: getClientIp(request) });
+    auditLog({ action: 'delete', resource: 'experts', resource_id: id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('删除专家失败:', error);

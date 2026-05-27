@@ -3,9 +3,9 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { requireAuth, verifyRequestRole } from '@/lib/auth';
 
 export async function GET(request: Request) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void role;
+  void auth;
 
   try {
     const supabase = getSupabaseClient();

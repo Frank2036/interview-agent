@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
+import { UserManageModal } from './user-manage-modal';
 
 const NAV_ITEMS = [
   { href: '/', label: '技术图谱', icon: '◈', matchPrefixes: ['/'] },
@@ -34,6 +35,7 @@ export function PortalNav() {
   const [backingUp, setBackingUp] = useState(false);
   const [removingCirculation, setRemovingCirculation] = useState(false);
   const [removeCirculationResult, setRemoveCirculationResult] = useState('');
+  const [userManageOpen, setUserManageOpen] = useState(false);
   const adminRef = useRef<HTMLDivElement>(null);
 
   // 点击外部关闭菜单
@@ -541,6 +543,24 @@ export function PortalNav() {
                   )}
 
                   <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
+                  <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>用户管理</div>
+                  <button
+                    onClick={() => { setAdminOpen(false); setUserManageOpen(true); }}
+                    style={{
+                      width: '100%', padding: '8px 12px', borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.2)',
+                      background: 'rgba(34,197,94,0.15)',
+                      color: '#86efac', fontSize: 12, cursor: 'pointer',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    管理登记用户
+                  </button>
+                  <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
+                    添加/删除可登录用户，用户名用于审计追溯
+                  </div>
+
+                  <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
                   <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>数据备份</div>
                   <button
                     onClick={handleBackup}
@@ -622,6 +642,7 @@ export function PortalNav() {
         )}
         <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.8.0</span>
       </div>
+      <UserManageModal open={userManageOpen} onClose={() => setUserManageOpen(false)} />
     </nav>
   );
 }

@@ -9,9 +9,9 @@ const MAX_TEXT_LENGTH = 10000;
 
 // 获取所有问题（按分类和顺序排序）
 export async function GET(request: Request) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void role;
+  void auth;
   try {
     const client = getSupabaseClient();
 
@@ -32,8 +32,8 @@ export async function GET(request: Request) {
 
 // 创建问题
 export async function POST(request: NextRequest) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const client = getSupabaseClient();
     const body = await request.json();
@@ -79,8 +79,8 @@ export async function POST(request: NextRequest) {
 
 // 批量导入问题（先删后插）
 export async function PUT(request: NextRequest) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const client = getSupabaseClient();
     const body = await request.json();

@@ -6,9 +6,9 @@ import ExcelJS from 'exceljs';
 const EXCLUDED_CATEGORIES = ['工作背景与职责', '其他'];
 
 export async function POST(request: Request) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void role;
+  void auth;
 
   try {
     const { report_type } = await request.json();

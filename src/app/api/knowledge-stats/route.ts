@@ -5,9 +5,9 @@ import { requireAuth } from '@/lib/auth';
 
 /** GET /api/knowledge-stats — 知识库统计信息 */
 export async function GET(request: Request) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void role;
+  void auth;
   // 尝试读取缓存
   const cached = getCache(CACHE_KEYS.KNOWLEDGE_STATS);
   if (cached) {

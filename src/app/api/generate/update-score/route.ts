@@ -57,8 +57,8 @@ function buildAllQuestionsList(
  * 不重新生成纪要
  */
 export async function POST(request: NextRequest) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
 
   try {
     const { recordId } = await request.json();

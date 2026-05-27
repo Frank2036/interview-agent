@@ -7,8 +7,8 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
 
   try {
     const { id } = await params;
@@ -43,7 +43,7 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
-    auditLog({ action: 'delete', resource: 'generated_reports', resource_id: id, role: 'admin', ip: getClientIp(request) });
+    auditLog({ action: 'delete', resource: 'generated_reports', resource_id: id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error('[Reports] 删除异常:', err);

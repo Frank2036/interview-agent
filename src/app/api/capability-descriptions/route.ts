@@ -31,8 +31,8 @@ export async function GET(request: NextRequest) {
 
 /** POST /api/capability-descriptions — 创建/更新能力说明（upsert by question_id） */
 export async function POST(request: NextRequest) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const client = getSupabaseClient();
     const body = await request.json();

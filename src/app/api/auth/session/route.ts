@@ -15,5 +15,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ authenticated: false });
   }
 
-  return NextResponse.json({ authenticated: true, role: payload });
+  return NextResponse.json({
+    authenticated: true,
+    role: payload.role,
+    username: payload.username,
+  });
 }

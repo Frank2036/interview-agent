@@ -8,7 +8,9 @@ interface AuthContextType {
   authenticated: boolean;
   loading: boolean;
   role: 'admin' | 'viewer' | null;
-  login: (password: string) => Promise<{ success: boolean; error?: string }>;
+  username: string | null;
+  displayName: string | null;
+  login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
 }
 
@@ -16,6 +18,8 @@ const AuthContext = createContext<AuthContextType>({
   authenticated: false,
   loading: true,
   role: null,
+  username: null,
+  displayName: null,
   login: async () => ({ success: false }),
   logout: () => {},
 });
@@ -35,22 +39,12 @@ function setStoredToken(token: string): void {
   localStorage.setItem(AUTH_TOKEN_KEY, token);
 }
 
-// 清除 localStorage 中的 token
+// 清除 localStorage 中的 token 和认证信息
 function clearStoredToken(): void {
   localStorage.removeItem(AUTH_TOKEN_KEY);
   localStorage.removeItem('interview_auth_role');
-}
-
-// 从 token 中解析 role
-function parseRoleFromToken(token: string): 'admin' | 'viewer' | null {
-  try {
-    const payload = token.split('.')[1];
-    if (!payload) return null;
-    const decoded = JSON.parse(atob(payload));
-    return decoded.role === 'viewer' ? 'viewer' : 'admin';
-  } catch {
-    return null;
-  }
+  localStorage.removeItem('interview_auth_username');
+  localStorage.removeItem('interview_auth_display_name');
 }
 
 // 获取存储的 role
@@ -66,7 +60,34 @@ function setStoredRole(role: 'admin' | 'viewer'): void {
   localStorage.setItem('interview_auth_role', role);
 }
 
-function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ success: boolean; error?: string }> }) {
+// 获取存储的 username
+function getStoredUsername(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('interview_auth_username');
+}
+
+// 存储 username
+function setStoredUsername(username: string): void {
+  localStorage.setItem('interview_auth_username', username);
+}
+
+// 获取存储的 displayName
+function getStoredDisplayName(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('interview_auth_display_name');
+}
+
+// 存储 displayName
+function setStoredDisplayName(name: string): void {
+  localStorage.setItem('interview_auth_display_name', name);
+}
+
+interface LoginModalProps {
+  onLogin: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
+}
+
+function LoginModal({ onLogin }: LoginModalProps) {
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -81,11 +102,21 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
     setError('');
     setLoading(true);
 
-    const result = await onLogin(password);
+    const result = await onLogin(username, password);
     if (!result.success) {
       setError(result.error || '登录失败');
     }
     setLoading(false);
+  };
+
+  const inputStyle = {
+    width: '100%' as const,
+    padding: '10px 16px',
+    border: '1px solid #d1d5db',
+    borderRadius: 8,
+    outline: 'none',
+    fontSize: 14,
+    transition: 'border-color 0.2s',
   };
 
   // 即使未 mount 也渲染基础结构，避免 JS chunk 加载失败时用户完全卡住
@@ -143,11 +174,26 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
         }}>
           <div style={{ textAlign: 'center', marginBottom: 32 }}>
             <h1 style={{ fontSize: 24, fontWeight: 700, color: '#1f2937', margin: 0 }}>天智院技术管理门户</h1>
-            <p style={{ color: '#9ca3af', marginTop: 8, fontSize: 14 }}>请输入访问密码</p>
-            <p style={{ color: '#b0b0b0', marginTop: 4, fontSize: 12 }}>管理员密码 / 管理者密码均可登录</p>
+            <p style={{ color: '#9ca3af', marginTop: 8, fontSize: 14 }}>请输入用户名和密码</p>
           </div>
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div>
+              <label htmlFor="login-username" style={{ display: 'block', fontSize: 14, fontWeight: 500, color: '#374151', marginBottom: 4 }}>
+                用户名
+              </label>
+              <input
+                id="login-username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="请输入登记的用户名"
+                required
+                autoFocus
+                style={inputStyle}
+              />
+            </div>
+
             <div>
               <label htmlFor="login-password" style={{ display: 'block', fontSize: 14, fontWeight: 500, color: '#374151', marginBottom: 4 }}>
                 访问密码
@@ -159,16 +205,7 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="请输入密码"
                 required
-                autoFocus
-                style={{
-                  width: '100%',
-                  padding: '10px 16px',
-                  border: '1px solid #d1d5db',
-                  borderRadius: 8,
-                  outline: 'none',
-                  fontSize: 14,
-                  transition: 'border-color 0.2s',
-                }}
+                style={inputStyle}
               />
             </div>
 
@@ -215,6 +252,8 @@ function LoginModal({ onLogin }: { onLogin: (password: string) => Promise<{ succ
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false);
   const [role, setRole] = useState<'admin' | 'viewer'>('viewer');
+  const [username, setUsername] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   // 初始化：检查 localStorage 中是否有有效 token
@@ -236,6 +275,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setRole(data.role);
             setStoredRole(data.role);
           }
+          if (data.username) {
+            setUsername(data.username);
+            setStoredUsername(data.username);
+          }
         } else {
           clearStoredToken();
         }
@@ -252,6 +295,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearStoredToken();
       setAuthenticated(false);
       setRole('viewer');
+      setUsername(null);
+      setDisplayName(null);
     };
     window.addEventListener('auth:unauthorized', handleUnauthorized);
     return () => {
@@ -259,12 +304,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (pwd: string) => {
+  const login = useCallback(async (uname: string, pwd: string) => {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pwd }),
+        body: JSON.stringify({ username: uname, password: pwd }),
       });
       const data = await res.json();
       if (data.success && data.token) {
@@ -273,6 +318,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (data.role === 'admin' || data.role === 'viewer') {
           setRole(data.role);
           setStoredRole(data.role);
+        }
+        if (data.username) {
+          setUsername(data.username);
+          setStoredUsername(data.username);
+        }
+        if (data.displayName) {
+          setDisplayName(data.displayName);
+          setStoredDisplayName(data.displayName);
         }
         return { success: true };
       }
@@ -286,10 +339,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearStoredToken();
     setAuthenticated(false);
     setRole('viewer');
+    setUsername(null);
+    setDisplayName(null);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ authenticated, loading, login, logout, role }}>
+    <AuthContext.Provider value={{ authenticated, loading, login, logout, role, username, displayName }}>
       {children}
       {!loading && !authenticated && <LoginModal onLogin={login} />}
     </AuthContext.Provider>

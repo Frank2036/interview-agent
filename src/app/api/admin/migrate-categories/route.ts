@@ -16,8 +16,8 @@ import { requireAdminRole } from '@/lib/auth';
  */
 export async function POST(request: NextRequest) {
   // 鉴权：验证管理员权限
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
 
   try {
     const client = getSupabaseClient();

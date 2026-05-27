@@ -17,8 +17,8 @@ function sseData(data: Record<string, unknown>): string {
 
 export async function POST(request: NextRequest) {
   // 鉴权：验证管理员权限
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
 
   const client = getSupabaseClient();
 

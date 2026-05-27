@@ -39,8 +39,8 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const adminErr = await requireAdminRole(request);
-    if (adminErr) return adminErr;
+    const adminCheck = await requireAdminRole(request);
+    if (adminCheck instanceof Response) return adminCheck;
     const { id } = await params;
     const client = getSupabaseClient();
     const body = await request.json();
@@ -120,7 +120,7 @@ export async function PUT(
 
     if (error) throw new Error(`更新失败: ${error.message}`);
 
-    auditLog({ action: 'update', resource: 'interview_records', resource_id: id, role: 'admin', ip: getClientIp(request) });
+    auditLog({ action: 'update', resource: 'interview_records', resource_id: id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
     clearCache(CACHE_KEYS.DASHBOARD);
 
     return NextResponse.json({ success: true, data });
@@ -135,8 +135,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const adminErr = await requireAdminRole(request);
-    if (adminErr) return adminErr;
+    const adminCheck = await requireAdminRole(request);
+    if (adminCheck instanceof Response) return adminCheck;
     const { id } = await params;
 
     // 校验 ID 格式
@@ -198,7 +198,7 @@ export async function DELETE(
 
     if (error) throw new Error(`删除失败: ${error.message}`);
 
-    auditLog({ action: 'delete', resource: 'interview_records', resource_id: id, role: 'admin', ip: getClientIp(request) });
+    auditLog({ action: 'delete', resource: 'interview_records', resource_id: id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
     clearCache(CACHE_KEYS.DASHBOARD);
 
     return NextResponse.json({ success: true, data });

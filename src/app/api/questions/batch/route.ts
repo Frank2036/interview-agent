@@ -8,8 +8,8 @@ import { requireAdminRole } from '@/lib/auth';
  * body: { updates: [{ id, categoryOrder?, questionOrder?, category?, section? }] }
  */
 export async function POST(request: NextRequest) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const client = getSupabaseClient();
     const body = await request.json();

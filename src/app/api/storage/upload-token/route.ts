@@ -7,8 +7,8 @@ import { requireAdminRole } from '@/lib/auth';
  */
 export async function GET(request: Request) {
   // 仅管理员可获取上传凭证
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
 
   const url = process.env.COZE_SUPABASE_URL;
   const anonKey = process.env.COZE_SUPABASE_ANON_KEY;

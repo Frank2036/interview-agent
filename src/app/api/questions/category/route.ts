@@ -7,8 +7,8 @@ import { requireAdminRole } from '@/lib/auth';
  * 删除整个分类及其下所有问题
  */
 export async function DELETE(request: NextRequest) {
-  const roleError = await requireAdminRole(request);
-  if (roleError) return roleError;
+  const adminCheck = await requireAdminRole(request);
+  if (adminCheck instanceof Response) return adminCheck;
   try {
     const categoryName = request.nextUrl.searchParams.get('name');
     if (!categoryName) {

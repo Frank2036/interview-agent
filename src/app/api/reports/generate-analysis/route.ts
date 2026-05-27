@@ -22,9 +22,9 @@ function getSubName(cat: string): string {
 }
 
 export async function POST(request: Request) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void role;
+  void auth;
 
   try {
     const { analysis_content } = await request.json();

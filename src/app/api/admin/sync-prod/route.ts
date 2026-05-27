@@ -53,7 +53,7 @@ interface SyncRequest {
 export async function POST(request: Request) {
   try {
     const adminCheck = await requireAdminRole(request);
-    if (adminCheck) return adminCheck;
+    if (adminCheck instanceof Response) return adminCheck;
 
     const body = await request.json() as SyncRequest;
     const { table, data } = body;

@@ -10,9 +10,9 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ recordId: string }> }
 ) {
-  const [role, authErr] = await requireAuth(request);
+  const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void role;
+  void auth;
   try {
     const { recordId } = await params;
 
