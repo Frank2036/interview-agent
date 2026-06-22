@@ -84,6 +84,13 @@ export function useRecording(): UseRecordingReturn {
 
   const start = useCallback(async (): Promise<boolean> => {
     try {
+      // 安全上下文检查：getUserMedia 仅在 HTTPS 或 localhost 下可用
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const reason = window.isSecureContext ? '浏览器不支持录音API' : '当前非安全上下文（需HTTPS访问）';
+        console.error(`[Recording] 无法录音: ${reason}`);
+        setAudioError(`无法访问麦克风：${reason}，访谈仍可继续`);
+        return false;
+      }
       console.info('[Recording] 尝试获取麦克风权限...');
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
