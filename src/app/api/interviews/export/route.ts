@@ -27,14 +27,22 @@ export async function GET(request: NextRequest) {
     const records = data || [];
 
     // 查询能力项名称映射（供供应商/专家导出使用）
-    let questionMap: Record<string, { category: string; content: string }> = {};
+    let questionMap: Record<string, { category: string; subCategory: string; title: string }> = {};
     if (includeVendor || includeExpert) {
       const { data: questions } = await client
         .from('interview_questions')
-        .select('id, category, content');
+        .select('id, category, title');
       if (questions) {
         for (const q of questions) {
-          questionMap[q.id] = { category: q.category, content: q.content };
+          // category 格式：独立大类名 或 "技术能力-子类名"
+          const cat = q.category || '';
+          let majorCat = cat;
+          let subCat = cat;
+          if (cat.startsWith('技术能力-')) {
+            majorCat = '技术服务';
+            subCat = cat.replace('技术能力-', '');
+          }
+          questionMap[q.id] = { category: majorCat, subCategory: subCat, title: q.title || '' };
         }
       }
     }
@@ -147,21 +155,22 @@ export async function GET(request: NextRequest) {
           sections.push('');
 
           if (vendor.ratings && typeof vendor.ratings === 'object') {
-            sections.push('| 能力大类 | 能力项 | 评分 | 等级 |');
-            sections.push('|----------|--------|------|------|');
+            sections.push('| 能力大类 | 能力子类 | 能力项 | 评分 | 等级 |');
+            sections.push('|----------|----------|--------|------|------|');
             const ratings = vendor.ratings as Record<string, number>;
             const sortedEntries = Object.entries(ratings).sort((a, b) => {
               const qA = questionMap[a[0]];
               const qB = questionMap[b[0]];
               if (!qA || !qB) return 0;
-              return qA.category.localeCompare(qB.category) || qA.content.localeCompare(qB.content);
+              return qA.category.localeCompare(qB.category) || qA.subCategory.localeCompare(qB.subCategory) || qA.title.localeCompare(qB.title);
             });
             for (const [qid, score] of sortedEntries) {
               const q = questionMap[qid];
               const cat = q ? q.category : '未知';
-              const content = q ? q.content : qid;
+              const subCat = q ? q.subCategory : '';
+              const title = q ? q.title : qid;
               const levelName = getLevelName(score);
-              sections.push(`| ${cat} | ${content} | ${score} | ${levelName} |`);
+              sections.push(`| ${cat} | ${subCat} | ${title} | ${score} | ${levelName} |`);
             }
           } else {
             sections.push('*暂无评分*');
@@ -204,21 +213,22 @@ export async function GET(request: NextRequest) {
           sections.push('');
 
           if (expert.ratings && typeof expert.ratings === 'object') {
-            sections.push('| 能力大类 | 能力项 | 评分 | 等级 |');
-            sections.push('|----------|--------|------|------|');
+            sections.push('| 能力大类 | 能力子类 | 能力项 | 评分 | 等级 |');
+            sections.push('|----------|----------|--------|------|------|');
             const ratings = expert.ratings as Record<string, number>;
             const sortedEntries = Object.entries(ratings).sort((a, b) => {
               const qA = questionMap[a[0]];
               const qB = questionMap[b[0]];
               if (!qA || !qB) return 0;
-              return qA.category.localeCompare(qB.category) || qA.content.localeCompare(qB.content);
+              return qA.category.localeCompare(qB.category) || qA.subCategory.localeCompare(qB.subCategory) || qA.title.localeCompare(qB.title);
             });
             for (const [qid, score] of sortedEntries) {
               const q = questionMap[qid];
               const cat = q ? q.category : '未知';
-              const content = q ? q.content : qid;
+              const subCat = q ? q.subCategory : '';
+              const title = q ? q.title : qid;
               const levelName = getLevelName(score);
-              sections.push(`| ${cat} | ${content} | ${score} | ${levelName} |`);
+              sections.push(`| ${cat} | ${subCat} | ${title} | ${score} | ${levelName} |`);
             }
           } else {
             sections.push('*暂无评分*');
