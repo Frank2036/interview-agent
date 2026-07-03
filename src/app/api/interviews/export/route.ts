@@ -14,6 +14,9 @@ export async function GET(request: NextRequest) {
     const includeScoreTable = searchParams.get('scoreTable') !== 'false';
     const includeScoringStandard = searchParams.get('scoringStandard') !== 'false';
 
+    const includeVendor = searchParams.get('vendor') !== 'false';
+    const includeExpert = searchParams.get('expert') !== 'false';
+
     const { data, error } = await client
       .from('interview_records')
       .select('*')
@@ -22,6 +25,20 @@ export async function GET(request: NextRequest) {
     if (error) throw new Error(`查询失败: ${error.message}`);
 
     const records = data || [];
+
+    // 查询能力项名称映射（供供应商/专家导出使用）
+    let questionMap: Record<string, { category: string; content: string }> = {};
+    if (includeVendor || includeExpert) {
+      const { data: questions } = await client
+        .from('interview_questions')
+        .select('id, category, content');
+      if (questions) {
+        for (const q of questions) {
+          questionMap[q.id] = { category: q.category, content: q.content };
+        }
+      }
+    }
+
     const now = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
 
     const sections: string[] = [];
@@ -99,6 +116,120 @@ export async function GET(request: NextRequest) {
       sections.push('> 表述模糊无法判断角色时，默认按2分（参与）处理。');
     }
 
+    // 四、供应商能力评估
+    if (includeVendor) {
+      sectionIndex++;
+      sections.push(`## ${toChineseNum(sectionIndex)}、供应商能力评估`);
+      sections.push('');
+
+      const { data: vendors, error: vendorError } = await client
+        .from('vendors')
+        .select('*')
+        .order('company_name', { ascending: true });
+
+      if (vendorError) throw new Error(`查询供应商失败: ${vendorError.message}`);
+
+      const vendorList = vendors || [];
+      if (vendorList.length === 0) {
+        sections.push('*暂无供应商数据*');
+      } else {
+        sections.push(`供应商数量：${vendorList.length}`);
+        sections.push('');
+
+        for (const vendor of vendorList) {
+          sections.push(`### ${vendor.company_name}`);
+          const meta: string[] = [];
+          if (vendor.field) meta.push(`领域：${vendor.field}`);
+          if (vendor.qualification) meta.push(`资质：${vendor.qualification}`);
+          if (vendor.contact_person) meta.push(`联系人：${vendor.contact_person}`);
+          if (vendor.contact_phone) meta.push(`电话：${vendor.contact_phone}`);
+          if (meta.length > 0) sections.push(meta.join(' | '));
+          sections.push('');
+
+          if (vendor.ratings && typeof vendor.ratings === 'object') {
+            sections.push('| 能力大类 | 能力项 | 评分 | 等级 |');
+            sections.push('|----------|--------|------|------|');
+            const ratings = vendor.ratings as Record<string, number>;
+            const sortedEntries = Object.entries(ratings).sort((a, b) => {
+              const qA = questionMap[a[0]];
+              const qB = questionMap[b[0]];
+              if (!qA || !qB) return 0;
+              return qA.category.localeCompare(qB.category) || qA.content.localeCompare(qB.content);
+            });
+            for (const [qid, score] of sortedEntries) {
+              const q = questionMap[qid];
+              const cat = q ? q.category : '未知';
+              const content = q ? q.content : qid;
+              const levelName = getLevelName(score);
+              sections.push(`| ${cat} | ${content} | ${score} | ${levelName} |`);
+            }
+          } else {
+            sections.push('*暂无评分*');
+          }
+          sections.push('');
+          sections.push('---');
+          sections.push('');
+        }
+      }
+    }
+
+    // 五、专家能力评估
+    if (includeExpert) {
+      sectionIndex++;
+      sections.push(`## ${toChineseNum(sectionIndex)}、专家能力评估`);
+      sections.push('');
+
+      const { data: experts, error: expertError } = await client
+        .from('experts')
+        .select('*')
+        .order('name', { ascending: true });
+
+      if (expertError) throw new Error(`查询专家失败: ${expertError.message}`);
+
+      const expertList = experts || [];
+      if (expertList.length === 0) {
+        sections.push('*暂无专家数据*');
+      } else {
+        sections.push(`专家数量：${expertList.length}`);
+        sections.push('');
+
+        for (const expert of expertList) {
+          sections.push(`### ${expert.name}`);
+          const meta: string[] = [];
+          if (expert.organization) meta.push(`机构：${expert.organization}`);
+          if (expert.title) meta.push(`职务：${expert.title}`);
+          if (expert.field) meta.push(`领域：${expert.field}`);
+          if (expert.contact_phone) meta.push(`电话：${expert.contact_phone}`);
+          if (meta.length > 0) sections.push(meta.join(' | '));
+          sections.push('');
+
+          if (expert.ratings && typeof expert.ratings === 'object') {
+            sections.push('| 能力大类 | 能力项 | 评分 | 等级 |');
+            sections.push('|----------|--------|------|------|');
+            const ratings = expert.ratings as Record<string, number>;
+            const sortedEntries = Object.entries(ratings).sort((a, b) => {
+              const qA = questionMap[a[0]];
+              const qB = questionMap[b[0]];
+              if (!qA || !qB) return 0;
+              return qA.category.localeCompare(qB.category) || qA.content.localeCompare(qB.content);
+            });
+            for (const [qid, score] of sortedEntries) {
+              const q = questionMap[qid];
+              const cat = q ? q.category : '未知';
+              const content = q ? q.content : qid;
+              const levelName = getLevelName(score);
+              sections.push(`| ${cat} | ${content} | ${score} | ${levelName} |`);
+            }
+          } else {
+            sections.push('*暂无评分*');
+          }
+          sections.push('');
+          sections.push('---');
+          sections.push('');
+        }
+      }
+    }
+
     const markdown = sections.join('\n');
     const filename = `天智院技术管理门户-数据导出-${new Date().toISOString().slice(0, 10)}.md`;
 
@@ -127,4 +258,9 @@ function getInterviewTypeLabel(type: unknown): string {
 function toChineseNum(n: number): string {
   const nums = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   return nums[n] || String(n);
+}
+
+function getLevelName(score: number): string {
+  const level = SCORE_LEVELS.find(l => l.score === score);
+  return level ? level.level : '未知';
 }

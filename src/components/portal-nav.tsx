@@ -39,7 +39,7 @@ export function PortalNav() {
   const [userManageOpen, setUserManageOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showExportOptions, setShowExportOptions] = useState(false);
-  const [exportOptions, setExportOptions] = useState({ summary: true, scoreTable: true, scoringStandard: true });
+  const [exportOptions, setExportOptions] = useState({ summary: true, scoreTable: true, scoringStandard: true, vendor: true, expert: true });
   const adminRef = useRef<HTMLDivElement>(null);
 
   // 点击外部关闭菜单
@@ -208,6 +208,8 @@ export function PortalNav() {
       params.set('summary', String(exportOptions.summary));
       params.set('scoreTable', String(exportOptions.scoreTable));
       params.set('scoringStandard', String(exportOptions.scoringStandard));
+      params.set('vendor', String(exportOptions.vendor));
+      params.set('expert', String(exportOptions.expert));
 
       const res = await fetch(`/api/interviews/export?${params}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -631,10 +633,18 @@ export function PortalNav() {
                         <input type="checkbox" checked={exportOptions.scoringStandard} onChange={e => setExportOptions(prev => ({ ...prev, scoringStandard: e.target.checked }))} />
                         评分标准说明
                       </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, cursor: 'pointer', fontSize: 12, color: '#e2e8f0' }}>
+                        <input type="checkbox" checked={exportOptions.vendor} onChange={e => setExportOptions(prev => ({ ...prev, vendor: e.target.checked }))} />
+                        供应商能力评估
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, cursor: 'pointer', fontSize: 12, color: '#e2e8f0' }}>
+                        <input type="checkbox" checked={exportOptions.expert} onChange={e => setExportOptions(prev => ({ ...prev, expert: e.target.checked }))} />
+                        专家能力评估
+                      </label>
                       <div style={{ display: 'flex', gap: 6 }}>
                         <button
                           onClick={handleExport}
-                          disabled={exporting || (!exportOptions.summary && !exportOptions.scoreTable && !exportOptions.scoringStandard)}
+                          disabled={exporting || (!exportOptions.summary && !exportOptions.scoreTable && !exportOptions.scoringStandard && !exportOptions.vendor && !exportOptions.expert)}
                           style={{
                             flex: 1, padding: '6px 8px', borderRadius: 4,
                             border: '1px solid rgba(234,179,8,0.3)',
@@ -659,7 +669,7 @@ export function PortalNav() {
                     </div>
                   )}
                   <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
-                    导出访谈纪要、打分表、评分标准为Markdown文件
+                    导出访谈纪要、打分表、评分标准、供应商/专家能力为Markdown文件
                   </div>
 
                   <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
