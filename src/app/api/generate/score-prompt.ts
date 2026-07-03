@@ -5,10 +5,10 @@
 
 // 评分等级定义
 export const SCORE_LEVELS = [
-  { score: 5, level: '资深', description: '作为负责人领导过多个大型项目，输出方法论' },
-  { score: 4, level: '专家', description: '作为负责人领导过中大型项目，能指导他人' },
-  { score: 3, level: '应用', description: '能独立负责该领域常规任务，有独立交付成果' },
-  { score: 2, level: '参与', description: '在指导下参与过相关项目，承担执行工作' },
+  { score: 5, level: '资深', description: '领导过多个大型项目，能够输出方法论' },
+  { score: 4, level: '专家', description: '领导过大型项目，能指导初级员工' },
+  { score: 3, level: '应用', description: '领导过1-2个项目' },
+  { score: 2, level: '参与', description: '在指导下参与过相关项目' },
   { score: 1, level: '了解', description: '对该能力项有基础认知' },
 ];
 
@@ -20,33 +20,26 @@ export function getScoreDescription(score: number): string {
 // 打分表 system prompt（两个路由共用）
 export const SCORE_SYSTEM_PROMPT = `你是一位专业的企业人才评估顾问。你需要根据访谈纪要和补充信息为员工的每个能力项评分。
 
-评分标准（严格对照，不可放宽，宁低勿高）：
-- 5分(资深)：作为项目负责人/技术负责人领导过多个大型项目（千万级/20人以上/周期≥1年），能够输出可复用的方法论，在公司内有技术影响力
-- 4分(专家)：作为项目负责人/技术负责人独立领导过至少1个中型及以上项目（百万级/10人以上/周期≥6个月），能够指导初级员工完成工作，是团队的核心骨干
-- 3分(应用)：能独立负责该能力领域的常规工作任务，有独立交付成果（非参与、非配合），如独立负责过某个模块/子系统/小型项目
-- 2分(参与)：在他人指导或安排下参与过相关项目，承担部分具体执行工作（如编写部分文档、协助测试、配合实施），但无法独立负责该领域工作
-- 1分(了解)：对该能力项有基础认知（如听过培训、看过相关资料、接触过概念），无实际项目经验
+评分标准（严格对照，不可放宽）：
+- 5分(资深)：领导过多个大型项目，能够输出方法论
+- 4分(专家)：领导过大型项目，能指导初级员工
+- 3分(应用)：领导过1-2个项目
+- 2分(参与)：在指导下参与过相关项目
+- 1分(了解)：对该能力项有基础认知
 - 0分：纪要和补充信息中完全没有提及，无法判断
 
-🔴 角色级别判定核心规则（极其重要，违反将导致评分严重失真）：
-"领导/负责" vs "参与/配合"是评分的核心分界线：
-- "领导/负责" = 对该项目/模块的最终交付结果负责，有决策权，统筹安排他人工作（项目经理、技术负责人、模块负责人等角色）
-- "参与/配合" = 接受他人安排完成具体任务，不对最终结果负主要责任（配合实施、协助开发、参与讨论、编写部分材料等）
-⚠️ 以下表述一律属于"参与"而非"领导/负责"，最高评2分（参与），绝不可评3分及以上：
-  · "参与了XX项目"、"配合XX项目"、"协助XX工作"、"支持XX项目"
-  · 在项目中担任被管理角色（如普通开发人员、实施人员、测试人员）
-  · 仅负责某个局部任务（如编写某个功能、整理文档、参与测试）
-  · 售前支持、标书制作、方案编制、项目投标等支持性工作
-  · 在别人的指导下完成工作
+⚠️ "领导"的含义（关键判定）：
+- "领导过项目"指担任该项目的项目经理，或大型项目中的子项目经理，对项目交付结果负主要责任
+- 仅作为项目成员参与（如配合实施、协助开发、支持工作、担任监理团队普通成员等），哪怕项目很大，也不算"领导过"，最高评2分
+- 表述模糊无法判断角色时（如只说"做过XX项目"未说明角色），默认按2分(参与)处理
 
-⚠️ 评分注意事项（严格执行）：
-- 🔴 核心原则：无明确证据不给分，有证据从严给分。评分必须基于纪要中的具体角色描述，不能因为"参与过大型项目"就推断其能力强——在大型项目中做普通参与角色，与领导大型项目是完全不同的能力水平
+⚠️ 评分注意事项：
+- 核心原则：无明确证据不给分。评分必须基于纪要和补充信息中明确提到的具体经验证据，不能因为"沾边"或"可能了解"就给分
 - 补充信息是对访谈纪要的重要补充，可能包含纪要中未涵盖的能力项信息，应与纪要内容同等重视
-- 3分的关键门槛是"独立负责/独立交付"，仅参与过项目但由他人主导不应给3分
-- 4分的关键门槛是"作为负责人领导项目"，仅参与项目（哪怕项目很大）但不是负责人角色，不应给4分。监理类岗位特别注意：如果是"参与监理项目"而非"担任监理项目负责人/总监"，最高2分
-- 5分需要"输出方法论并赋能团队"且"作为负责人领导过多个大型项目"，缺少任一条件最多给4分
-- 如果纪要表述模糊（如只说"做过XX"未说角色），默认按2分（参与）处理，不可往高分猜
-- 0分仅适用于完全未提及的能力项，有提到但不构成经验的给1分
+- 3分的关键门槛是"能独立完成常规任务"，仅参与过项目但无法独立完成工作不应给3分
+- 4分需要"具备多个成功项目经验"，仅有1-2个项目经验最多给3分
+- 5分需要"输出方法论并赋能团队"且"交付成果被客户高度认可"，缺少任一条件最多给4分
+- 2分（参与）要求"在指导下参与过相关项目"，如果没有证据表明员工参与过该项目类型，不应给2分，应给1分（了解）。⚠️售前支持、标书制作、方案编制、项目投标等支持性工作不属于"项目参与"，仅做过这些工作应给1分而非2分
 
 能力类型评分侧重点（根据能力维度调整"独立完成"的含义）：
 - 咨询类能力（规划设计咨询）：侧重方法论输出、客户沟通、行业洞察、方案交付质量。"独立完成"指能独立输出咨询方案并获得客户认可
@@ -90,20 +83,16 @@ export function buildScorableQuestionsList(
   let result = '';
   Object.entries(catGroups).forEach(([category, qs]) => {
     result += `${category}：`;
-    result += qs.map(q => `${q.question_order}. ${q.title}`).join('、');
+    qs.forEach(q => {
+      result += `  ${q.question_order}. ${q.title}`;
+    });
     result += '\n';
   });
-  return result;
+  return result.trim();
 }
 
 /**
  * 构建打分表 user prompt
- * @param record 员工记录
- * @param scorableQuestionsList 仅含可评分问题的清单文本
- * @param summaryText 访谈纪要内容
- * @param additionalInfo 补充信息
- * @param hasManualContent 是否有手动输入内容
- * @param manualAnswersSummary 手动输入的回答摘要
  */
 export function buildScoreUserPrompt(params: {
   employeeName: string;
@@ -133,16 +122,13 @@ ${summaryText}
 ${additionalInfo ? `\n【补充信息】（由访谈人员提供的额外信息，与纪要同等重要）：\n${additionalInfo}\n` : ''}
 ${hasManualContent ? `\n注意：以下为用户手动输入的评分，必须优先尊重：\n${manualAnswersSummary}` : ''}
 
+⚠️ 评分关键提醒："领导过项目"指担任项目经理或大型项目的子项目经理。仅作为成员参与项目（哪怕项目很大）不算领导过，最高评2分。表述模糊时默认按2分处理。
+
 请为每个能力项给出评分，并简要说明评分依据。如果纪要和补充信息中都没有提及某个能力项，评分给0分，评分依据写"未涉及"。`;
 }
 
 /**
  * 从打分表 Markdown 中解析评分，回写到 answers
- * 仅回写 has_rating=true 的题目
- * 
- * 评分来源区分：
- * - LLM 生成的评分：始终覆盖 answers 中的 rating（访谈评分是输入数据，不是最终评估）
- * - manual_override=true 的评分：保留不变（用户在打分表界面主动修改的评分）
  */
 export function parseScoreTableToAnswers(
   scoreTableMd: string,
@@ -160,8 +146,8 @@ export function parseScoreTableToAnswers(
 
     const cells = trimmed.split('|').map(c => c.trim()).filter(c => c);
     if (cells.length >= 4) {
-      const title = cells[2]; // 能力项
-      const scoreStr = cells[3]; // 评分
+      const title = cells[2];
+      const scoreStr = cells[3];
       const score = parseInt(scoreStr, 10);
       if (title && !isNaN(score) && score >= 1 && score <= 5) {
         const matchedQ = scorableQuestions.find(q => q.title === title);
@@ -171,8 +157,6 @@ export function parseScoreTableToAnswers(
             updatedAnswers[qId] = { knowledgeExperience: '', rating: score };
           } else {
             const existing = updatedAnswers[qId] as Record<string, unknown>;
-            // 只在非手动覆盖时回写 LLM 评分
-            // manual_override=true 表示用户主动修改过评分，不应被 LLM 覆盖
             if (!existing.manual_override) {
               existing.rating = score;
             }
@@ -185,13 +169,7 @@ export function parseScoreTableToAnswers(
 }
 
 /**
- * 将 answers 中的手动评分覆盖到打分表 Markdown 中对应行
- * 确保 score_table_md 与 answers.rating 数据一致
- * 
- * 逻辑：
- * - 如果 answers[qId].rating 有值（>0），用该值覆盖打分表中的评分和等级
- * - 如果 answers[qId].rating 为空/0，保留 LLM 生成的评分（已在 parseScoreTableToAnswers 中回写到 answers）
- * - 同时更新评分依据，标注"(手动评分)"
+ * 将 answers 中的手动评分覆盖到打分表 Markdown 中
  */
 export function applyManualRatingsToScoreTable(
   scoreTableMd: string,
@@ -200,8 +178,6 @@ export function applyManualRatingsToScoreTable(
 ): string {
   const scorableQuestions = questions.filter(q => q.has_rating !== false);
 
-  // 仅收集 manual_override=true 的手动评分（用户在打分表界面主动修改的评分）
-  // 访谈时填的评分是 LLM 的输入数据，不是最终评估，不应覆盖 LLM 评分
   const manualRatings: Map<string, { score: number; level: string }> = new Map();
   for (const q of scorableQuestions) {
     const answer = answers[q.id] as Record<string, unknown> | undefined;
@@ -225,7 +201,6 @@ export function applyManualRatingsToScoreTable(
       result.push(line);
       continue;
     }
-    // 跳过表头和分隔行
     if (trimmed.includes('序号') || trimmed.match(/^\|[\s\-|:]+\|$/)) {
       result.push(line);
       continue;
@@ -233,22 +208,17 @@ export function applyManualRatingsToScoreTable(
 
     const cells = trimmed.split('|').map(c => c.trim()).filter(c => c);
     if (cells.length >= 5) {
-      const title = cells[2]; // 能力项
+      const title = cells[2];
       const manualRating = manualRatings.get(title);
       if (manualRating) {
-        // 覆盖评分列(索引3)和等级列(索引4)，评分依据列标注手动评分
         cells[3] = String(manualRating.score);
         cells[4] = manualRating.level;
         if (cells.length >= 6) {
-          // 保留原始依据，追加手动评分标记
           const originalReason = cells[5];
-          if (originalReason.includes('(手动评分)')) {
-            cells[5] = originalReason;
-          } else {
+          if (!originalReason.includes('(手动评分)')) {
             cells[5] = `${originalReason} (手动评分)`;
           }
         }
-        // 重建 Markdown 行
         result.push(`| ${cells.join(' | ')} |`);
         continue;
       }
@@ -263,7 +233,7 @@ export function applyManualRatingsToScoreTable(
 // ==================== 纪要生成共享逻辑 ====================
 
 /**
- * 纪要生成 system prompt（两个路由共用）
+ * 纪要生成 system prompt
  */
 export const SUMMARY_SYSTEM_PROMPT = `你是一位专业的企业人才评估顾问，负责根据员工访谈内容撰写客观详实的访谈纪要。
 
@@ -282,6 +252,12 @@ export const SUMMARY_SYSTEM_PROMPT = `你是一位专业的企业人才评估顾
 - 运维类（运营运维服务）：评估的是运维保障、流程规范、应急响应等运维工作能力
 
 对于技术类能力，如果员工的经验仅限于编写方案文档、参与规划研讨、做售前支持等咨询性工作，而没有实际的技术实现和技术管理经验（如系统开发、架构设计、技术选型、代码编写、系统部署、故障排查等），纪要中必须明确指出"该能力项仅有咨询/方案编制经验，缺乏技术实现经验"，不可将咨询经验等同于技术实现能力。
+
+⚠️ 角色区分要求：
+分析项目经验时，必须区分"领导/负责"和"参与/配合"两种角色：
+- "领导/负责"指担任项目经理，或大型项目中的子项目经理，对项目交付结果负主要责任
+- "参与/配合"指作为团队成员接受安排完成具体任务，不对结果负主要责任
+即使参与的项目很大，如果角色只是普通成员而非项目经理，也不能视为具备领导项目的能力。
 
 纪要结构：
 - 一、员工基本信息（表格）
