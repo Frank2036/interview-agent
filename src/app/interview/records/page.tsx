@@ -384,11 +384,13 @@ export default function RecordsPage() {
         ? { summaryMd: editContent }
         : { scoreTableMd: editContent, detectManualOverrides: true };
       const res = await interviewApi.update(selectedRecord.id, updateData);
-      if (res.success && res.data) {
-        const updatedRecord = res.data;
-        setSelectedRecord(updatedRecord);
-        setRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
-        setFilteredRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+      if (res.success) {
+        // 保存成功后重新加载完整列表
+        // PUT返回的数据不含audio_public_url等虚拟字段，直接替换会导致录音显示丢失
+        await loadRecords();
+        // 同步更新选中记录的显示内容
+        const field = previewType === 'summary' ? 'summary_md' : 'score_table_md';
+        setSelectedRecord(prev => prev ? { ...prev, [field]: editContent } : prev);
         setIsEditing(false);
         setEditContent('');
       } else {
