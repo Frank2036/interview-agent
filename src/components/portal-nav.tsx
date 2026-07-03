@@ -37,6 +37,9 @@ export function PortalNav() {
   const [removingCirculation, setRemovingCirculation] = useState(false);
   const [removeCirculationResult, setRemoveCirculationResult] = useState('');
   const [userManageOpen, setUserManageOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [showExportOptions, setShowExportOptions] = useState(false);
+  const [exportOptions, setExportOptions] = useState({ summary: true, scoreTable: true, scoringStandard: true });
   const adminRef = useRef<HTMLDivElement>(null);
 
   // 点击外部关闭菜单
@@ -195,6 +198,42 @@ export function PortalNav() {
       setBackingUp(false);
     }
   }, []);
+
+  const handleExport = useCallback(async () => {
+    setExporting(true);
+    setShowExportOptions(false);
+    try {
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
+      const params = new URLSearchParams();
+      params.set('summary', String(exportOptions.summary));
+      params.set('scoreTable', String(exportOptions.scoreTable));
+      params.set('scoringStandard', String(exportOptions.scoringStandard));
+
+      const res = await fetch(`/api/interviews/export?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: '导出失败' }));
+        alert(err.error || '导出失败');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const disposition = res.headers.get('content-disposition') || '';
+      const match = disposition.match(/filename\*?=(?:UTF-8''(.+)|"?([^"]+)"?)/);
+      a.download = match ? (match[1] ? decodeURIComponent(match[1]) : match[2]) : `数据导出.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(`导出失败: ${(err as Error).message}`);
+    } finally {
+      setExporting(false);
+    }
+  }, [exportOptions]);
 
   const handleRemoveCirculation = useCallback(async () => {
     if (!confirm('确定删除"流通技术"能力项？\n\n将删除题目、评分数据和能力说明，此操作不可恢复。建议先执行数据备份。\n\n删除后请手动点击"批量更新打分表"重新生成打分表。')) return;
@@ -559,6 +598,68 @@ export function PortalNav() {
                   </button>
                   <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
                     添加/删除可登录用户，用户名用于审计追溯
+                  </div>
+
+                  <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
+                  <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>数据导出</div>
+                  {!showExportOptions ? (
+                    <button
+                      onClick={() => setShowExportOptions(true)}
+                      disabled={exporting}
+                      style={{
+                        width: '100%', padding: '8px 12px', borderRadius: 6,
+                        border: '1px solid rgba(148,163,184,0.2)',
+                        background: 'rgba(234,179,8,0.15)',
+                        color: '#fde047', fontSize: 12, cursor: exporting ? 'not-allowed' : 'pointer',
+                        transition: 'all 0.2s',
+                      }}
+                    >
+                      {exporting ? '导出中...' : '导出数据'}
+                    </button>
+                  ) : (
+                    <div style={{ background: 'rgba(234,179,8,0.08)', borderRadius: 6, padding: 10, border: '1px solid rgba(234,179,8,0.2)' }}>
+                      <div style={{ fontSize: 11, color: '#cbd5e1', marginBottom: 8 }}>选择导出内容：</div>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, cursor: 'pointer', fontSize: 12, color: '#e2e8f0' }}>
+                        <input type="checkbox" checked={exportOptions.summary} onChange={e => setExportOptions(prev => ({ ...prev, summary: e.target.checked }))} />
+                        访谈纪要
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, cursor: 'pointer', fontSize: 12, color: '#e2e8f0' }}>
+                        <input type="checkbox" checked={exportOptions.scoreTable} onChange={e => setExportOptions(prev => ({ ...prev, scoreTable: e.target.checked }))} />
+                        打分表
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, cursor: 'pointer', fontSize: 12, color: '#e2e8f0' }}>
+                        <input type="checkbox" checked={exportOptions.scoringStandard} onChange={e => setExportOptions(prev => ({ ...prev, scoringStandard: e.target.checked }))} />
+                        评分标准说明
+                      </label>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          onClick={handleExport}
+                          disabled={exporting || (!exportOptions.summary && !exportOptions.scoreTable && !exportOptions.scoringStandard)}
+                          style={{
+                            flex: 1, padding: '6px 8px', borderRadius: 4,
+                            border: '1px solid rgba(234,179,8,0.3)',
+                            background: 'rgba(234,179,8,0.2)',
+                            color: '#fde047', fontSize: 11, cursor: exporting ? 'not-allowed' : 'pointer',
+                          }}
+                        >
+                          {exporting ? '导出中...' : '确认导出'}
+                        </button>
+                        <button
+                          onClick={() => setShowExportOptions(false)}
+                          style={{
+                            padding: '6px 8px', borderRadius: 4,
+                            border: '1px solid rgba(148,163,184,0.2)',
+                            background: 'transparent',
+                            color: '#94a3b8', fontSize: 11, cursor: 'pointer',
+                          }}
+                        >
+                          取消
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
+                    导出访谈纪要、打分表、评分标准为Markdown文件
                   </div>
 
                   <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
