@@ -12,6 +12,7 @@ import type {
   UpdateQuestionRequest,
 } from '@/lib/types';
 import { request, authHeaders } from '@/lib/api';
+import { AUTH_TOKEN_KEY } from '@/lib/auth';
 
 const API_BASE = '/api';
 
@@ -52,6 +53,49 @@ export const interviewApi = {
   delete: (id: string) => {
     return request<InterviewRecord>(`/interviews/${id}`, {
       method: 'DELETE',
+    });
+  },
+
+  /** 手动录入评分（创建无录音/纪要的记录） */
+  manualEntry: (data: {
+    employee_name: string;
+    department: string;
+    position: string;
+    interview_type: string;
+    interview_date: string;
+    answers: Record<string, number>;
+  }) => {
+    return request<InterviewRecord>('/interviews/manual', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  /** 解析Word自评估表 */
+  parseWord: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const headers = authHeaders();
+    // FormData 不能设置 Content-Type，浏览器会自动加 boundary
+    delete (headers as Record<string, string>)['Content-Type'];
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    const res = await fetch('/api/interviews/parse-word', {
+      method: 'POST',
+      headers: { ...headers, Authorization: `Bearer ${token}` } as Record<string, string>,
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: '解析失败' }));
+      throw new Error(err.error || '解析失败');
+    }
+    return res.json() as Promise<{ success: boolean; data: { ratings: Record<string, number>; unmatched: string[] } }>;
+  },
+
+  /** 标记离职/在职 */
+  setActive: (id: string, active: boolean) => {
+    return request<InterviewRecord>(`/interviews/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ active }),
     });
   },
 };

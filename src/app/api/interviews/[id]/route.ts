@@ -110,6 +110,7 @@ export async function PUT(
     }
     if (body.audioZipPath !== undefined) updateData.audio_zip_path = body.audioZipPath;
     if (body.additionalInfo !== undefined) updateData.additional_info = String(body.additionalInfo);
+    if (body.active !== undefined) updateData.active = Boolean(body.active);
 
     const { data, error } = await client
       .from('interview_records')

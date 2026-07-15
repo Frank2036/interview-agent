@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { interviewApi, audioApi } from '../api';
+import ManualEntryModal from '@/components/manual-entry-modal';
 import { downloadFile } from '@/lib/api';
 import { AUTH_TOKEN_KEY } from '@/lib/auth';
 import '../interview.css';
@@ -127,6 +128,7 @@ export default function RecordsPage() {
   const [selectedRecord, setSelectedRecord] = useState<InterviewRecord | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [previewType, setPreviewType] = useState<'summary' | 'score'>('summary');
+  const [showManualEntry, setShowManualEntry] = useState(false);
 
   // 编辑模式
   const [isEditing, setIsEditing] = useState(false);
@@ -403,6 +405,24 @@ export default function RecordsPage() {
     }
   };
 
+  const handleUpdateField = async (id: string, field: 'department' | 'position', value: string) => {
+    try {
+      await interviewApi.update(id, { [field]: value });
+      setRecords(prev => prev.map(r => r.id === id ? { ...r, [field]: value } : r));
+    } catch { alert('更新失败'); }
+  };
+
+  const handleToggleActive = async (record: InterviewRecord) => {
+    const newActive = record.active === false;
+    const confirmMsg = newActive ? `确认将 ${record.employee_name} 标记为在职？` : `确认将 ${record.employee_name} 标记为离职？离职后不计入公司评分。`;
+    if (!confirm(confirmMsg)) return;
+    try {
+      await interviewApi.update(record.id, { active: newActive });
+      setRecords(prev => prev.map(r => r.id === record.id ? ({ ...r, active: newActive } as InterviewRecord) : r));
+      alert(newActive ? '已标记为在职' : '已标记为离职');
+    } catch { alert('操作失败'); }
+  };
+
   const handleDownload = (record: InterviewRecord, type: 'summary' | 'score') => {
     if (type === 'summary' && record.summary_md) {
       downloadFile(record.summary_md, `${record.employee_name}_${record.interview_date}_访谈纪要.md`);
@@ -440,6 +460,7 @@ export default function RecordsPage() {
     <div className="records-page">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 20px', background: 'rgba(255,255,255,0.95)', flexShrink: 0 }}>
         <h1 style={{ fontSize: '1rem', color: '#2c3e50', fontWeight: 600, margin: 0 }}>访谈记录</h1>
+        <button onClick={() => setShowManualEntry(true)} style={{ marginLeft: 12, padding: '4px 12px', fontSize: '0.8rem', background: '#3498db', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer' }}>手动录入</button>
         <div className="header-filters">
           <input
             type="text"
@@ -486,11 +507,17 @@ export default function RecordsPage() {
             </thead>
             <tbody>
               {filteredRecords.map((record) => (
-                <tr key={record.id}>
+                <tr key={record.id} style={{ opacity: record.active === false ? 0.5 : 1 }}>
                   <td>
                     <div className="employee-info">
-                      <span className="emp-name">{record.employee_name}</span>
-                      <span className="emp-detail">{record.department} / {record.position}</span>
+                      <div>
+                        <span className="emp-name">{record.employee_name}</span>
+                        {record.active === false && <span style={{ marginLeft: 6, fontSize: 11, color: '#ef4444', border: '1px solid #ef4444', borderRadius: 3, padding: '0 4px' }}>已离职</span>}
+                      </div>
+                      <span className="emp-detail" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{record.department} / {record.position}
+                        <button type="button" onClick={() => { const d = prompt('部门', record.department || ''); if (d !== null && d !== record.department) handleUpdateField(record.id, 'department', d); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: 12, padding: 0 }} title="编辑部门">✎</button>
+                        <button type="button" onClick={() => { const p = prompt('岗位', record.position || ''); if (p !== null && p !== record.position) handleUpdateField(record.id, 'position', p); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: 12, padding: 0 }} title="编辑岗位">✎</button>
+                      </span>
                     </div>
                   </td>
                   <td className="date-cell">{record.interview_date}</td>
@@ -542,6 +569,12 @@ export default function RecordsPage() {
                     </div>
                   </td>
                   <td>
+                    {record.active !== false && (
+                      <button type="button" className="link-btn" style={{ color: '#9ca3af' }} onClick={() => handleToggleActive(record)} title="标记为已离职，不计入公司评分">离职</button>
+                    )}
+                    {record.active === false && (
+                      <button type="button" className="link-btn" style={{ color: '#22c55e' }} onClick={() => handleToggleActive(record)} title="恢复为在职">恢复在职</button>
+                    )}
                     <button type="button" className="link-btn danger" onClick={() => handleDelete(record.id)}>删除</button>
                   </td>
                 </tr>
@@ -737,6 +770,15 @@ export default function RecordsPage() {
           </div>
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
+      )}
+
+      {/* 手动录入弹窗 */}
+      {showManualEntry && (
+        <ManualEntryModal
+          open={showManualEntry}
+          onClose={() => setShowManualEntry(false)}
+          onSaved={() => { setShowManualEntry(false); loadRecords(); }}
+        />
       )}
     </div>
   );

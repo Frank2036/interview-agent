@@ -87,7 +87,7 @@ export async function GET(request: Request) {
         .order('question_order', { ascending: true }),
       client
         .from('interview_records')
-        .select('id, employee_name, department, position, answers, score_table_md, status, interview_date, created_at')
+        .select('id, employee_name, department, position, answers, score_table_md, status, interview_date, created_at, active')
         .eq('status', 'completed')
         .order('created_at', { ascending: false }),
       client
@@ -104,7 +104,7 @@ export async function GET(request: Request) {
     if (vendorsResult.error) throw new Error(`查询供应商失败: ${vendorsResult.error.message}`);
 
     const allQuestions = questionsResult.data || [];
-    const records = recordsResult.data || [];
+    const records = (recordsResult.data || []).filter((r: { active?: boolean }) => r.active !== false);
     const experts = expertsResult.data || [];
     const vendors = vendorsResult.data || [];
     const questions = allQuestions.filter((q: { category: string }) => !EXCLUDED_CATEGORIES.includes(q.category));
