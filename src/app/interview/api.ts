@@ -88,7 +88,18 @@ export const interviewApi = {
       const err = await res.json().catch(() => ({ error: '解析失败' }));
       throw new Error(err.error || '解析失败');
     }
-    return res.json() as Promise<{ success: boolean; data: { ratings: Record<string, number>; unmatched: string[] } }>;
+    return res.json() as Promise<{
+      success: boolean;
+      data: {
+        ratings: Record<string, number>;
+        ratingsByIndex: { index: number; score: number; name: string }[];
+        employeeName: string;
+        department: string;
+        position: string;
+        totalParsed: number;
+        rawTextPreview: string;
+      };
+    }>;
   },
 
   /** 标记离职/在职 */

@@ -64,8 +64,68 @@ export default function ManualEntryModal({ open, onClose, onSaved }: Props) {
     try {
       const result = await interviewApi.parseWord(file);
       if (result.success && result.data) {
-        setRatings(prev => ({ ...prev, ...result.data.ratings }));
-        setUnmatched(result.data.unmatched || []);
+        // 将能力项名称映射为questionId
+        // 策略1：精确名称匹配
+        const nameToId: Record<string, string> = {};
+        questions.forEach(q => {
+          if (q.title) nameToId[q.title] = q.id;
+        });
+
+        // 策略2：序号匹配（按questions排序后的序号）
+        const sortedQuestions = [...questions].sort((a, b) => {
+          const catA = a.category || '', catB = b.category || '';
+          if (catA !== catB) return catA.localeCompare(catB);
+          return (a.question_order || 0) - (b.question_order || 0);
+        });
+        const indexToId: Record<number, string> = {};
+        let idx = 1;
+        for (const q of sortedQuestions) {
+          if (q.has_rating !== false) {
+            indexToId[idx] = q.id;
+            idx++;
+          }
+        }
+
+        const mappedRatings: Record<string, number> = {};
+        const unmatchedNames: string[] = [];
+
+        for (const [name, score] of Object.entries(result.data.ratings)) {
+          // 精确匹配
+          let qId = nameToId[name];
+
+          // 模糊匹配：名称包含关系
+          if (!qId) {
+            for (const [dbTitle, dbId] of Object.entries(nameToId)) {
+              if (dbTitle.includes(name) || name.includes(dbTitle)) {
+                qId = dbId;
+                break;
+              }
+            }
+          }
+
+          if (qId) {
+            mappedRatings[qId] = score as number;
+          } else {
+            unmatchedNames.push(name);
+          }
+        }
+
+        // 序号匹配：对仍未匹配的，尝试用序号
+        if (result.data.ratingsByIndex) {
+          for (const item of result.data.ratingsByIndex) {
+            if (indexToId[item.index] && !mappedRatings[indexToId[item.index]]) {
+              mappedRatings[indexToId[item.index]] = item.score;
+            }
+          }
+        }
+
+        // 自动填入基本信息
+        if (result.data.employeeName && !employeeName) setEmployeeName(result.data.employeeName);
+        if (result.data.department && !department) setDepartment(result.data.department);
+        if (result.data.position && !position) setPosition(result.data.position);
+
+        setRatings(prev => ({ ...prev, ...mappedRatings }));
+        setUnmatched(unmatchedNames.length > 0 ? unmatchedNames : []);
       }
     } catch (err: unknown) {
       setParseError(err instanceof Error ? err.message : '解析失败');
