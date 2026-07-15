@@ -11,16 +11,14 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    // 输入校验
-    if (!body.employeeName || typeof body.employeeName !== 'string' || body.employeeName.trim().length === 0) {
+    // 输入校验（前端传 snake_case 字段名）
+    const employeeName = body.employee_name || body.employeeName;
+    if (!employeeName || typeof employeeName !== 'string' || employeeName.trim().length === 0) {
       return NextResponse.json({ success: false, error: '员工姓名不能为空' }, { status: 400 });
     }
-    if (!body.department || typeof body.department !== 'string' || body.department.trim().length === 0) {
-      return NextResponse.json({ success: false, error: '部门不能为空' }, { status: 400 });
-    }
-    if (!body.position || typeof body.position !== 'string' || body.position.trim().length === 0) {
-      return NextResponse.json({ success: false, error: '职位不能为空' }, { status: 400 });
-    }
+    // 部门和岗位可以为空（自评估表可能未填）
+    const department = (body.department && typeof body.department === 'string') ? body.department.trim() : '';
+    const position = (body.position && typeof body.position === 'string') ? body.position.trim() : '';
     if (!body.answers || typeof body.answers !== 'object') {
       return NextResponse.json({ success: false, error: '评分数据不能为空' }, { status: 400 });
     }
@@ -35,22 +33,33 @@ export async function POST(request: NextRequest) {
 
     // 构建 answers 映射：能力项名称 → questionId
     const nameToId: Record<string, string> = {};
+    const allIds: Set<string> = new Set();
     for (const q of (questions || [])) {
       if (q.title) {
         nameToId[q.title] = q.id;
       }
+      allIds.add(q.id);
     }
 
-    // 将解析的评分（按能力项名称）转为按 questionId 的 answers
+    // 将解析的评分转为按 questionId 的 answers
+    // 前端可能传两种格式：
+    //   1. {questionId: score} — UUID格式的key，直接使用
+    //   2. {能力项名称: score} — 名称格式的key，需要通过nameToId转换
     const answers: Record<string, number> = {};
     const unmatchedNames: string[] = [];
 
-    for (const [capName, score] of Object.entries(body.answers)) {
-      const qId = nameToId[capName];
-      if (qId) {
-        answers[qId] = Number(score);
+    for (const [key, score] of Object.entries(body.answers)) {
+      if (allIds.has(key)) {
+        // key已经是questionId（UUID格式）
+        answers[key] = Number(score);
       } else {
-        unmatchedNames.push(capName);
+        // key是能力项名称，需要转换
+        const qId = nameToId[key];
+        if (qId) {
+          answers[qId] = Number(score);
+        } else {
+          unmatchedNames.push(key);
+        }
       }
     }
 
@@ -89,13 +98,13 @@ export async function POST(request: NextRequest) {
     }
 
     const scoreTableMd = scoreTableRows.join('\n');
-    const interviewDate = body.interviewDate || new Date().toISOString().split('T')[0];
+    const interviewDate = body.interview_date || body.interviewDate || new Date().toISOString().split('T')[0];
 
     // 创建访谈记录（interview_type列在生产环境存在，开发环境可能没有，忽略错误）
     const insertData: Record<string, unknown> = {
-      employee_name: body.employeeName.trim(),
-      department: body.department.trim(),
-      position: body.position.trim(),
+      employee_name: employeeName.trim(),
+      department,
+      position,
       interview_date: interviewDate,
       interviewer: typeof body.interviewer === 'string' ? body.interviewer.trim() || null : '自评估',
       status: 'completed',
@@ -107,7 +116,7 @@ export async function POST(request: NextRequest) {
 
     let { data, error } = await client
       .from('interview_records')
-      .insert({ ...insertData, interview_type: 'employee' })
+      .insert({ ...insertData, interview_type: body.interview_type || 'employee' })
       .select()
       .single();
 
