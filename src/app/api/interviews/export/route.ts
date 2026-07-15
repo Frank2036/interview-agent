@@ -26,7 +26,16 @@ export async function GET(request: NextRequest) {
 
     const records = data || [];
 
-    // 查询能力项名称映射（供供应商/专家导出使用）
+    // 统计在职/离职
+    const activeRecords = records.filter((r: Record<string, unknown>) => r.active !== false);
+    const inactiveRecords = records.filter((r: Record<string, unknown>) => r.active === false);
+
+    const now = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
+
+    const sections: string[] = [];
+    sections.push(`# 天智院技术管理门户 - 数据导出`);
+    sections.push(`导出时间：${now}`);
+    sections.push(`访谈记录数：${records.length}（在职 ${activeRecords.length} 人，已离职 ${inactiveRecords.length} 人）`);
     let questionMap: Record<string, { category: string; subCategory: string; title: string }> = {};
     if (includeVendor || includeExpert) {
       const { data: questions } = await client
@@ -47,12 +56,6 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const now = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
-
-    const sections: string[] = [];
-    sections.push(`# 天智院技术管理门户 - 数据导出`);
-    sections.push(`导出时间：${now}`);
-    sections.push(`访谈记录数：${records.length}`);
     sections.push('');
 
     let sectionIndex = 0;
@@ -65,12 +68,13 @@ export async function GET(request: NextRequest) {
 
       for (const record of records) {
         const name = record.employee_name || '未知';
+        const isResigned = record.active === false;
         const dept = record.department || '';
         const position = record.position || '';
         const type = getInterviewTypeLabel(record.interview_type);
         const date = record.interview_date || '';
 
-        sections.push(`### ${name}${dept ? `（${dept}${position ? '/' + position : ''}）` : ''}`);
+        sections.push(`### ${name}${isResigned ? '（已离职）' : ''}${dept ? `（${dept}${position ? '/' + position : ''}）` : ''}`);
         sections.push(`访谈类型：${type}${date ? ' | 访谈日期：' + date : ''}`);
         sections.push('');
 
@@ -93,8 +97,9 @@ export async function GET(request: NextRequest) {
 
       for (const record of records) {
         const name = record.employee_name || '未知';
+        const isResigned = record.active === false;
 
-        sections.push(`### ${name}`);
+        sections.push(`### ${name}${isResigned ? '（已离职）' : ''}`);
         sections.push('');
 
         if (record.score_table_md) {
