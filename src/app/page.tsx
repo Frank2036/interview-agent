@@ -1,11 +1,21 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import ReactECharts from 'echarts-for-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useApi } from '@/hooks/use-api';
 import { CapabilityDetailPanel } from '@/components/portal/capability-detail-panel';
+
+// ECharts 是重型库，动态导入避免首屏 JS 阻塞
+const ReactECharts = dynamic(() => import('echarts-for-react'), {
+  ssr: false,
+  loading: () => (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#94a3b8', fontSize: 14 }}>
+      图表加载中...
+    </div>
+  ),
+});
 
 // === 类型 ===
 interface SunburstChild {
@@ -224,7 +234,7 @@ export default function DashboardPage() {
   const [dataSources, setDataSources] = useState<{ employee: boolean; vendor: boolean; expert: boolean }>({ employee: true, vendor: false, expert: false });
   const router = useRouter();
 
-  const { data, loading, error, reload: loadDashboard } = useApi<DashboardData>('/dashboard', { autoLoad: false });
+  const { data, loading, error, reload: loadDashboard } = useApi<DashboardData>('/dashboard?lite=1', { autoLoad: false });
   const { data: knowledgeStats, reload: loadKnowledgeStats } = useApi<{
     totalDocs: number; totalCapabilities: number; describedCapabilities: number; coveredCapabilities: number;
     categoryCounts: Record<string, number>;

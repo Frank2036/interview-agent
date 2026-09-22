@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { RATING_DESCRIPTIONS } from '@/lib/types';
 import { request } from '@/lib/api';
 
@@ -42,9 +42,21 @@ export function CapabilityDetailPanel({
   categories,
   onClose,
 }: CapabilityDetailPanelProps) {
-  // 直接从 scores 中获取关联的专家和供应商
-  const relatedExperts = scores?.experts || [];
-  const relatedVendors = scores?.vendors || [];
+  // 首屏使用 lite 模式，scores.employees/experts/vendors 为空
+  // 打开面板时若数据缺失，按需拉取完整详情
+  const [localScores, setLocalScores] = useState<{
+    employees: { name: string; department: string; score: number }[];
+    experts: { name: string; organization: string | null; score: number }[];
+    vendors: { company_name: string; score: number }[];
+  }>({ employees: [], experts: [], vendors: [] });
+
+  // 当前展示的列表：优先用 scores 中的，否则用本地补全数据
+  const hasScoresList = (scores?.employees?.length ?? 0) > 0;
+  const hasExpertList = (scores?.experts?.length ?? 0) > 0;
+  const hasVendorList = (scores?.vendors?.length ?? 0) > 0;
+  const relatedEmployees = hasScoresList ? scores!.employees : localScores.employees;
+  const relatedExperts = hasExpertList ? scores!.experts : localScores.experts;
+  const relatedVendors = hasVendorList ? scores!.vendors : localScores.vendors;
 
   // 知识库相关状态
   const [capabilityDesc, setCapabilityDesc] = useState<{
@@ -81,14 +93,43 @@ export function CapabilityDetailPanel({
     }
   }, []);
 
+  // 按需加载完整评分详情（lite 模式数据缺失时）
+  const fetchLocalScores = useCallback(async (qId: string) => {
+    try {
+      const res = await request<{
+        employees: { name: string; department: string; score: number }[];
+        experts: { name: string; organization: string | null; score: number }[];
+        vendors: { company_name: string; score: number }[];
+      }>(`/dashboard/questions/${qId}`);
+      if (res.success && res.data) {
+        setLocalScores({
+          employees: res.data.employees || [],
+          experts: res.data.experts || [],
+          vendors: res.data.vendors || [],
+        });
+      }
+    } catch {
+      // 忽略失败
+    }
+  }, []);
+
+  // 仅在 questionId 变化时触发
   useEffect(() => {
-    if (questionId) {
-      fetchKnowledge(questionId);
-    } else {
+    if (!questionId) {
       setCapabilityDesc(null);
       setRelatedDocs([]);
+      setLocalScores({ employees: [], experts: [], vendors: [] });
+      return;
     }
-  }, [questionId, fetchKnowledge]);
+    fetchKnowledge(questionId);
+    // 仅在数据缺失时按需加载
+    if (!scores || (!hasScoresList && !hasExpertList && !hasVendorList)) {
+      fetchLocalScores(questionId);
+    } else {
+      setLocalScores({ employees: [], experts: [], vendors: [] });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questionId]);
 
   if (!questionId) return null;
 

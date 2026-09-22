@@ -70,8 +70,14 @@ export async function GET(request: Request) {
   const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
   void auth; // 已认证，后续可按 auth.role 过滤密级
-  // 尝试读取缓存
-  const cached = getCache(CACHE_KEYS.DASHBOARD);
+
+  // lite 模式：省略 employees/experts/vendors 数组，首屏轻量
+  const url = new URL(request.url);
+  const isLite = url.searchParams.get('lite') === '1';
+
+  // 缓存按模式区分，避免 lite 缓存命中带列表的版本
+  const cacheKey = isLite ? `${CACHE_KEYS.DASHBOARD}:lite` : CACHE_KEYS.DASHBOARD;
+  const cached = getCache(cacheKey);
   if (cached) {
     return NextResponse.json(cached);
   }
@@ -325,9 +331,9 @@ export async function GET(request: Request) {
             expertRatingCount: expertData?.ratings.length || 0,
             vendorRatingCount: vendorData?.ratings.length || 0,
             distribution,
-            employees: scoreData.employees,
-            experts: expertData?.experts || [],
-            vendors: vendorData?.vendors || [],
+            employees: isLite ? [] : scoreData.employees,
+            experts: isLite ? [] : (expertData?.experts || []),
+            vendors: isLite ? [] : (vendorData?.vendors || []),
           };
         } else {
           questionScores[item.id] = {
@@ -339,8 +345,8 @@ export async function GET(request: Request) {
             vendorRatingCount: vendorData?.ratings.length || 0,
             distribution,
             employees: [],
-            experts: expertData?.experts || [],
-            vendors: vendorData?.vendors || [],
+            experts: isLite ? [] : (expertData?.experts || []),
+            vendors: isLite ? [] : (vendorData?.vendors || []),
           };
         }
       }
@@ -368,8 +374,8 @@ export async function GET(request: Request) {
       },
     };
 
-    // 写入缓存（5分钟）
-    setCache(CACHE_KEYS.DASHBOARD, responseData);
+    // 写入缓存（10分钟）
+    setCache(cacheKey, responseData, 10 * 60 * 1000);
 
     return NextResponse.json(responseData);
   } catch (error) {
@@ -381,6 +387,7 @@ export async function GET(request: Request) {
 // PURGE /api/dashboard — 清除仪表盘缓存
 export async function PURGE() {
   clearCache(CACHE_KEYS.DASHBOARD);
+  clearCache(`${CACHE_KEYS.DASHBOARD}:lite`);
   clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
   return NextResponse.json({ success: true, message: '缓存已清除' });
 }
