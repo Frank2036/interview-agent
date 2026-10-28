@@ -31,7 +31,7 @@ interface SunburstChart {
   children: SunburstChild[];
 }
 
-interface CategoryItem { id: string; title: string; concept: string; hasRating: boolean; questionOrder: number; }
+interface CategoryItem { id: string; title: string; concept: string; hasRating: boolean; questionOrder: number; capability_type?: 'platform' | 'implementation' | 'service' | 'knowledge'; }
 interface Category { name: string; order: number; majorCategory: string; items: CategoryItem[]; }
 
 interface QuestionScoreDetail {
@@ -211,14 +211,14 @@ function CapabilityAnalysisContent() {
   // 按人员查看：选中人员的各能力项评分
   const personScores = useMemo(() => {
     if (!data || !selectedPerson) return [];
-    const result: { questionId: string; title: string; category: string; majorCategory: string; score: number }[] = [];
+    const result: { questionId: string; title: string; category: string; majorCategory: string; score: number; capabilityType?: string }[] = [];
     for (const cat of data.categories) {
       for (const item of cat.items) {
         const sd = data.questionScores[item.id];
         if (sd) {
           const empScore = sd.employees.find(e => e.name === selectedPerson);
           if (empScore) {
-            result.push({ questionId: item.id, title: item.title, category: cat.name, majorCategory: cat.majorCategory, score: empScore.score });
+            result.push({ questionId: item.id, title: item.title, category: cat.name, majorCategory: cat.majorCategory, score: empScore.score, capabilityType: item.capability_type });
           }
         }
       }
@@ -766,7 +766,12 @@ function CapabilityAnalysisContent() {
                                     <tr key={item.questionId} style={{
                                       background: idx % 2 === 0 ? 'transparent' : 'rgba(148,163,184,0.03)',
                                     }}>
-                                      <td style={{ padding: '5px 12px', color: '#cbd5e1', width: '55%' }}>{item.title}</td>
+                                      <td style={{ padding: '5px 12px', color: '#cbd5e1', width: '55%' }}>
+                                        {item.title}
+                                        {item.capabilityType === 'platform' && (
+                                          <span style={{ marginLeft: 6, padding: '1px 5px', borderRadius: 3, fontSize: 9, background: 'rgba(251,146,60,0.15)', color: '#fb923c', border: '1px solid rgba(251,146,60,0.3)' }}>平台</span>
+                                        )}
+                                      </td>
                                       <td style={{ padding: '5px 8px', color: '#64748b', fontSize: 10, width: '25%' }}>{item.category}</td>
                                       <td style={{
                                         padding: '5px 12px', textAlign: 'center', fontWeight: 700,

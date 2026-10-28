@@ -752,7 +752,7 @@ export function PortalNav() {
             </button>
           </>
         )}
-        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.10.0</span>
+        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.11.0</span>
       </div>
       <UserManageModal open={userManageOpen} onClose={() => setUserManageOpen(false)} />
     </nav>

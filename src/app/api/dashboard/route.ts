@@ -88,7 +88,7 @@ export async function GET(request: Request) {
     const [questionsResult, recordsResult, expertsResult, vendorsResult] = await Promise.all([
       client
         .from('interview_questions')
-        .select('id, category, section, category_order, question_order, title, concept, has_rating')
+        .select('id, category, section, category_order, question_order, title, concept, has_rating, capability_type')
         .order('category_order', { ascending: true })
         .order('question_order', { ascending: true }),
       client
@@ -272,9 +272,10 @@ export async function GET(request: Request) {
           name: sub.display,
           order: sub.order,
           majorCategory: major.name,
-          items: sub.items.map((q: { id: string; title: string; concept?: string; has_rating?: boolean; question_order: number }) => ({
+          items: sub.items.map((q: { id: string; title: string; concept?: string; has_rating?: boolean; question_order: number; capability_type?: string }) => ({
             id: q.id, title: q.title, concept: q.concept || '',
             hasRating: q.has_rating ?? true, questionOrder: q.question_order,
+            capability_type: q.capability_type,
           })),
         }))
     );

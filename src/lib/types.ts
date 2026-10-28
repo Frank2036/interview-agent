@@ -40,6 +40,8 @@ export interface InterviewQuestion {
   has_rating?: boolean;
   has_priority?: boolean;
   priority?: string;
+  /** 能力类型：platform平台产品 / implementation技术实施 / service咨询服务 / knowledge领域知识 */
+  capability_type?: 'platform' | 'implementation' | 'service' | 'knowledge';
   created_at: string;
   updated_at?: string;
 }
