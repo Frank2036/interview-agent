@@ -1,0 +1,134 @@
+[
+  {
+    "id": "a1e6f149-b658-4463-9701-ad31c33533e6",
+    "company_name": "数据易（北京）信息技术有限公司",
+    "qualification": null,
+    "field": "数据治理",
+    "contact_person": "陈畅",
+    "contact_phone": "15701008587",
+    "contact_email": null,
+    "ratings": {
+      "022304bd-78e5-48c9-9654-2b2c0afc684a": 5,
+      "223e3aef-0a5a-4637-a5f4-eaa7897998dd": 3,
+      "4067ac44-6555-4fb4-8e0e-5fc5aec24d4a": 3,
+      "603ac178-16b3-4a27-8a5e-44b34d17fdd3": 3,
+      "8cc7ab2f-b763-475c-870f-968ccb3bda9e": 3,
+      "9fae4f9e-4253-466e-b563-41828c0eec05": 3,
+      "a913b46d-75a3-4ca4-9de3-a68a215c3e4d": 5
+    },
+    "tags": [],
+    "cases": null,
+    "description": null,
+    "security_level": "internal",
+    "created_by": null,
+    "created_at": "2026-04-23T16:48:10.916944",
+    "updated_at": "2026-05-08T03:55:20.856"
+  },
+  {
+    "id": "7d48d8ab-b637-4ba4-9a19-7b5da7f72229",
+    "company_name": "东华软件股份公司天津分公司",
+    "qualification": null,
+    "field": "医疗行业",
+    "contact_person": "杨军",
+    "contact_phone": "13301116018",
+    "contact_email": null,
+    "ratings": {
+      "160ac22e-f7d4-455b-b7ea-14c00327c1c2": 3,
+      "56c531e7-0eae-41be-bffe-b72e984283f1": 5
+    },
+    "tags": [],
+    "cases": null,
+    "description": null,
+    "security_level": "internal",
+    "created_by": null,
+    "created_at": "2026-05-07T15:07:43.624897",
+    "updated_at": "2026-05-07T15:07:43.624897"
+  },
+  {
+    "id": "bfb67724-94c8-42d5-9da4-03584a2db732",
+    "company_name": "金蝶软件有限公司天津分公司",
+    "qualification": null,
+    "field": "ERP，AI",
+    "contact_person": "杭飞",
+    "contact_phone": "13920048781",
+    "contact_email": null,
+    "ratings": {
+      "2d394d87-10c2-4e34-98aa-ab7d4c293eea": 3,
+      "55da5245-bddd-4ab6-b9b5-2c9477e0ea77": 3,
+      "6b4ff98e-da68-40fe-8db9-4bce7fb6d470": 3,
+      "affdee5c-bcff-451e-a953-3abf168fe94d": 3,
+      "cbc7a03b-4b59-4350-822a-1785c9dd281f": 3,
+      "e3478f99-70ea-4d24-bc92-20195d8e7090": 5,
+      "ed89b2d6-600c-4c84-90ad-65dd9121e6fb": 3
+    },
+    "tags": [],
+    "cases": null,
+    "description": null,
+    "security_level": "internal",
+    "created_by": null,
+    "created_at": "2026-05-07T15:10:56.698832",
+    "updated_at": "2026-10-26T02:18:45.728"
+  },
+  {
+    "id": "b2873ef3-55f2-426f-98e9-ac00613f3a7e",
+    "company_name": "天津航天信息有限公司",
+    "qualification": null,
+    "field": "税务、安全",
+    "contact_person": "？",
+    "contact_phone": null,
+    "contact_email": null,
+    "ratings": {
+      "8408a6fa-5692-45fa-ad14-9419aeca96c2": 4,
+      "9b906b0e-157d-4035-8f54-c33244e67950": 4,
+      "a8563346-83c6-47b7-8faf-4a3788b88141": 4
+    },
+    "tags": [],
+    "cases": null,
+    "description": null,
+    "security_level": "internal",
+    "created_by": null,
+    "created_at": "2026-05-08T11:55:02.155351",
+    "updated_at": "2026-05-08T11:55:02.155351"
+  },
+  {
+    "id": "b980b77c-6679-4f8b-abd3-f3f63ce5fa32",
+    "company_name": "新智惠想科技（天津）有限公司",
+    "qualification": null,
+    "field": "人工智能",
+    "contact_person": "李会海",
+    "contact_phone": "13522308377",
+    "contact_email": null,
+    "ratings": {
+      "160ac22e-f7d4-455b-b7ea-14c00327c1c2": 3,
+      "affdee5c-bcff-451e-a953-3abf168fe94d": 3,
+      "dca2767a-3fbe-4223-8610-442b41ef7aa7": 3
+    },
+    "tags": [],
+    "cases": null,
+    "description": null,
+    "security_level": "internal",
+    "created_by": null,
+    "created_at": "2026-05-08T11:56:37.815524",
+    "updated_at": "2026-10-26T02:46:04.463"
+  },
+  {
+    "id": "c8164570-8c03-4215-8749-ddcdfb280741",
+    "company_name": "北京和利时集团有限公司",
+    "qualification": null,
+    "field": "生成管理 - DCS",
+    "contact_person": "？",
+    "contact_phone": null,
+    "contact_email": null,
+    "ratings": {
+      "55da5245-bddd-4ab6-b9b5-2c9477e0ea77": 5,
+      "cbc7a03b-4b59-4350-822a-1785c9dd281f": 3
+    },
+    "tags": [],
+    "cases": null,
+    "description": null,
+    "security_level": "internal",
+    "created_by": null,
+    "created_at": "2026-05-08T12:03:31.046034",
+    "updated_at": "2026-05-08T12:03:31.046034"
+  }
+]

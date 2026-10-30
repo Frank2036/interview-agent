@@ -152,11 +152,15 @@ export async function GET(request: NextRequest) {
         for (const vendor of vendorList) {
           sections.push(`### ${vendor.company_name}`);
           const meta: string[] = [];
+          if (vendor.direction) meta.push(`方向：${vendor.direction}`);
           if (vendor.field) meta.push(`领域：${vendor.field}`);
           if (vendor.qualification) meta.push(`资质：${vendor.qualification}`);
           if (vendor.contact_person) meta.push(`联系人：${vendor.contact_person}`);
           if (vendor.contact_phone) meta.push(`电话：${vendor.contact_phone}`);
           if (meta.length > 0) sections.push(meta.join(' | '));
+          if (vendor.core_products) sections.push(`**核心产品**：${vendor.core_products}`);
+          if (vendor.core_advantages) sections.push(`**核心优势**：${vendor.core_advantages}`);
+          if (vendor.rating_basis) sections.push(`**评分依据**：${vendor.rating_basis}`);
           sections.push('');
 
           if (vendor.ratings && typeof vendor.ratings === 'object') {

@@ -23,6 +23,32 @@
 | created_at | timestamp | 创建时间 |
 | updated_at | timestamp | 更新时间 |
 
+### vendors（供应商表）
+
+| 字段 | 类型 | 说明 |
+|-----|------|------|
+| id | varchar(36) | 主键(UUID) |
+| company_name | varchar(256) | 供应商工商全称（2026 梳理表口径） |
+| qualification | varchar(128) | 资质等级（C级/甲级等，历史字段） |
+| field | varchar(256) | 擅长领域（历史字段，保留） |
+| direction | text | **v1.12.0 新增** 供应商方向（AI/数据/MES实施/研发/其他），2026 供应商能力梳理表口径 |
+| core_products | text | **v1.12.0 新增** 核心产品（公开产品线表述） |
+| core_advantages | text | **v1.12.0 新增** 核心优势（市场地位与交付能力概述） |
+| rating_basis | text | **v1.12.0 新增** 评分依据（市场地位定档 5/4/3 的公开资料依据） |
+| ratings | jsonb | 能力项评分映射，结构: `{[questionId]: number(1-5)}`，即"技术图谱补位" |
+| tags | jsonb | 标签数组（与方向一致） |
+| cases | text | 代表案例（历史字段，保留） |
+| description | text | 备注；2026 梳理表外供应商标注"未纳入 2026 供应商能力梳理表（保留）" |
+| contact_person | varchar(128) | 联系人 |
+| contact_phone | varchar(64) | 联系电话 |
+| contact_email | varchar(128) | 联系邮箱 |
+| security_level | varchar(32) | 密级（public/internal/confidential），现有记录均为 internal |
+| created_by | varchar(64) | 创建人 |
+| created_at | timestamp | 创建时间 |
+| updated_at | timestamp | 更新时间 |
+
+> v1.12.0：依据《2026 供应商能力梳理表》录入 9 家供应商（金蝶/腾讯/钉钉千问办公/火山引擎/东方国信/天大智图/耘和/华天/泰达数智），评分按市场地位定档（5 技术领先全国高占有 / 4 主流方案 / 3 特定市场充分能力）。`ratings` 承载"技术图谱补位"映射，首页供应商层叠加取各能力项供应商最高分，不影响公司能力分（companyScore 仅取员工评分）。
+
 ### interview_questions（问题表）
 
 | 字段 | 类型 | 说明 |

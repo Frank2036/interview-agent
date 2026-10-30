@@ -39,6 +39,9 @@ pids
 *.seed
 *.pid.lock
 
+# 数据备份（迁移前存档，不入库）
+backups/
+
 # Diagnostic reports
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 

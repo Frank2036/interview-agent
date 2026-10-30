@@ -1,0 +1,42 @@
+[
+  {
+    "id": "605c1f66-cf97-4bd9-ba3b-23c2a05660a2",
+    "company_name": "泛微网络科技股份有限公司",
+    "qualification": "C级",
+    "field": "OA系统",
+    "contact_person": "房君",
+    "contact_phone": "18920798811",
+    "contact_email": null,
+    "ratings": { "ed89b2d6-600c-4c84-90ad-65dd9121e6fb": 3 },
+    "tags": [],
+    "cases": null,
+    "description": null,
+    "security_level": "internal",
+    "created_by": null,
+    "created_at": "2026-04-22T10:20:49.774305",
+    "updated_at": "2026-04-22T10:20:49.774305"
+  },
+  {
+    "id": "f01c8420-67a4-4e75-8fdd-a1dc5782383b",
+    "company_name": "数据易（北京）信息技术有限公司",
+    "qualification": null,
+    "field": "数据治理",
+    "contact_person": "陈畅",
+    "contact_phone": "15701008587",
+    "contact_email": null,
+    "ratings": {
+      "022304bd-78e5-48c9-9654-2b2c0afc684a": 5,
+      "4067ac44-6555-4fb4-8e0e-5fc5aec24d4a": 3,
+      "603ac178-16b3-4a27-8a5e-44b34d17fdd3": 3,
+      "9fae4f9e-4253-466e-b563-41828c0eec05": 3,
+      "a913b46d-75a3-4ca4-9de3-a68a215c3e4d": 5
+    },
+    "tags": ["数据治理"],
+    "cases": null,
+    "description": null,
+    "security_level": "internal",
+    "created_by": null,
+    "created_at": "2026-04-22T10:22:17.545441",
+    "updated_at": "2026-05-07T07:36:26.772"
+  }
+]

@@ -16,6 +16,16 @@
 |------|------|------|------|----------|
 | `/api/dashboard` | GET | 技术图谱 | 首页仪表盘数据（overview + sunburstCharts + questionScores，评分取最高员工得分） | docs/module-portal.md |
 
+## 供应商
+
+| 端点 | 方法 | 模块 | 描述 | 详情文档 |
+|------|------|------|------|----------|
+| `/api/vendors` | GET | 技术图谱 | 供应商列表（支持 `?direction=` 方向筛选、`keyword` 搜索公司名/核心产品/核心优势/擅长领域） | docs/module-portal.md |
+| `/api/vendors` | POST | 技术图谱 | 新增供应商（admin，含 direction/core_products/core_advantages/rating_basis） | docs/module-portal.md |
+| `/api/vendors/[id]` | GET | 技术图谱 | 获取单个供应商详情 | docs/module-portal.md |
+| `/api/vendors/[id]` | PUT | 技术图谱 | 更新供应商（admin） | docs/module-portal.md |
+| `/api/vendors/[id]` | DELETE | 技术图谱 | 删除供应商（admin） | docs/module-portal.md |
+
 ## 访谈记录
 
 | 端点 | 方法 | 模块 | 描述 | 详情文档 |
