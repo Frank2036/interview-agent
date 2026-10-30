@@ -16,8 +16,6 @@ interface Vendor {
   tags: string[];
   cases: string | null;
   description: string | null;
-  /** 供应商方向（2026 供应商能力梳理表口径）：AI / 数据 / MES实施 / 研发 / 其他 */
-  direction: string | null;
   /** 核心产品（公开产品线表述） */
   core_products: string | null;
   /** 核心优势（市场地位与交付能力概述） */
@@ -44,28 +42,12 @@ function getScoreColor(score: number, alpha = 1): string {
 
 const SCORE_LABELS: Record<number, string> = { 5: '资深', 4: '专家', 3: '应用', 2: '参与', 1: '了解' };
 
-/** 供应商方向枚举（2026 供应商能力梳理表口径） */
-const DIRECTIONS = ['AI', '数据', 'MES实施', '研发', '其他'] as const;
-
-const DIRECTION_COLORS: Record<string, string> = {
-  AI: '#a78bfa',
-  数据: '#34d399',
-  MES实施: '#fbbf24',
-  研发: '#60a5fa',
-  其他: '#94a3b8',
-};
-
-function getDirectionColor(direction: string | null | undefined): string {
-  if (!direction) return '#94a3b8';
-  return DIRECTION_COLORS[direction] || '#94a3b8';
-}
-
 // === 表单初始值 ===
 const EMPTY_FORM = {
   company_name: '', qualification: '', field: '',
   contact_person: '', contact_phone: '', contact_email: '',
   cases: '', description: '',
-  direction: '', core_products: '', core_advantages: '', rating_basis: '',
+  core_products: '', core_advantages: '', rating_basis: '',
   security_level: 'internal' as string,
 };
 
@@ -83,8 +65,6 @@ export function VendorTab({ categories }: { categories: Category[] }) {
   const [saving, setSaving] = useState(false);
   /** 视图模式：list=供应商能力清单（表格） profile=供应商档案（左右分栏） */
   const [viewMode, setViewMode] = useState<'list' | 'profile'>('list');
-  /** 清单视图方向筛选，'' 表示全部 */
-  const [directionFilter, setDirectionFilter] = useState('');
 
   // 能力项 ID → 名称（用于清单视图「技术图谱补位」列）
   const questionTitleMap = useMemo(() => {
@@ -94,19 +74,6 @@ export function VendorTab({ categories }: { categories: Category[] }) {
     }
     return map;
   }, [categories]);
-
-  // 清单视图方向选项（含历史数据中的自定义方向）
-  const directionOptions = useMemo(() => {
-    const set = new Set<string>(DIRECTIONS as readonly string[]);
-    for (const v of vendors) if (v.direction) set.add(v.direction);
-    return Array.from(set);
-  }, [vendors]);
-
-  // 清单视图数据（按方向筛选）
-  const listVendors = useMemo(() => {
-    if (!directionFilter) return vendors;
-    return vendors.filter(v => v.direction === directionFilter);
-  }, [vendors, directionFilter]);
 
   const loadVendors = useCallback(async () => {
     setLoading(true);
@@ -148,7 +115,6 @@ export function VendorTab({ categories }: { categories: Category[] }) {
       contact_email: vendor.contact_email || '',
       cases: vendor.cases || '',
       description: vendor.description || '',
-      direction: vendor.direction || '',
       core_products: vendor.core_products || '',
       core_advantages: vendor.core_advantages || '',
       rating_basis: vendor.rating_basis || '',
@@ -231,22 +197,13 @@ export function VendorTab({ categories }: { categories: Category[] }) {
             ))}
           </div>
           <input
-            type="text" placeholder="搜索公司名/方向/产品/优势..." value={keyword}
+            type="text" placeholder="搜索公司名/产品/优势..." value={keyword}
             onChange={e => setKeyword(e.target.value)}
             style={{
               width: 220, padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(148,163,184,0.2)',
               background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none',
             }}
           />
-          {viewMode === 'list' && (
-            <select value={directionFilter} onChange={e => setDirectionFilter(e.target.value)} style={{
-              padding: '6px 8px', borderRadius: 6, border: '1px solid rgba(148,163,184,0.2)',
-              background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none',
-            }}>
-              <option value="">全部方向</option>
-              {directionOptions.map(d => <option key={d} value={d}>{d}</option>)}
-            </select>
-          )}
           <span style={{ fontSize: 11, color: '#64748b' }}>共 {vendors.length} 家供应商</span>
         </div>
         <button onClick={openAddForm} style={{
@@ -260,7 +217,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
         <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, border: '1px solid rgba(148,163,184,0.12)', overflow: 'auto', maxHeight: 600 }}>
           {loading ? (
             <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>加载中...</div>
-          ) : listVendors.length === 0 ? (
+          ) : vendors.length === 0 ? (
             <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
               <div style={{ fontSize: 36, marginBottom: 8 }}>🏢</div>
               <div>暂无供应商数据</div>
@@ -270,7 +227,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead>
                 <tr>
-                  {['方向', '供应商', '核心产品', '核心优势', '技术图谱补位'].map(h => (
+                  {['供应商', '核心产品', '核心优势', '技术图谱补位'].map(h => (
                     <th key={h} style={{
                       position: 'sticky', top: 0, zIndex: 1, textAlign: 'left', padding: '9px 12px',
                       background: 'rgba(30,41,59,0.98)', color: '#94a3b8', fontWeight: 600, fontSize: 11,
@@ -280,19 +237,13 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                 </tr>
               </thead>
               <tbody>
-                {listVendors.map(v => {
+                {vendors.map(v => {
                   const ratingEntries = Object.entries(v.ratings || {});
                   return (
                     <tr key={v.id} onClick={() => { setSelectedVendor(v); setViewMode('profile'); }} style={{
                       cursor: 'pointer', borderBottom: '1px solid rgba(148,163,184,0.08)',
                       background: selectedVendor?.id === v.id ? 'rgba(102,126,234,0.08)' : 'transparent',
                     }}>
-                      <td style={{ padding: '9px 12px', verticalAlign: 'top' }}>
-                        <span style={{
-                          fontSize: 10, padding: '2px 8px', borderRadius: 4, whiteSpace: 'nowrap',
-                          background: `${getDirectionColor(v.direction)}22`, color: getDirectionColor(v.direction),
-                        }}>{v.direction || '未分类'}</span>
-                      </td>
                       <td style={{ padding: '9px 12px', verticalAlign: 'top', minWidth: 180 }}>
                         <div style={{ color: '#e2e8f0', fontWeight: 600 }}>{v.company_name}</div>
                         {v.field && <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>{v.field}</div>}
@@ -358,22 +309,6 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                     }}>{vendor.company_name.charAt(0)}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: '#e2e8f0' }}>{vendor.company_name}</div>
-                      <div style={{ fontSize: 10, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {vendor.field || ''}{vendor.qualification ? ` · ${vendor.qualification}` : ''}
-                      </div>
-                      {vendor.direction && (
-                        <span style={{
-                          display: 'inline-block', fontSize: 9, padding: '1px 5px', borderRadius: 3, marginTop: 3,
-                          background: `${getDirectionColor(vendor.direction)}22`, color: getDirectionColor(vendor.direction),
-                        }}>{vendor.direction}</span>
-                      )}
-                      {vendor.tags && vendor.tags.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 3 }}>
-                          {vendor.tags.map((t: string) => (
-                            <span key={t} style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: 'rgba(251,191,36,0.1)', color: '#fbbf24' }}>{t}</span>
-                          ))}
-                        </div>
-                      )}
                     </div>
                     <div style={{ fontSize: 10, color: '#94a3b8', flexShrink: 0 }}>{ratingCount}项擅长</div>
                   </div>
@@ -415,23 +350,6 @@ export function VendorTab({ categories }: { categories: Category[] }) {
               {/* 供应商能力梳理信息（2026 梳理表口径） */}
               <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: '1px solid rgba(148,163,184,0.12)', background: 'rgba(15,23,42,0.35)' }}>
                 <div style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>供应商能力梳理信息</div>
-                <div style={{ marginBottom: 8 }}>
-                  <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>方向</label>
-                  <select
-                    value={form.direction}
-                    onChange={e => setForm(prev => ({ ...prev, direction: e.target.value }))}
-                    style={{
-                      width: '100%', padding: '5px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
-                      background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none',
-                    }}
-                  >
-                    <option value="">未设置</option>
-                    {(form.direction && !(DIRECTIONS as readonly string[]).includes(form.direction)
-                      ? [form.direction, ...DIRECTIONS]
-                      : DIRECTIONS
-                    ).map(d => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                </div>
                 {[
                   { key: 'core_products', label: '核心产品', rows: 2, placeholder: '如：苍穹平台、星瀚/星空ERP、苍穹AI平台' },
                   { key: 'core_advantages', label: '核心优势', rows: 2, placeholder: '如：企业经营与财务资深，AI+ERP' },
@@ -569,7 +487,6 @@ export function VendorTab({ categories }: { categories: Category[] }) {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 12 }}>
                 {[
-                  { label: '方向', value: selectedVendor.direction },
                   { label: '擅长领域', value: selectedVendor.field },
                   { label: '资质等级', value: selectedVendor.qualification },
                   { label: '联系人', value: selectedVendor.contact_person },

@@ -77,13 +77,12 @@ export async function POST(request: Request) {
         // 获取供应商评分
         const { data: vendors } = await supabase
           .from('vendors')
-          .select('company_name, ratings, direction, core_products, core_advantages');
+          .select('company_name, ratings, core_products, core_advantages');
 
-        type VenData = { name: string; ratings: Record<string, number>; direction: string; coreProducts: string; coreAdvantages: string };
+        type VenData = { name: string; ratings: Record<string, number>; coreProducts: string; coreAdvantages: string };
         const vendorList: VenData[] = (vendors || []).map((v: Record<string, unknown>) => ({
           name: v.company_name as string,
           ratings: (v.ratings as Record<string, number>) || {},
-          direction: (v.direction as string) || '',
           coreProducts: (v.core_products as string) || '',
           coreAdvantages: (v.core_advantages as string) || '',
         }));
@@ -161,23 +160,23 @@ export async function POST(request: Request) {
 
         // 供应商综合评分
         analysisData += `\n## 四、供应商综合评分\n\n`;
-        analysisData += `| 公司名称 | 方向 | 评分项数 | 平均分 | 擅长领域(≥3分) |\n|---|---|---|---|---|\n`;
+        analysisData += `| 公司名称 | 评分项数 | 平均分 | 擅长领域(≥3分) |\n|---|---|---|---|\n`;
         for (const ven of vendorList) {
           const scores = Object.values(ven.ratings);
           const avg = scores.length > 0 ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2) : '0';
           const strong = Object.entries(ven.ratings).filter(([, v]) => v >= 3).map(([k]) => capQuestions.find((q: QItem) => q.id === k)?.title).filter(Boolean).join(', ');
-          analysisData += `| ${ven.name} | ${ven.direction || '-'} | ${scores.length} | ${avg} | ${strong || '-'} |\n`;
+          analysisData += `| ${ven.name} | ${scores.length} | ${avg} | ${strong || '-'} |\n`;
         }
 
         // 供应商资源画像（2026 供应商能力梳理表）
-        const profiledVendors = vendorList.filter(v => v.direction || v.coreProducts || v.coreAdvantages);
+        const profiledVendors = vendorList.filter(v => v.coreProducts || v.coreAdvantages);
         if (profiledVendors.length > 0) {
           analysisData += `\n### 供应商资源画像\n\n`;
           for (const ven of profiledVendors) {
             const parts: string[] = [];
             if (ven.coreProducts) parts.push(`核心产品：${ven.coreProducts}`);
             if (ven.coreAdvantages) parts.push(`核心优势：${ven.coreAdvantages}`);
-            analysisData += `- **${ven.name}**（方向：${ven.direction || '未分类'}）${parts.length > 0 ? `：${parts.join('；')}。` : ''}\n`;
+            analysisData += `- **${ven.name}**${parts.length > 0 ? `：${parts.join('；')}。` : ''}\n`;
           }
         }
 

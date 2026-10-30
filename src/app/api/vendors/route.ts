@@ -13,7 +13,6 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const keyword = searchParams.get('keyword');
     const field = searchParams.get('field');
-    const direction = searchParams.get('direction');
 
     // 根据角色过滤密级
     const levels = accessibleLevels(auth.role);
@@ -21,14 +20,10 @@ export async function GET(request: NextRequest) {
     let query = client.from('vendors').select('*').in('security_level', levels).order('created_at', { ascending: false });
 
     if (keyword && keyword.length <= 128) {
-      query = query.or(`company_name.ilike.%${keyword}%,field.ilike.%${keyword}%,qualification.ilike.%${keyword}%,direction.ilike.%${keyword}%,core_products.ilike.%${keyword}%,core_advantages.ilike.%${keyword}%`);
+      query = query.or(`company_name.ilike.%${keyword}%,field.ilike.%${keyword}%,qualification.ilike.%${keyword}%,core_products.ilike.%${keyword}%,core_advantages.ilike.%${keyword}%`);
     }
     if (field && field.length <= 128) {
       query = query.ilike('field', `%${field}%`);
-    }
-    // 方向精确筛选（供应商能力梳理表口径）
-    if (direction && direction.length <= 64) {
-      query = query.eq('direction', direction);
     }
 
     const { data, error } = await query;
@@ -63,7 +58,6 @@ export async function POST(request: NextRequest) {
       tags: Array.isArray(body.tags) ? body.tags : (typeof body.tags === 'string' ? [body.tags] : []),
       cases: body.cases?.trim() || null,
       description: body.description?.trim() || null,
-      direction: body.direction?.trim() || null,
       core_products: body.core_products?.trim() || null,
       core_advantages: body.core_advantages?.trim() || null,
       rating_basis: body.rating_basis?.trim() || null,

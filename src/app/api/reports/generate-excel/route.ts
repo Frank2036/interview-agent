@@ -115,14 +115,13 @@ export async function POST(request: Request) {
     } else if (report_type === 'vendor_capability') {
       const { data: vendors } = await supabase
         .from('vendors')
-        .select('id, company_name, ratings, tags, direction, field, core_products, core_advantages')
+        .select('id, company_name, ratings, tags, field, core_products, core_advantages')
         .order('company_name');
 
       entities = (vendors || []).map((v: Record<string, unknown>) => ({
         name: v.company_name as string,
         ratings: (v.ratings as Record<string, number>) || {},
         info: {
-          '方向': (v.direction as string) || '',
           '擅长领域': (v.field as string) || '',
           '核心产品': (v.core_products as string) || '',
           '核心优势': (v.core_advantages as string) || '',

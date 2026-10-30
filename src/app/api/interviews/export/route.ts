@@ -152,7 +152,6 @@ export async function GET(request: NextRequest) {
         for (const vendor of vendorList) {
           sections.push(`### ${vendor.company_name}`);
           const meta: string[] = [];
-          if (vendor.direction) meta.push(`方向：${vendor.direction}`);
           if (vendor.field) meta.push(`领域：${vendor.field}`);
           if (vendor.qualification) meta.push(`资质：${vendor.qualification}`);
           if (vendor.contact_person) meta.push(`联系人：${vendor.contact_person}`);

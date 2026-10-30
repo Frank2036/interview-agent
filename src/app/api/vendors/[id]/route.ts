@@ -44,7 +44,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
     if (body.cases !== undefined) updateData.cases = body.cases?.trim() || null;
     if (body.description !== undefined) updateData.description = body.description?.trim() || null;
-    if (body.direction !== undefined) updateData.direction = body.direction?.trim() || null;
     if (body.core_products !== undefined) updateData.core_products = body.core_products?.trim() || null;
     if (body.core_advantages !== undefined) updateData.core_advantages = body.core_advantages?.trim() || null;
     if (body.rating_basis !== undefined) updateData.rating_basis = body.rating_basis?.trim() || null;
