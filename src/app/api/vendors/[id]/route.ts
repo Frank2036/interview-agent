@@ -3,6 +3,7 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { requireAuth, requireAdminRole } from '@/lib/auth';
 import { accessibleLevels } from '@/lib/security';
 import { auditLog, getClientIp } from '@/lib/audit';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 import type { UserRole } from '@/lib/auth';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -59,6 +60,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     console.info(`[Vendors] PUT成功 id=${id} | company: ${data?.company_name}`);
     auditLog({ action: 'update', resource: 'vendors', resource_id: id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
+    clearCache(CACHE_KEYS.DASHBOARD);
+    clearCache(`${CACHE_KEYS.DASHBOARD}:lite`);
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('[Vendors] PUT异常:', error);
@@ -75,6 +78,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const { error } = await client.from('vendors').delete().eq('id', id);
     if (error) throw new Error(`删除失败: ${error.message}`);
     auditLog({ action: 'delete', resource: 'vendors', resource_id: id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
+    clearCache(CACHE_KEYS.DASHBOARD);
+    clearCache(`${CACHE_KEYS.DASHBOARD}:lite`);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('删除供应商失败:', error);

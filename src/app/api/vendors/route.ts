@@ -3,6 +3,7 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { requireAuth, requireAdminRole } from '@/lib/auth';
 import { accessibleLevels } from '@/lib/security';
 import { auditLog, getClientIp } from '@/lib/audit';
+import { clearCache, CACHE_KEYS } from '@/lib/cache';
 import type { UserRole } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
@@ -68,6 +69,8 @@ export async function POST(request: NextRequest) {
     if (error) throw new Error(`创建失败: ${error.message}`);
 
     auditLog({ action: 'create', resource: 'vendors', resource_id: data?.id, username: adminCheck.username, role: adminCheck.role, ip: getClientIp(request) });
+    clearCache(CACHE_KEYS.DASHBOARD);
+    clearCache(`${CACHE_KEYS.DASHBOARD}:lite`);
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('创建供应商失败:', error);
