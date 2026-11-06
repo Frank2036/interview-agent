@@ -1,12 +1,14 @@
 # 天智院技术管理门户
 
-**版本**: 1.12.3 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
+**版本**: 1.12.4 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
 
 ## 项目概述
 
 天智院技术管理门户——基于公司技术能力图谱（37项能力评估体系），提供技术能力全景可视化、员工能力评估与缺口分析、知识库管理、调研访谈等核心功能。系统包含3大类8子类共37道能力评估问题，支持录音、AI生成访谈纪要和能力打分表。
 
 从 v1.2 起定位从调研工具升级为技术管理门户，首页突出技术服务旭日图（三列布局），能力清单页支持单大类旭日图切换和按能力/按人员双维度评分查询。
+
+> v1.12.4 新增 experts API（GET/POST 列表路由），补充技术专家库名单 13 位专家（来源：附件1-技术专家库名单.xlsx）；dev 库已通过 API 全量插入，prod 补齐 SQL 见 scripts/fix-prod-experts.sql。详见 docs/changelog.md。
 
 > v1.12.3 修复 v1.12.1 双库供应商数据不一致：seed 脚本第三段仅 UPDATE 已存在历史供应商、不 INSERT 缺失行，导致 dev 缺 4 家、prod 缺泛微。dev 库已补齐东华软件/天津航天信息/新智惠想/北京和利时（ratings UUID 按 dev 映射）；prod 泛微补齐 SQL 见 scripts/fix-prod-fanwei.sql。详见 docs/changelog.md。
 

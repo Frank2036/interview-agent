@@ -26,6 +26,16 @@
 | `/api/vendors/[id]` | PUT | 技术图谱 | 更新供应商（admin） | docs/module-portal.md |
 | `/api/vendors/[id]` | DELETE | 技术图谱 | 删除供应商（admin） | docs/module-portal.md |
 
+## 专家
+
+| 端点 | 方法 | 模块 | 描述 | 详情文档 |
+|------|------|------|------|----------|
+| `/api/experts` | GET | 技术图谱 | 专家列表（按密级过滤） | docs/module-portal.md |
+| `/api/experts` | POST | 技术图谱 | 新增专家（admin，含 ratings/tags/description） | docs/module-portal.md |
+| `/api/experts/[id]` | GET | 技术图谱 | 获取单个专家详情 | docs/module-portal.md |
+| `/api/experts/[id]` | PUT | 技术图谱 | 更新专家（admin） | docs/module-portal.md |
+| `/api/experts/[id]` | DELETE | 技术图谱 | 删除专家（admin） | docs/module-portal.md |
+
 ## 访谈记录
 
 | 端点 | 方法 | 模块 | 描述 | 详情文档 |

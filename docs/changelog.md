@@ -2,6 +2,7 @@
 
 | 版本 | 日期 | 变更内容 |
 |------|------|----------|
+| v1.12.4 | 2026-11-06 | 新增 experts API（GET/POST 列表路由，src/app/api/experts/route.ts），此前专家仅能通过 PUT /api/experts/[id] 编辑、无法新建。补充技术专家库名单 13 位专家（来源：附件1-技术专家库名单.xlsx），评分映射到战略规划咨询(4067ac44)/AI应用场景(cbc7a03b)/项目全过程咨询(90580c06)/数据治理咨询(a913b46d)4个能力项；dev 库已通过 API 全量插入；prod 库 3 位已有专家（白雪洁/陆峰/张贵）补齐详情（UPDATE 保留 ratings），10 位新增 SQL 见 scripts/fix-prod-experts.sql（幂等）；无评级信息的 6 位专家未处理 |
 | v1.12.3 | 2026-11-05 | 修复 v1.12.1 双库供应商数据不一致：seed 脚本第三段"历史供应商保留"仅 UPDATE 已存在行、不 INSERT 缺失行，导致 dev/prod 供应商集合不一致。dev 库补齐东华软件/天津航天信息/新智惠想/北京和利时 4 家历史供应商（ratings UUID 按 dev 环境映射：计算与存储设施 160ac22e→4d2bf5d6、安全与治理 9b906b0e→668817df，其余 UUID 两库一致）；prod 库泛微补齐 SQL 见 scripts/fix-prod-fanwei.sql（协同办公 UUID ed89b2d6 两库一致，无需映射），补齐后 dev/prod 均为 15 家供应商。另：v1.12.1 changelog"dev/prod 双库同步"声明修正——实际仅补齐已有供应商字段，未同步缺失行 |
 | v1.12.2 | 2026-10-30 | 修复供应商评分更新后首页旭日图不刷新：vendors 的 POST/PUT/DELETE 路由在写入后增加 clearCache(CACHE_KEYS.DASHBOARD) 与 clearCache(DASHBOARD:lite)，此前 dashboard 10 分钟内存缓存导致更新需等待过期才可见。知识库新增《千问办公部门应用场景地图》文章（wiki/工作方法，关联"AI应用场景"能力项 cbc7a03b-4b59-4350-822a-1785c9dd281f），按 8 大部门职能 + 全员通用组织 AI 场景，含场景类型说明、8 家标杆客户索引、落地路径三步走与场景筛选原则；来源为《千问办公产品能力及实操培训分享》(2026-10-30)，dev/prod 双库同步 |
 | v1.12.1 | 2026-10-30 | 供应商 Tab 优化：移除"方向"字段（与标签重复），清单视图改为4列表格（供应商/核心产品/核心优势/技术图谱补位），档案视图左侧仅显示供应商名称；补充历史供应商缺失信息（泛微/数据易/东华软件/和利时/天津航天信息/新智惠想），core_products/core_advantages/rating_basis/tags 全部补齐，dev/prod 双库同步；导出与报告路由同步移除 direction 引用 |
