@@ -244,12 +244,12 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                       cursor: 'pointer', borderBottom: '1px solid rgba(148,163,184,0.08)',
                       background: selectedVendor?.id === v.id ? 'rgba(102,126,234,0.08)' : 'transparent',
                     }}>
-                      <td style={{ padding: '9px 12px', verticalAlign: 'top', minWidth: 180 }}>
+                      <td style={{ padding: '9px 12px', verticalAlign: 'top', minWidth: 240 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <div style={{ color: '#e2e8f0', fontWeight: 600 }}>{v.company_name}</div>
+                          <div style={{ color: '#e2e8f0', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.company_name}</div>
                           <button onClick={e => { e.stopPropagation(); openEditForm(v); }} style={{
                             padding: '1px 6px', borderRadius: 3, border: '1px solid rgba(148,163,184,0.2)',
-                            background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: 10,
+                            background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: 10, flexShrink: 0,
                           }}>编辑</button>
                         </div>
                         {v.field && <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>{v.field}</div>}
