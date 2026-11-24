@@ -245,7 +245,13 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                       background: selectedVendor?.id === v.id ? 'rgba(102,126,234,0.08)' : 'transparent',
                     }}>
                       <td style={{ padding: '9px 12px', verticalAlign: 'top', minWidth: 180 }}>
-                        <div style={{ color: '#e2e8f0', fontWeight: 600 }}>{v.company_name}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <div style={{ color: '#e2e8f0', fontWeight: 600 }}>{v.company_name}</div>
+                          <button onClick={e => { e.stopPropagation(); openEditForm(v); }} style={{
+                            padding: '1px 6px', borderRadius: 3, border: '1px solid rgba(148,163,184,0.2)',
+                            background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: 10,
+                          }}>编辑</button>
+                        </div>
                         {v.field && <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>{v.field}</div>}
                       </td>
                       <td style={{ padding: '9px 12px', verticalAlign: 'top', minWidth: 200, color: '#cbd5e1', lineHeight: 1.6 }}>
@@ -583,6 +589,149 @@ export function VendorTab({ categories }: { categories: Category[] }) {
           )}
         </div>
       </div>
+      )}
+
+      {/* === 清单视图下的新增/编辑表单覆盖层 === */}
+      {viewMode === 'list' && showForm && (
+        <div onClick={() => setShowForm(false)} style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          background: 'rgba(0,0,0,0.5)', zIndex: 1000,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}>
+          <div onClick={e => e.stopPropagation()} style={{
+            width: '680px', maxHeight: '85vh', overflow: 'auto', borderRadius: 12, padding: 20,
+            background: 'rgba(30,41,59,0.98)', border: '1px solid rgba(148,163,184,0.2)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#f1f5f9' }}>
+                {editingVendor ? '编辑供应商' : '新增供应商'}
+              </div>
+              <button onClick={() => setShowForm(false)} style={{
+                background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: 18,
+              }}>×</button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+              {[
+                { key: 'company_name', label: '公司名称 *', required: true },
+                { key: 'qualification', label: '资质等级' },
+                { key: 'field', label: '擅长领域' },
+                { key: 'contact_person', label: '联系人' },
+                { key: 'contact_phone', label: '联系电话' },
+                { key: 'contact_email', label: '联系邮箱' },
+              ].map(f => (
+                <div key={f.key}>
+                  <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>{f.label}</label>
+                  <input value={(form as Record<string, string>)[f.key]} onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
+                    style={{
+                      width: '100%', padding: '5px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
+                      background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none',
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: '1px solid rgba(148,163,184,0.12)', background: 'rgba(15,23,42,0.35)' }}>
+              <div style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>供应商能力梳理信息</div>
+              {[
+                { key: 'core_products', label: '核心产品', rows: 2, placeholder: '如：苍穹平台、星瀚/星空ERP、苍穹AI平台' },
+                { key: 'core_advantages', label: '核心优势', rows: 2, placeholder: '如：企业经营与财务资深，AI+ERP' },
+                { key: 'rating_basis', label: '评分依据', rows: 2, placeholder: '市场地位定档依据（5/4/3 分档的公开资料来源与结论）' },
+              ].map(f => (
+                <div key={f.key} style={{ marginBottom: 8 }}>
+                  <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>{f.label}</label>
+                  <textarea
+                    value={(form as Record<string, string>)[f.key]}
+                    placeholder={f.placeholder}
+                    onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
+                    rows={f.rows}
+                    style={{
+                      width: '100%', padding: '5px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
+                      background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none', resize: 'vertical',
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>代表案例</label>
+              <textarea value={form.cases} onChange={e => setForm(prev => ({ ...prev, cases: e.target.value }))}
+                rows={2} style={{
+                  width: '100%', padding: '5px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
+                  background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none', resize: 'vertical',
+                }}
+              />
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>标签</label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 4 }}>
+                {tags.map(t => (
+                  <span key={t} style={{ fontSize: 10, padding: '1px 6px', borderRadius: 3, background: 'rgba(251,191,36,0.1)', color: '#fbbf24', cursor: 'pointer' }}
+                    onClick={() => setTags(tags.filter(x => x !== t))}>{t} ×</span>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <input value={tagInput} onChange={e => setTagInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addTag())}
+                  placeholder="输入标签后回车" style={{
+                    flex: 1, padding: '4px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
+                    background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 11, outline: 'none',
+                  }}
+                />
+              </div>
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 4, display: 'block' }}>擅长能力（点击切换评分，点击到6取消）</label>
+              <div style={{ maxHeight: 180, overflow: 'auto' }}>
+                {categories.map(cat => (
+                  <div key={cat.majorCategory} style={{ marginBottom: 6 }}>
+                    <div style={{ fontSize: 10, fontWeight: 600, color: '#94a3b8', marginBottom: 2 }}>{cat.majorCategory} · {cat.name}</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+                      {cat.items.map(item => {
+                        const rating = selectedRatings[item.id];
+                        const selected = rating !== undefined && rating !== null;
+                        return (
+                          <span key={item.id} onClick={() => toggleRating(item.id)} style={{
+                            fontSize: 10, padding: '2px 6px', borderRadius: 3, cursor: 'pointer',
+                            background: selected ? getScoreColor(rating, 0.2) : 'rgba(148,163,184,0.06)',
+                            color: selected ? getScoreColor(rating) : '#64748b',
+                            border: selected ? `1px solid ${getScoreColor(rating, 0.3)}` : '1px solid transparent',
+                          }}>
+                            {item.title}{selected ? ` ${rating}` : ''}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>密级</label>
+              <div style={{ display: 'flex', gap: 4 }}>
+                {(['public', 'internal', 'confidential'] as const).map(level => (
+                  <button key={level} onClick={() => setForm(prev => ({ ...prev, security_level: level }))} style={{
+                    padding: '3px 10px', borderRadius: 4, border: 'none', cursor: 'pointer', fontSize: 11,
+                    background: form.security_level === level ? 'rgba(102,126,234,0.2)' : 'rgba(148,163,184,0.06)',
+                    color: form.security_level === level ? '#a5b4fc' : '#64748b',
+                  }}>
+                    {{ public: '🌐 公开', internal: '🔒 内部', confidential: '🔐 保密' }[level]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button onClick={() => setShowForm(false)} style={{
+                padding: '6px 14px', borderRadius: 6, border: '1px solid rgba(148,163,184,0.2)',
+                background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: 12,
+              }}>取消</button>
+              <button onClick={handleSave} disabled={saving || !form.company_name.trim()} style={{
+                padding: '6px 14px', borderRadius: 6, border: 'none', cursor: saving ? 'wait' : 'pointer',
+                background: 'linear-gradient(135deg,#667eea,#764ba2)', color: '#fff', fontSize: 12, fontWeight: 600,
+                opacity: saving || !form.company_name.trim() ? 0.5 : 1,
+              }}>{saving ? '保存中...' : '保存'}</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
