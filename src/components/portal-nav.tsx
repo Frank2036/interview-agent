@@ -273,8 +273,8 @@ export function PortalNav() {
     <nav style={{
       display: 'flex',
       alignItems: 'center',
-      height: '56px',
-      padding: '0 24px',
+      height: '48px',
+      padding: '0 20px',
       background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
       boxShadow: '0 2px 8px rgba(102, 126, 234, 0.3)',
       position: 'sticky',
@@ -285,15 +285,15 @@ export function PortalNav() {
       <div style={{
         display: 'flex',
         alignItems: 'center',
-        gap: '10px',
-        marginRight: '40px',
+        gap: '8px',
+        marginRight: '28px',
         cursor: 'default',
       }}>
         <span style={{
-          fontSize: '22px',
+          fontSize: '18px',
           fontWeight: 800,
           color: '#fff',
-          letterSpacing: '1px',
+          letterSpacing: '0.5px',
         }}>
           天智院技术管理门户
         </span>
@@ -303,11 +303,11 @@ export function PortalNav() {
       <div style={{
         display: 'flex',
         alignItems: 'center',
-        gap: '4px',
+        gap: '2px',
       }}>
         <span style={{
-          fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.55)',
-          marginRight: 6, paddingLeft: 8,
+          fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.55)',
+          marginRight: 4, paddingLeft: 6,
           borderLeft: '2px solid rgba(167,139,250,0.6)',
           letterSpacing: '0.5px',
         }}>核心功能</span>
@@ -321,10 +321,10 @@ export function PortalNav() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '8px 18px',
-                borderRadius: '8px',
-                fontSize: '14px',
+                gap: '5px',
+                padding: '6px 12px',
+                borderRadius: '7px',
+                fontSize: '13px',
                 fontWeight: active ? 600 : 400,
                 color: active ? '#fff' : 'rgba(255,255,255,0.75)',
                 background: active ? 'rgba(255,255,255,0.2)' : 'transparent',
@@ -345,7 +345,7 @@ export function PortalNav() {
                 }
               }}
             >
-              <span style={{ fontSize: '16px' }}>{item.icon}</span>
+              <span style={{ fontSize: '14px' }}>{item.icon}</span>
               {item.label}
             </Link>
           );
@@ -353,8 +353,8 @@ export function PortalNav() {
       </div>
 
       {/* 分隔区域 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 6px' }}>
-        <div style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.15)' }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 4px' }}>
+        <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.15)' }} />
       </div>
 
       {/* 常用工具区 */}
@@ -364,8 +364,8 @@ export function PortalNav() {
         gap: '2px',
       }}>
         <span style={{
-          fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.45)',
-          marginRight: 6, paddingLeft: 8,
+          fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.45)',
+          marginRight: 4, paddingLeft: 6,
           borderLeft: '2px solid rgba(148,163,184,0.4)',
           letterSpacing: '0.5px',
         }}>常用工具</span>
@@ -380,17 +380,17 @@ export function PortalNav() {
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '6px',
-                  padding: '8px 18px',
-                  borderRadius: '8px',
-                  fontSize: '14px',
+                  gap: '5px',
+                  padding: '6px 12px',
+                  borderRadius: '7px',
+                  fontSize: '13px',
                   color: 'rgba(255,255,255,0.35)',
                   cursor: 'default',
                   textDecoration: 'none',
                   border: '1px solid transparent',
                 }}
               >
-                <span style={{ fontSize: '16px' }}>{item.icon}</span>
+                <span style={{ fontSize: '14px' }}>{item.icon}</span>
                 {item.label}
               </span>
             );
@@ -403,10 +403,10 @@ export function PortalNav() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '8px 18px',
-                borderRadius: '8px',
-                fontSize: '14px',
+                gap: '5px',
+                padding: '6px 12px',
+                borderRadius: '7px',
+                fontSize: '13px',
                 fontWeight: active ? 600 : 400,
                 color: active ? '#fff' : 'rgba(255,255,255,0.75)',
                 background: active ? 'rgba(255,255,255,0.2)' : 'transparent',
@@ -427,7 +427,7 @@ export function PortalNav() {
                 }
               }}
             >
-              <span style={{ fontSize: '16px' }}>{item.icon}</span>
+              <span style={{ fontSize: '14px' }}>{item.icon}</span>
               {item.label}
             </Link>
           );
@@ -435,7 +435,7 @@ export function PortalNav() {
       </div>
 
       {/* 右侧：管理 + 登出 + 版本号 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         {authenticated && (
           <>
             {/* 管理菜单 - 仅管理员可见 */}
@@ -444,12 +444,12 @@ export function PortalNav() {
               <button
                 onClick={() => { setAdminOpen(!adminOpen); setBackfillResult(null); }}
                 style={{
-                  padding: '6px 14px',
+                  padding: '5px 12px',
                   borderRadius: 6,
                   border: '1px solid rgba(255,255,255,0.3)',
                   background: adminOpen ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.1)',
                   color: 'rgba(255,255,255,0.8)',
-                  fontSize: 12,
+                  fontSize: 11,
                   cursor: 'pointer',
                   transition: 'all 0.2s',
                 }}
@@ -751,12 +751,12 @@ export function PortalNav() {
             <button
               onClick={() => setChangePasswordOpen(true)}
               style={{
-                padding: '6px 14px',
+                padding: '5px 12px',
                 borderRadius: 6,
                 border: '1px solid rgba(255,255,255,0.3)',
                 background: 'rgba(255,255,255,0.1)',
                 color: 'rgba(255,255,255,0.8)',
-                fontSize: 12,
+                fontSize: 11,
                 cursor: 'pointer',
                 transition: 'all 0.2s',
               }}
@@ -774,12 +774,12 @@ export function PortalNav() {
             <button
               onClick={logout}
               style={{
-                padding: '6px 14px',
+                padding: '5px 12px',
                 borderRadius: 6,
                 border: '1px solid rgba(255,255,255,0.3)',
                 background: 'rgba(255,255,255,0.1)',
                 color: 'rgba(255,255,255,0.8)',
-                fontSize: 12,
+                fontSize: 11,
                 cursor: 'pointer',
                 transition: 'all 0.2s',
               }}
@@ -796,7 +796,7 @@ export function PortalNav() {
             </button>
           </>
         )}
-        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.12.4</span>
+        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px' }}>v1.13.0</span>
       </div>
       <UserManageModal open={userManageOpen} onClose={() => setUserManageOpen(false)} />
       <ChangePasswordModal open={changePasswordOpen} onClose={() => setChangePasswordOpen(false)} />

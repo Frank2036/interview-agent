@@ -134,25 +134,25 @@ function getLargeSunburstOption(chart: SunburstChart, dataSources: { employee: b
     series: {
       type: 'sunburst',
       data: seriesData,
-      // 外半径90% → 不溢出容器
-      radius: ['2%', '90%'],
+      // 外半径150% → 直径=1.5×正方形边长
+      radius: ['2%', '150%'],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '2%', r: hasTwoLevels ? '90%' : '36%',
+          r0: '2%', r: hasTwoLevels ? '150%' : '36%',
           label: { fontSize: 11, color: '#fff', fontWeight: 600 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '36%', r: '65%',
+          r0: '36%', r: '72%',
           label: { fontSize: 10, color: '#e2e8f0', fontWeight: 500 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
-          r0: '65%', r: '90%',
+          r0: '72%', r: '150%',
           label: { show: false },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },
@@ -322,7 +322,7 @@ export default function DashboardPage() {
 
   return (
     <div style={{
-      minHeight: 'calc(100vh - 56px)',
+      minHeight: 'calc(100vh - 48px)',
       background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
       color: '#e2e8f0',
       padding: '12px 16px',

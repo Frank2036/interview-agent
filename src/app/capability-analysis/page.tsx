@@ -93,9 +93,9 @@ function getSingleMajorSunburstOption(chart: SunburstChart, dataSources: { emplo
   const theme = MAJOR_THEMES[chart.name];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
   // 统一用80%半径，避免溢出容器
-  const maxR = '80%';
-  const midR = chart.name === '技术服务' ? '28%' : '27%';
-  const innerR = chart.name === '技术服务' ? '58%' : '52%';
+  const maxR = chart.name === '技术服务' ? '130%' : '80%';
+  const midR = chart.name === '技术服务' ? '40%' : '28%';
+  const innerR = chart.name === '技术服务' ? '70%' : '58%';
 
   const data = hasTwoLevels
     ? chart.children.map(item => ({
