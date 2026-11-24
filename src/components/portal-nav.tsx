@@ -37,6 +37,8 @@ export function PortalNav() {
   const [removingCirculation, setRemovingCirculation] = useState(false);
   const [removeCirculationResult, setRemoveCirculationResult] = useState('');
   const [userManageOpen, setUserManageOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [auditLogOpen, setAuditLogOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showExportOptions, setShowExportOptions] = useState(false);
   const [exportOptions, setExportOptions] = useState({ summary: true, scoreTable: true, scoringStandard: true, vendor: true, expert: true });
@@ -603,6 +605,24 @@ export function PortalNav() {
                   </div>
 
                   <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
+                  <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>审计日志</div>
+                  <button
+                    onClick={() => { setAdminOpen(false); setAuditLogOpen(true); }}
+                    style={{
+                      width: '100%', padding: '8px 12px', borderRadius: 6,
+                      border: '1px solid rgba(148,163,184,0.2)',
+                      background: 'rgba(99,102,241,0.15)',
+                      color: '#a5b4fc', fontSize: 12, cursor: 'pointer',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    查看审计日志
+                  </button>
+                  <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
+                    查看数据变更操作记录
+                  </div>
+
+                  <div style={{ borderTop: '1px solid rgba(148,163,184,0.15)', margin: '10px 0 8px' }} />
                   <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>数据导出</div>
                   {!showExportOptions ? (
                     <button
@@ -727,6 +747,30 @@ export function PortalNav() {
               )}
             </div>
             )}
+
+            <button
+              onClick={() => setChangePasswordOpen(true)}
+              style={{
+                padding: '6px 14px',
+                borderRadius: 6,
+                border: '1px solid rgba(255,255,255,0.3)',
+                background: 'rgba(255,255,255,0.1)',
+                color: 'rgba(255,255,255,0.8)',
+                fontSize: 12,
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+              }}
+              onMouseEnter={e => {
+                e.currentTarget.style.background = 'rgba(255,255,255,0.2)';
+                e.currentTarget.style.color = '#fff';
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
+                e.currentTarget.style.color = 'rgba(255,255,255,0.8)';
+              }}
+            >
+              修改密码
+            </button>
             <button
               onClick={logout}
               style={{
@@ -752,9 +796,143 @@ export function PortalNav() {
             </button>
           </>
         )}
-        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.11.0</span>
+        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>v1.12.4</span>
       </div>
       <UserManageModal open={userManageOpen} onClose={() => setUserManageOpen(false)} />
+      <ChangePasswordModal open={changePasswordOpen} onClose={() => setChangePasswordOpen(false)} />
+      <AuditLogModal open={auditLogOpen} onClose={() => setAuditLogOpen(false)} />
     </nav>
+  );
+}
+
+// === 修改密码弹窗 ===
+function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  if (!open) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage(null);
+    if (newPassword.length < 6) { setMessage({ type: 'error', text: '新密码至少6位' }); return; }
+    if (newPassword !== confirmPassword) { setMessage({ type: 'error', text: '两次输入的新密码不一致' }); return; }
+    setLoading(true);
+    try {
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ oldPassword, newPassword }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMessage({ type: 'success', text: '密码修改成功' });
+        setOldPassword(''); setNewPassword(''); setConfirmPassword('');
+        setTimeout(() => { onClose(); setMessage(null); }, 1500);
+      } else {
+        setMessage({ type: 'error', text: data.error || '修改失败' });
+      }
+    } catch (err) {
+      setMessage({ type: 'error', text: `请求失败: ${(err as Error).message}` });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: '#1e293b', borderRadius: 12, padding: 28, width: 400, border: '1px solid rgba(148,163,184,0.2)' }}>
+        <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f1f5f9', margin: '0 0 20px' }}>修改密码</h2>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <input type="password" placeholder="当前密码" value={oldPassword} onChange={e => setOldPassword(e.target.value)} required style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid rgba(148,163,184,0.2)', background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 14, outline: 'none' }} />
+          <input type="password" placeholder="新密码（至少6位）" value={newPassword} onChange={e => setNewPassword(e.target.value)} required style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid rgba(148,163,184,0.2)', background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 14, outline: 'none' }} />
+          <input type="password" placeholder="确认新密码" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid rgba(148,163,184,0.2)', background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 14, outline: 'none' }} />
+          {message && <div style={{ fontSize: 13, padding: '8px 12px', borderRadius: 6, background: message.type === 'success' ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)', color: message.type === 'success' ? '#4ade80' : '#f87171' }}>{message.text}</div>}
+          <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+            <button type="submit" disabled={loading} style={{ flex: 1, padding: '10px', borderRadius: 8, border: 'none', background: loading ? 'rgba(102,126,234,0.3)' : 'linear-gradient(135deg,#667eea,#764ba2)', color: '#fff', fontSize: 14, fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer' }}>{loading ? '提交中...' : '确认修改'}</button>
+            <button type="button" onClick={onClose} style={{ padding: '10px 20px', borderRadius: 8, border: '1px solid rgba(148,163,184,0.2)', background: 'transparent', color: '#94a3b8', fontSize: 14, cursor: 'pointer' }}>取消</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// === 审计日志弹窗 ===
+function AuditLogModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [logs, setLogs] = useState<Array<{ id: string; user: string; resource: string; action: string; detail: Record<string, unknown> | null; ip: string | null; created_at: string }>>([]);
+  const [loading, setLoading] = useState(false);
+  const [resourceFilter, setResourceFilter] = useState('');
+
+  const loadLogs = useCallback(async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem(AUTH_TOKEN_KEY);
+      const params = resourceFilter ? `?resource=${resourceFilter}` : '';
+      const res = await fetch(`/api/admin/audit-logs${params}`, { headers: { 'Authorization': `Bearer ${token}` } });
+      const data = await res.json();
+      if (data.success) setLogs(data.data || []);
+    } catch { /* ignore */ } finally {
+      setLoading(false);
+    }
+  }, [resourceFilter]);
+
+  useEffect(() => {
+    if (open) loadLogs();
+  }, [open, loadLogs]);
+
+  if (!open) return null;
+
+  const resourceTypes = ['', 'vendor', 'expert', 'interview', 'knowledge_doc', 'user', 'question', 'capability_description', 'generated_report', 'auth'];
+
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: '#1e293b', borderRadius: 12, padding: 24, width: 700, maxWidth: '90vw', maxHeight: '80vh', display: 'flex', flexDirection: 'column', border: '1px solid rgba(148,163,184,0.2)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f1f5f9', margin: 0 }}>审计日志</h2>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <select value={resourceFilter} onChange={e => setResourceFilter(e.target.value)} style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(148,163,184,0.2)', background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none' }}>
+              {resourceTypes.map(r => <option key={r} value={r}>{r || '全部类型'}</option>)}
+            </select>
+            <button onClick={loadLogs} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid rgba(148,163,184,0.2)', background: 'rgba(102,126,234,0.15)', color: '#c7d2fe', fontSize: 12, cursor: 'pointer' }}>刷新</button>
+            <button onClick={onClose} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid rgba(148,163,184,0.2)', background: 'transparent', color: '#94a3b8', fontSize: 12, cursor: 'pointer' }}>关闭</button>
+          </div>
+        </div>
+        <div style={{ overflow: 'auto', flex: 1 }}>
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>加载中...</div>
+          ) : logs.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>暂无日志</div>
+          ) : (
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <thead>
+                <tr style={{ borderBottom: '2px solid rgba(148,163,184,0.15)' }}>
+                  <th style={{ padding: '8px 6px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>时间</th>
+                  <th style={{ padding: '8px 6px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>用户</th>
+                  <th style={{ padding: '8px 6px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>资源</th>
+                  <th style={{ padding: '8px 6px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>操作</th>
+                  <th style={{ padding: '8px 6px', textAlign: 'left', color: '#64748b', fontWeight: 600 }}>详情</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.map(log => (
+                  <tr key={log.id} style={{ borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                    <td style={{ padding: '6px', color: '#64748b', whiteSpace: 'nowrap' }}>{new Date(log.created_at).toLocaleString('zh-CN')}</td>
+                    <td style={{ padding: '6px', color: '#e2e8f0' }}>{log.user}</td>
+                    <td style={{ padding: '6px', color: '#a5b4fc' }}>{log.resource}</td>
+                    <td style={{ padding: '6px', color: '#94a3b8' }}>{log.action}</td>
+                    <td style={{ padding: '6px', color: '#64748b', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>{log.detail ? JSON.stringify(log.detail) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

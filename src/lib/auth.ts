@@ -1,7 +1,7 @@
 // 密码认证工具（支持管理员和只读两种角色，含用户名登记）
 // 使用 Web Crypto API（兼容 Edge Runtime 和 Node.js）
 
-export type UserRole = 'admin' | 'viewer';
+export type UserRole = 'admin' | 'viewer' | 'manager';
 
 export interface AuthInfo {
   username: string;
@@ -77,7 +77,7 @@ export async function verifyAuthToken(token: string): Promise<AuthInfo | null> {
     const encodedUsername = rest.substring(0, lastDotInRest);
     const roleStr = rest.substring(lastDotInRest + 1);
 
-    if (!encodedUsername || (roleStr !== 'admin' && roleStr !== 'viewer')) return null;
+    if (!encodedUsername || (roleStr !== 'admin' && roleStr !== 'viewer' && roleStr !== 'manager')) return null;
     const role = roleStr as UserRole;
     const username = decodeURIComponent(encodedUsername);
 
@@ -123,8 +123,44 @@ export function verifyPassword(password: string): UserRole | null {
   return null;
 }
 
+// === 个人密码体系（SHA-256 + salt）===
+
 /**
- * 从请求中提取并验证用户信息
+ * 对个人密码进行哈希（salt:hash 格式）
+ */
+export async function hashPersonalPassword(password: string): Promise<string> {
+  const saltBytes = new Uint8Array(16);
+  crypto.getRandomValues(saltBytes);
+  const salt = Array.from(saltBytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  const hash = await sha256Hex(salt + password);
+  return `${salt}:${hash}`;
+}
+
+/**
+ * 验证个人密码
+ */
+export async function verifyPersonalPassword(password: string, storedHash: string): Promise<boolean> {
+  const colonIndex = storedHash.indexOf(':');
+  if (colonIndex === -1) return false;
+  const salt = storedHash.substring(0, colonIndex);
+  const expectedHash = storedHash.substring(colonIndex + 1);
+  const actualHash = await sha256Hex(salt + password);
+  if (actualHash.length !== expectedHash.length) return false;
+  let result = 0;
+  for (let i = 0; i < actualHash.length; i++) {
+    result |= actualHash.charCodeAt(i) ^ expectedHash.charCodeAt(i);
+  }
+  return result === 0;
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(input));
+  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * 从请求头解析当前用户信息（不报错，未授权返回 null）
  * @returns AuthInfo 或 null（未授权）
  */
 export async function getRequestUser(request: Request): Promise<AuthInfo | null> {
@@ -170,6 +206,35 @@ export async function requireAdminRole(request: Request): Promise<Response | Aut
   }
   if (auth.role !== 'admin') {
     return new Response(JSON.stringify({ error: '权限不足，需要管理员权限' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  return auth;
+}
+
+/**
+ * 验证请求是否具有管理员或部门管理者权限
+ * @returns AuthInfo 表示已授权，Response 表示权限不足（可直接返回）
+ */
+export async function requireManagerOrAdmin(request: Request): Promise<Response | AuthInfo> {
+  const authHeader = request.headers.get('Authorization');
+  if (!authHeader?.startsWith('Bearer ')) {
+    return new Response(JSON.stringify({ error: '未登录' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  const token = authHeader.substring(7);
+  const auth = await verifyAuthToken(token);
+  if (!auth) {
+    return new Response(JSON.stringify({ error: '认证无效或已过期' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  if (auth.role !== 'admin' && auth.role !== 'manager') {
+    return new Response(JSON.stringify({ error: '权限不足，需要管理员或部门管理者权限' }), {
       status: 403,
       headers: { 'Content-Type': 'application/json' },
     });

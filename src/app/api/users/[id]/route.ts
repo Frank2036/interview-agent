@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdminRole } from '@/lib/auth';
+import { requireAdminRole, verifyRequestRole } from '@/lib/auth';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { auditLog, getClientIp } from '@/lib/audit';
 
 /** 更新用户 */
 export async function PUT(
@@ -18,8 +19,8 @@ export async function PUT(
     const updates: Record<string, string> = {};
     if (display_name !== undefined) updates.display_name = display_name?.trim() || '';
     if (role !== undefined) {
-      if (role !== 'admin' && role !== 'viewer') {
-        return NextResponse.json({ error: '角色只能是 admin 或 viewer' }, { status: 400 });
+      if (role !== 'admin' && role !== 'viewer' && role !== 'manager') {
+        return NextResponse.json({ error: '角色只能是 admin、viewer 或 manager' }, { status: 400 });
       }
       updates.role = role;
     }
@@ -39,6 +40,17 @@ export async function PUT(
     if (error) {
       return NextResponse.json({ error: '更新用户失败' }, { status: 500 });
     }
+
+    const authResult = await verifyRequestRole(request);
+    auditLog({
+      action: 'update',
+      resource: 'user',
+      resource_id: id,
+      username: authResult?.username,
+      role: authResult?.role || 'admin',
+      ip: getClientIp(request),
+      detail: updates,
+    });
 
     return NextResponse.json({ success: true, data });
   } catch (err) {
@@ -67,6 +79,16 @@ export async function DELETE(
     if (error) {
       return NextResponse.json({ error: '删除用户失败' }, { status: 500 });
     }
+
+    const authResult = await verifyRequestRole(request);
+    auditLog({
+      action: 'delete',
+      resource: 'user',
+      resource_id: id,
+      username: authResult?.username,
+      role: authResult?.role || 'admin',
+      ip: getClientIp(request),
+    });
 
     return NextResponse.json({ success: true });
   } catch (err) {

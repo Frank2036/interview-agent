@@ -22,7 +22,15 @@ function getSubName(cat: string): string {
 export async function POST(request: Request) {
   const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void auth;
+
+  // manager 和 viewer 不能生成公司技术能力分析报告
+  if (auth.role === 'manager' || auth.role === 'viewer') {
+    return new Response(JSON.stringify({ error: '无权限生成此类型报告' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
   const encoder = new TextEncoder();
   let controllerClosed = false;
 

@@ -8,13 +8,17 @@ const EXCLUDED_CATEGORIES = ['工作背景与职责', '其他'];
 export async function POST(request: Request) {
   const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void auth;
 
   try {
     const { report_type } = await request.json();
 
     if (!['employee_capability', 'vendor_capability', 'expert_capability'].includes(report_type)) {
       return NextResponse.json({ success: false, error: '无效的报告类型' }, { status: 400 });
+    }
+
+    // manager 和 viewer 只能生成供应商/专家报告
+    if ((auth.role === 'manager' || auth.role === 'viewer') && !['vendor_capability', 'expert_capability'].includes(report_type)) {
+      return NextResponse.json({ success: false, error: '无权限生成此类型报告' }, { status: 403 });
     }
 
     const supabase = getSupabaseClient();

@@ -1,12 +1,14 @@
 # 天智院技术管理门户
 
-**版本**: 1.12.4 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
+**版本**: 1.13.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
 
 ## 项目概述
 
 天智院技术管理门户——基于公司技术能力图谱（37项能力评估体系），提供技术能力全景可视化、员工能力评估与缺口分析、知识库管理、调研访谈等核心功能。系统包含3大类8子类共37道能力评估问题，支持录音、AI生成访谈纪要和能力打分表。
 
 从 v1.2 起定位从调研工具升级为技术管理门户，首页突出技术服务旭日图（三列布局），能力清单页支持单大类旭日图切换和按能力/按人员双维度评分查询。
+
+> v1.13.0 多部门权限开放：新增 manager 角色和三级权限体系（admin/manager/viewer）；个人密码体系（SHA-256+salt，首次登录强制改密）；员工能力Tab重构为总览+明细展开模式（manager仅看总览，viewer限3分以上，admin全量）；供应商/专家对manager开放编辑权限；报告生成manager/viewer限供应商+专家两类；审计日志补全（users/questions/capability_descriptions/login/password_change）；自动备份（方案B，访问触发，至少保留1份）。详见 docs/changelog.md。
 
 > v1.12.4 新增 experts API（GET/POST 列表路由），补充技术专家库名单 13 位专家（来源：附件1-技术专家库名单.xlsx）；dev 库已通过 API 全量插入，prod 补齐 SQL 见 scripts/fix-prod-experts.sql。详见 docs/changelog.md。
 
@@ -111,15 +113,19 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts (ec
 - **关键词**: 性能、安全、UI规范、缓存、录音、文件上传、密级
 
 ### 角色与权限
-- **描述**: 双角色认证体系（admin/viewer），管理者可查看但不可编辑，所有写操作后端校验role
+- **描述**: 三级角色认证体系（admin/manager/viewer），个人密码+全局密码双模式，数据分级管控
 - **角色**:
-  - `admin`: 全部权限（调研、管理、数据维护）
-  - `viewer`: 只读查询（首页、能力清单、知识库只读、报告生成），不可访问调研管理和管理员功能
-- **认证**: 密码自动识别角色——匹配管理员密码→admin，匹配管理者密码→viewer
-- **环境变量**: `APP_PASSWORD`(管理员密码)、`VIEWER_PASSWORD`(管理者密码，默认Viewer2026)
-- **后端校验**: `requireAdminRole(request)` 用于 admin API 和写操作，viewer 返回 403
-- **文件**: lib/auth.ts, hooks/use-auth.tsx, api/auth/login/route.ts
-- **关键词**: 角色、权限、viewer、admin、403
+  - `admin`: 全部权限（调研、管理、数据维护、员工明细全量、全部报告类型）
+  - `manager`: 部门管理者——供应商/专家可编辑、员工能力仅看总览（3分以上）、报告限供应商+专家、不可访问调研管理和用户管理
+  - `viewer`: 只读——员工明细限3分以上、报告限供应商+专家、不可访问调研管理和管理员功能
+- **认证**: 个人密码优先（SHA-256+salt，users.password_hash），无个人密码时回退全局密码；首次登录强制改密（must_change_password）
+- **环境变量**: `APP_PASSWORD`(管理员全局密码)、`VIEWER_PASSWORD`(管理者全局密码，默认Viewer2026)
+- **后端校验**: `requireAdminRole(request)` 用于 admin API；`requireManagerOrAdmin(request)` 用于供应商/专家写操作
+- **数据过滤**: dashboard API 按 role 过滤 employees 数组——admin 全量，viewer/manager 仅 score>=3
+- **审计日志**: login/change-password/users/questions/capability_descriptions/reports 等写操作记录审计日志，admin 可在管理菜单查看
+- **自动备份**: 访问 dashboard 时异步触发，距上次备份>24h则执行，上传到 Storage system-backups bucket，至少保留1份
+- **文件**: lib/auth.ts, hooks/use-auth.tsx, api/auth/login/route.ts, api/auth/change-password/route.ts, api/admin/audit-logs/route.ts, api/admin/auto-backup/route.ts
+- **关键词**: 角色、权限、manager、viewer、admin、403、个人密码、强制改密、审计日志、自动备份
 
 ## 模块间依赖关系
 

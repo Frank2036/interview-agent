@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
-import { requireAdminRole } from '@/lib/auth';
+import { requireAdminRole, verifyRequestRole } from '@/lib/auth';
+import { auditLog, getClientIp } from '@/lib/audit';
 
 /** GET /api/capability-descriptions — 获取能力说明列表 */
 export async function GET(request: NextRequest) {
@@ -61,6 +62,17 @@ export async function POST(request: NextRequest) {
     if (error) throw new Error(`保存失败: ${error.message}`);
 
     clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
+
+    const authResult = await verifyRequestRole(request);
+    auditLog({
+      action: 'create',
+      resource: 'capability_description',
+      resource_id: data?.id,
+      username: authResult?.username,
+      role: authResult?.role || 'admin',
+      ip: getClientIp(request),
+      detail: { question_id: body.question_id },
+    });
 
     return NextResponse.json({ success: true, data });
   } catch (error) {

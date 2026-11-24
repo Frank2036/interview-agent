@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
-import { requireAuth, requireAdminRole } from '@/lib/auth';
+import { requireAuth, requireManagerOrAdmin } from '@/lib/auth';
 import { accessibleLevels } from '@/lib/security';
 import { auditLog, getClientIp } from '@/lib/audit';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const adminCheck = await requireAdminRole(request);
+  const adminCheck = await requireManagerOrAdmin(request);
   if (adminCheck instanceof Response) return adminCheck;
   try {
     const client = getSupabaseClient();

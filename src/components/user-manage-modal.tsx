@@ -21,7 +21,7 @@ export function UserManageModal({ open, onClose }: UserManageModalProps) {
   const [loading, setLoading] = useState(false);
   const [newUsername, setNewUsername] = useState('');
   const [newDisplayName, setNewDisplayName] = useState('');
-  const [newRole, setNewRole] = useState<'admin' | 'viewer'>('viewer');
+  const [newRole, setNewRole] = useState<'admin' | 'viewer' | 'manager'>('viewer');
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -146,13 +146,14 @@ export function UserManageModal({ open, onClose }: UserManageModalProps) {
           />
           <select
             value={newRole}
-            onChange={e => setNewRole(e.target.value as 'admin' | 'viewer')}
+            onChange={e => setNewRole(e.target.value as 'admin' | 'viewer' | 'manager')}
             style={{
               padding: '8px 12px', borderRadius: 6,
               border: '1px solid rgba(148,163,184,0.3)', background: '#0f172a', color: '#f1f5f9', fontSize: 13,
             }}
           >
             <option value="viewer">只读</option>
+            <option value="manager">部门管理者</option>
             <option value="admin">管理员</option>
           </select>
           <button

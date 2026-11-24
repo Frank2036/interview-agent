@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
-import { requireAuth, requireAdminRole } from '@/lib/auth';
+import { requireAuth, requireManagerOrAdmin } from '@/lib/auth';
 import { accessibleLevels } from '@/lib/security';
 import { auditLog, getClientIp } from '@/lib/audit';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const adminCheck = await requireAdminRole(request);
+  const adminCheck = await requireManagerOrAdmin(request);
   if (adminCheck instanceof Response) return adminCheck;
   try {
     const { id } = await params;
@@ -70,7 +70,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const adminCheck = await requireAdminRole(request);
+  const adminCheck = await requireManagerOrAdmin(request);
   if (adminCheck instanceof Response) return adminCheck;
   try {
     const { id } = await params;

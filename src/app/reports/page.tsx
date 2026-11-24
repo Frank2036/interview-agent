@@ -88,7 +88,7 @@ const REPORT_TYPES = [
 ];
 
 export default function ReportsPage() {
-  const { authenticated } = useAuth();
+  const { authenticated, role } = useAuth();
   const [reports, setReports] = useState<ReportRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState<string | null>(null);
@@ -540,7 +540,13 @@ export default function ReportsPage() {
 
       {/* 报告类型卡片 */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginBottom: 32 }}>
-        {REPORT_TYPES.map((rt) => {
+        {REPORT_TYPES.filter(rt => {
+          // manager 和 viewer 只能看到供应商和专家报告
+          if (role === 'manager' || role === 'viewer') {
+            return rt.type === 'vendor_capability' || rt.type === 'expert_capability';
+          }
+          return true;
+        }).map((rt) => {
           const isGen = generating === rt.type;
           const isR4 = rt.type === 'company_analysis';
           return (
@@ -580,7 +586,7 @@ export default function ReportsPage() {
       </div>
 
       {/* R4 分析报告在线展示 */}
-      {(generating === 'company_analysis' || analysisDone) && (
+      {(generating === 'company_analysis' || analysisDone) && role === 'admin' && (
         <div ref={reportRef} style={{
           background: '#fff', borderRadius: 12, padding: 24, marginBottom: 24,
           border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
@@ -711,7 +717,13 @@ export default function ReportsPage() {
               </tr>
             </thead>
             <tbody>
-              {reports.map((r) => {
+              {reports.filter(r => {
+                // manager 和 viewer 只能看到供应商和专家报告
+                if (role === 'manager' || role === 'viewer') {
+                  return r.report_type === 'vendor_capability' || r.report_type === 'expert_capability';
+                }
+                return true;
+              }).map((r) => {
                 const rt = typeMap[r.report_type];
                 return (
                   <tr key={r.id} style={{ borderBottom: '1px solid #F1F5F9' }}>

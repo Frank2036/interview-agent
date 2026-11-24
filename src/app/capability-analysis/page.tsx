@@ -169,8 +169,12 @@ export default function CapabilityAnalysisPage() {
 }
 
 function CapabilityAnalysisContent() {
-  const { authenticated, loading: authLoading } = useAuth();
+  const { authenticated, loading: authLoading, role } = useAuth();
   const [activeTab, setActiveTab] = useState<TabKey>('employee');
+  // 员工能力明细展开（仅 admin/viewer 可展开）
+  const [showDetail, setShowDetail] = useState(false);
+  // 是否可以查看明细
+  const canViewDetail = role === 'admin' || role === 'viewer';
   // 默认选中"技术服务"
   const searchParams = useSearchParams();
   const initialMajor = searchParams.get('major') || '技术服务';
@@ -225,6 +229,35 @@ function CapabilityAnalysisContent() {
     }
     return result;
   }, [data, selectedPerson]);
+
+  // 重点员工榜（score >= 3 的员工，按大类分组）
+  const topEmployees = useMemo(() => {
+    if (!data) return [];
+    const empMap = new Map<string, { name: string; department: string; majorCategory: string; category: string; title: string; score: number }>();
+    for (const cat of data.categories) {
+      for (const item of cat.items) {
+        const sd = data.questionScores[item.id];
+        if (sd) {
+          for (const emp of sd.employees) {
+            if (emp.score >= 3) {
+              const key = `${emp.name}-${cat.majorCategory}-${item.id}`;
+              empMap.set(key, { name: emp.name, department: emp.department, majorCategory: cat.majorCategory, category: cat.name, title: item.title, score: emp.score });
+            }
+          }
+        }
+      }
+    }
+    // 按大类分组
+    const grouped = new Map<string, { name: string; department: string; category: string; title: string; score: number }[]>();
+    for (const emp of empMap.values()) {
+      if (!grouped.has(emp.majorCategory)) grouped.set(emp.majorCategory, []);
+      grouped.get(emp.majorCategory)!.push(emp);
+    }
+    return Array.from(grouped.entries()).map(([major, emps]) => ({
+      major,
+      employees: emps.sort((a, b) => b.score - a.score),
+    }));
+  }, [data]);
 
   // 叠加后的旭日图数据
   const overlayedCharts = useMemo(() => {
@@ -515,7 +548,62 @@ function CapabilityAnalysisContent() {
             </div>
           </div>
 
-          {/* 全部能力项评分 */}
+          {/* 重点员工榜（3分及以上） */}
+          {topEmployees.length > 0 && (
+            <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: 16, border: '1px solid rgba(148,163,184,0.12)', marginBottom: 20 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9' }}>重点员工榜</div>
+                <span style={{ fontSize: 11, color: '#64748b' }}>3分及以上员工</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {topEmployees.map(group => {
+                  const theme = MAJOR_THEMES[group.major];
+                  return (
+                    <div key={group.major} style={{ background: 'rgba(15,23,42,0.4)', borderRadius: 8, padding: '10px 14px', border: '1px solid rgba(148,163,184,0.08)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: theme?.primary || '#667eea' }} />
+                        <span style={{ fontSize: 12, fontWeight: 600, color: '#f1f5f9' }}>{group.major}</span>
+                        <span style={{ fontSize: 10, color: '#64748b', marginLeft: 4 }}>{group.employees.length}人次</span>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {group.employees.map((emp, idx) => (
+                          <div key={`${emp.name}-${idx}`} style={{
+                            display: 'flex', alignItems: 'center', gap: 6,
+                            padding: '3px 10px', borderRadius: 6,
+                            background: 'rgba(15,23,42,0.6)', border: '1px solid rgba(148,163,184,0.1)',
+                          }}>
+                            <span style={{ fontSize: 11, color: '#e2e8f0', fontWeight: 500 }}>{emp.name}</span>
+                            <span style={{ fontSize: 10, color: '#64748b' }}>{emp.title}</span>
+                            <span style={{ fontSize: 12, fontWeight: 700, color: getScoreColor(emp.score) }}>{emp.score}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 明细展开按钮（仅 admin/viewer 可见） */}
+          {canViewDetail ? (
+            <div style={{ marginBottom: 16 }}>
+              <button onClick={() => setShowDetail(!showDetail)} style={{
+                padding: '8px 20px', borderRadius: 8, border: '1px solid rgba(102,126,234,0.3)',
+                background: showDetail ? 'rgba(102,126,234,0.12)' : 'transparent',
+                color: '#a5b4fc', fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s',
+              }}>
+                {showDetail ? '收起明细 ▲' : '查看明细 ▼'}
+              </button>
+            </div>
+          ) : (
+            <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 8, background: 'rgba(30,41,59,0.4)', border: '1px solid rgba(148,163,184,0.08)', textAlign: 'center' }}>
+              <span style={{ fontSize: 12, color: '#64748b' }}>如需查看员工能力评分明细，请联系管理员</span>
+            </div>
+          )}
+
+          {/* 全部能力项评分 - 仅 admin/viewer 且展开时显示 */}
+          {canViewDetail && showDetail && (
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: 16, border: '1px solid rgba(148,163,184,0.12)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9' }}>
@@ -799,6 +887,7 @@ function CapabilityAnalysisContent() {
               </div>
             )}
           </div>
+          )}
 
           {/* 评分标准 */}
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 12, padding: '14px 18px', border: '1px solid rgba(148,163,184,0.12)', marginTop: 16 }}>

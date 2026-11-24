@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { requireAuth, verifyRequestRole } from '@/lib/auth';
+import { auditLog, getClientIp } from '@/lib/audit';
+
+// manager 和 viewer 只能生成供应商和专家报告
+const MANAGER_ALLOWED_REPORT_TYPES = ['vendor_capability', 'expert_capability'];
 
 export async function GET(request: Request) {
   const [auth, authErr] = await requireAuth(request);
@@ -40,6 +44,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: '缺少必填字段' }, { status: 400 });
     }
 
+    // manager 和 viewer 只能创建供应商/专家类型报告
+    if ((authResult.role === 'manager' || authResult.role === 'viewer') && !MANAGER_ALLOWED_REPORT_TYPES.includes(report_type)) {
+      return NextResponse.json({ success: false, error: '无权限生成此类型报告' }, { status: 403 });
+    }
+
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
       .from('generated_reports')
@@ -60,6 +69,16 @@ export async function POST(request: Request) {
       console.error('[Reports] 创建失败:', error.message);
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
+
+    auditLog({
+      action: 'create',
+      resource: 'generated_report',
+      resource_id: data?.id,
+      username: authResult.username,
+      role: authResult.role,
+      ip: getClientIp(request),
+      detail: { report_type, title },
+    });
 
     return NextResponse.json({ success: true, data });
   } catch (err) {

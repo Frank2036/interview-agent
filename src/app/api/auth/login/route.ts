@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   verifyPassword,
+  verifyPersonalPassword,
   generateAuthToken,
   isIpLocked,
   recordFailedAttempt,
   clearFailedAttempts,
 } from '@/lib/auth';
+import { auditLog, getClientIp } from '@/lib/audit';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 export async function POST(request: NextRequest) {
@@ -34,7 +36,7 @@ export async function POST(request: NextRequest) {
     const supabase = getSupabaseClient();
     const { data: user, error: userError } = await supabase
       .from('users')
-      .select('username, display_name, role')
+      .select('username, display_name, role, password_hash, must_change_password')
       .eq('username', username)
       .single();
 
@@ -43,8 +45,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '用户名未登记' }, { status: 401 });
     }
 
-    // 验证密码，返回角色（以密码为准）
-    const role = verifyPassword(password);
+    // 密码验证：优先个人密码，回退全局密码
+    let role: 'admin' | 'viewer' | 'manager' | null = null;
+    if (user.password_hash) {
+      // 个人密码验证，角色取自数据库
+      const ok = await verifyPersonalPassword(password, user.password_hash);
+      if (ok) role = user.role as 'admin' | 'viewer' | 'manager';
+    } else {
+      // 无个人密码，回退全局密码验证
+      role = verifyPassword(password);
+    }
+
     if (!role) {
       recordFailedAttempt(ip);
       return NextResponse.json({ success: false, error: '密码错误' }, { status: 401 });
@@ -54,12 +65,16 @@ export async function POST(request: NextRequest) {
     clearFailedAttempts(ip);
     const token = await generateAuthToken(username, role);
 
+    // 审计日志
+    auditLog({ action: 'update', resource: 'auth_login', resource_id: username, username, role, ip, detail: { action: 'login' } });
+
     return NextResponse.json({
       success: true,
       token,
       role,
       username: user.username,
       displayName: user.display_name || user.username,
+      mustChangePassword: user.must_change_password === true,
     });
   } catch (err) {
     console.error('[Auth] 登录异常:', err);

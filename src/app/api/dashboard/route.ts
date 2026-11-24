@@ -3,6 +3,29 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { getCache, setCache, clearCache, CACHE_KEYS } from '@/lib/cache';
 import { requireAuth } from '@/lib/auth';
 
+// 自动备份触发器：距上次备份超过24小时则异步触发
+let backupInProgress = false;
+const BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24h
+async function triggerAutoBackup() {
+  if (backupInProgress) return;
+  const lastBackupStr = process.env.LAST_AUTO_BACKUP_TIME || '0';
+  const lastBackup = parseInt(lastBackupStr, 10);
+  if (Date.now() - lastBackup < BACKUP_INTERVAL_MS) return;
+  backupInProgress = true;
+  try {
+    const backupUrl = `http://localhost:${process.env.DEPLOY_RUN_PORT || '5000'}/api/admin/auto-backup`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120000); // 2min timeout
+    await fetch(backupUrl, { method: 'POST', signal: controller.signal });
+    clearTimeout(timeout);
+    process.env.LAST_AUTO_BACKUP_TIME = String(Date.now());
+  } catch {
+    // 备份失败不影响主流程，下次访问时重试
+  } finally {
+    backupInProgress = false;
+  }
+}
+
 // 排除的能力维度（非技术能力评估项）
 const EXCLUDED_CATEGORIES = ['工作背景与职责', '其他'];
 
@@ -69,14 +92,20 @@ function parseScoreTableMd(md: string): Map<string, number> {
 export async function GET(request: Request) {
   const [auth, authErr] = await requireAuth(request);
   if (authErr) return authErr;
-  void auth; // 已认证，后续可按 auth.role 过滤密级
+
+  // 非 admin 角色（viewer/manager）仅展示 3 分及以上员工数据
+  const isAdmin = auth.role === 'admin';
+
+  // 异步触发自动备份检查（不阻塞响应）
+  triggerAutoBackup().catch(() => {});
 
   // lite 模式：省略 employees/experts/vendors 数组，首屏轻量
   const url = new URL(request.url);
   const isLite = url.searchParams.get('lite') === '1';
 
-  // 缓存按模式区分，避免 lite 缓存命中带列表的版本
-  const cacheKey = isLite ? `${CACHE_KEYS.DASHBOARD}:lite` : CACHE_KEYS.DASHBOARD;
+  // 缓存按模式 + 角色组区分
+  const roleGroup = isAdmin ? 'admin' : 'restricted';
+  const cacheKey = isLite ? `${CACHE_KEYS.DASHBOARD}:lite:${roleGroup}` : `${CACHE_KEYS.DASHBOARD}:${roleGroup}`;
   const cached = getCache(cacheKey);
   if (cached) {
     return NextResponse.json(cached);
@@ -324,6 +353,9 @@ export async function GET(request: Request) {
         const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
         if (scoreData) {
           for (const r of scoreData.ratings) distribution[r] = (distribution[r] || 0) + 1;
+          // 非 admin 角色：过滤低分员工和分布
+          const filteredEmployees = isAdmin ? scoreData.employees : scoreData.employees.filter(e => e.score >= 3);
+          const filteredDistribution = isAdmin ? distribution : { 1: 0, 2: 0, 3: distribution[3] || 0, 4: distribution[4] || 0, 5: distribution[5] || 0 };
           questionScores[item.id] = {
             companyScore: getMaxScore(scoreData),
             expertScore: getExpertMaxScore(item.id),
@@ -331,8 +363,8 @@ export async function GET(request: Request) {
             ratingCount: scoreData.ratings.length,
             expertRatingCount: expertData?.ratings.length || 0,
             vendorRatingCount: vendorData?.ratings.length || 0,
-            distribution,
-            employees: isLite ? [] : scoreData.employees,
+            distribution: filteredDistribution,
+            employees: isLite ? [] : filteredEmployees,
             experts: isLite ? [] : (expertData?.experts || []),
             vendors: isLite ? [] : (vendorData?.vendors || []),
           };

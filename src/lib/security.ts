@@ -29,7 +29,7 @@ export function getSecurityColor(level: SecurityLevel): string {
 
 /**
  * 将用户角色映射为可访问的最高密级
- * admin → confidential, viewer → internal
+ * admin → confidential, manager/viewer → internal
  */
 export function roleToSecurityLevel(role: UserRole): SecurityLevel {
   return role === 'admin' ? 'confidential' : 'internal';
@@ -38,7 +38,7 @@ export function roleToSecurityLevel(role: UserRole): SecurityLevel {
 /**
  * 获取指定角色可访问的密级列表（用于后端查询过滤）
  * admin → ['public', 'internal', 'confidential']
- * viewer → ['public', 'internal']
+ * manager/viewer → ['public', 'internal']
  */
 export function accessibleLevels(role: UserRole): SecurityLevel[] {
   return role === 'admin'

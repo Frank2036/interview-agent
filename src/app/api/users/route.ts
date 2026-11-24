@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdminRole } from '@/lib/auth';
+import { requireAdminRole, verifyRequestRole } from '@/lib/auth';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { auditLog, getClientIp } from '@/lib/audit';
 
 /** 获取用户列表 */
 export async function GET(request: NextRequest) {
@@ -38,8 +39,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '用户名至少2个字符' }, { status: 400 });
     }
 
-    if (role && role !== 'admin' && role !== 'viewer') {
-      return NextResponse.json({ error: '角色只能是 admin 或 viewer' }, { status: 400 });
+    if (role && !['admin', 'viewer', 'manager'].includes(role)) {
+      return NextResponse.json({ error: '角色只能是 admin、viewer 或 manager' }, { status: 400 });
     }
 
     const supabase = getSupabaseClient();
@@ -59,6 +60,17 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ error: '新增用户失败' }, { status: 500 });
     }
+
+    const authResult = await verifyRequestRole(request);
+    auditLog({
+      action: 'create',
+      resource: 'user',
+      resource_id: data.id,
+      username: authResult?.username,
+      role: authResult?.role || 'admin',
+      ip: getClientIp(request),
+      detail: { username: data.username, display_name: data.display_name, role: data.role },
+    });
 
     return NextResponse.json({ success: true, data });
   } catch (err) {
