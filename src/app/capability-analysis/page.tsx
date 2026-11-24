@@ -478,7 +478,7 @@ function CapabilityAnalysisContent() {
               </div>
               <ReactECharts
                 option={getSingleMajorSunburstOption(currentChart, dataSources)}
-                style={{ height: '380px' }}
+                style={{ height: '420px' }}
                 opts={{ renderer: 'canvas' }}
               />
             </div>
