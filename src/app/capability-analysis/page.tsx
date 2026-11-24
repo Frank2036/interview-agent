@@ -92,10 +92,10 @@ const TABS: { key: TabKey; label: string; icon: string; hidden?: boolean }[] = [
 function getSingleMajorSunburstOption(chart: SunburstChart, dataSources: { employee: boolean; vendor: boolean; expert: boolean }): Record<string, unknown> {
   const theme = MAJOR_THEMES[chart.name];
   const hasTwoLevels = chart.children.every(c => !c.children || c.children.length === 0);
-  // 技术服务项目多用130%，规划/运维项目少用80%
-  const maxR = chart.name === '技术服务' ? '130%' : '80%';
-  const midR = chart.name === '技术服务' ? '43%' : '27%';
-  const innerR = chart.name === '技术服务' ? '78%' : '52%';
+  // 统一用80%半径，避免溢出容器
+  const maxR = '80%';
+  const midR = chart.name === '技术服务' ? '28%' : '27%';
+  const innerR = chart.name === '技术服务' ? '58%' : '52%';
 
   const data = hasTwoLevels
     ? chart.children.map(item => ({

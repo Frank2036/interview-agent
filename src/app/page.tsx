@@ -134,25 +134,25 @@ function getLargeSunburstOption(chart: SunburstChart, dataSources: { employee: b
     series: {
       type: 'sunburst',
       data: seriesData,
-      // 外半径150% → 直径=1.5×正方形边长
-      radius: ['2%', '150%'],
+      // 外半径90% → 不溢出容器
+      radius: ['2%', '90%'],
       center: ['50%', '50%'],
       sort: undefined,
       emphasis: { focus: 'ancestor' },
       levels: [
         {},
         {
-          r0: '2%', r: hasTwoLevels ? '150%' : '36%',
+          r0: '2%', r: hasTwoLevels ? '90%' : '36%',
           label: { fontSize: 11, color: '#fff', fontWeight: 600 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
         },
         {
-          r0: '36%', r: '72%',
+          r0: '36%', r: '65%',
           label: { fontSize: 10, color: '#e2e8f0', fontWeight: 500 },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
         },
         {
-          r0: '72%', r: '150%',
+          r0: '65%', r: '90%',
           label: { show: false },
           itemStyle: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
         },
