@@ -1,12 +1,14 @@
 # 天智院技术管理门户
 
-**版本**: 1.13.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
+**版本**: 1.13.1 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
 
 ## 项目概述
 
 天智院技术管理门户——基于公司技术能力图谱（37项能力评估体系），提供技术能力全景可视化、员工能力评估与缺口分析、知识库管理、调研访谈等核心功能。系统包含3大类8子类共37道能力评估问题，支持录音、AI生成访谈纪要和能力打分表。
 
 从 v1.2 起定位从调研工具升级为技术管理门户，首页突出技术服务旭日图（三列布局），能力清单页支持单大类旭日图切换和按能力/按人员双维度评分查询。
+
+> v1.13.1 供应商能力补充（来源：《【汇总】供应商能力征集表V2.0-202611》）：新增北京万物智见（24项全3分），东方国信新增14项（3分）并补全联系人与案例，原有5项评分保留。落库脚本按能力项标题动态取ID（dev/prod 有4项UUID不同），东方国信用 jsonb 合并语义以保留 prod 独有的"数据平台工具"4分；同时修复 fix-prod-fanwei.sql 的 tags 类型错误，prod 补齐泛微后双库均16家。详见 docs/changelog.md。
 
 > v1.13.0 多部门权限开放：新增 manager 角色和三级权限体系（admin/manager/viewer）；个人密码体系（SHA-256+salt，首次登录强制改密）；员工能力Tab重构为总览+明细展开模式（manager仅看总览，viewer限3分以上，admin全量）；供应商/专家对manager开放编辑权限；报告生成manager/viewer限供应商+专家两类；审计日志补全（users/questions/capability_descriptions/login/password_change）；自动备份（方案B，访问触发，至少保留1份）。详见 docs/changelog.md。
 

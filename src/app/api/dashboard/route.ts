@@ -417,8 +417,10 @@ export async function GET(request: Request) {
   }
 }
 
-// PURGE /api/dashboard — 清除仪表盘缓存
-export async function PURGE() {
+// DELETE /api/dashboard — 清除仪表盘缓存
+// 注意：Next.js App Router 的 Route Handler 不支持 PURGE 方法（请求会被框架直接以
+// 400 拒绝），此前导出 PURGE 导致该端点从未生效。此处改用受支持的 DELETE。
+export async function DELETE() {
   clearCache(CACHE_KEYS.DASHBOARD);
   clearCache(`${CACHE_KEYS.DASHBOARD}:lite`);
   clearCache(CACHE_KEYS.KNOWLEDGE_STATS);
