@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { request } from '@/lib/api';
 
 // === 类型 ===
@@ -65,6 +65,14 @@ export function VendorTab({ categories }: { categories: Category[] }) {
   const [saving, setSaving] = useState(false);
   /** 视图模式：list=供应商能力清单（表格） profile=供应商档案（左右分栏） */
   const [viewMode, setViewMode] = useState<'list' | 'profile'>('list');
+  /** 表单是否存在未保存的修改（切换供应商/取消时用于确认） */
+  const [formDirty, setFormDirty] = useState(false);
+  /** 列表请求序号：仅接受最后一次请求的结果，防止并发响应乱序覆盖新数据 */
+  const loadSeqRef = useRef(0);
+  /** 最新搜索关键字：供 loadVendors 实时读取，避免闭包拿到过期值 */
+  const keywordRef = useRef('');
+  /** 跳过首次防抖触发（首屏由 mount 加载） */
+  const skipFirstDebounceRef = useRef(true);
 
   // 能力项 ID → 名称（用于清单视图「技术图谱补位」列）
   const questionTitleMap = useMemo(() => {
@@ -76,14 +84,27 @@ export function VendorTab({ categories }: { categories: Category[] }) {
   }, [categories]);
 
   const loadVendors = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
-    const params = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
+    const kw = keywordRef.current.trim();
+    const params = kw ? `?keyword=${encodeURIComponent(kw)}` : '';
     const res = await request<Vendor[]>(`/vendors${params}`);
+    // 并发保护：若期间已有更新的请求发出，丢弃本次结果，避免旧数据覆盖刚保存的新数据
+    if (seq !== loadSeqRef.current) return;
     if (res.success && res.data) setVendors(res.data);
     setLoading(false);
-  }, [keyword]);
+  }, []);
 
+  // 首屏加载
   useEffect(() => { loadVendors(); }, [loadVendors]);
+
+  // 搜索防抖：避免每次按键都发起请求，也避免响应乱序
+  useEffect(() => {
+    keywordRef.current = keyword;
+    if (skipFirstDebounceRef.current) { skipFirstDebounceRef.current = false; return; }
+    const timer = setTimeout(() => { loadVendors(); }, 300);
+    return () => clearTimeout(timer);
+  }, [keyword, loadVendors]);
 
   // 当 vendors 列表更新时，同步 selectedVendor 到最新数据
   useEffect(() => {
@@ -101,6 +122,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
     setSelectedRatings({});
     setTags([]);
     setTagInput('');
+    setFormDirty(false);
     setShowForm(true);
   }
 
@@ -123,7 +145,41 @@ export function VendorTab({ categories }: { categories: Category[] }) {
     setSelectedRatings(JSON.parse(JSON.stringify(vendor.ratings || {})));
     setTags([...(vendor.tags || [])]);
     setTagInput('');
+    setFormDirty(false);
     setShowForm(true);
+  }
+
+  /** 关闭表单并清空全部编辑态，避免上一次编辑的数据残留到下一次 */
+  function closeForm() {
+    setShowForm(false);
+    setEditingVendor(null);
+    setForm(EMPTY_FORM);
+    setSelectedRatings({});
+    setTags([]);
+    setTagInput('');
+    setFormDirty(false);
+  }
+
+  /** 用户主动取消/关闭表单：有未保存修改时先确认 */
+  function cancelForm() {
+    if (formDirty && !confirm('修改尚未保存，确定放弃吗？')) return;
+    closeForm();
+  }
+
+  /**
+   * 切换选中的供应商。
+   * 若当前正开着表单，必须先关闭并确认，否则会出现
+   * "左侧高亮的是 B、右侧表单却是 A 的数据" 的错乱，
+   * 保存时也会把 A 的内容写回 A，用户以为改的是 B（表现为"编辑没保存"）。
+   * @returns 是否真正完成切换（被用户取消时返回 false）
+   */
+  function selectVendor(vendor: Vendor): boolean {
+    if (showForm) {
+      if (formDirty && !confirm('当前供应商的修改尚未保存，确定放弃并切换吗？')) return false;
+      closeForm();
+    }
+    setSelectedVendor(vendor);
+    return true;
   }
 
   async function handleSave() {
@@ -140,7 +196,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
           method: 'PUT', body: JSON.stringify(payload),
         });
         if (res.success) {
-          setShowForm(false);
+          closeForm();
           await loadVendors();
           // selectedVendor 会通过 useEffect 自动同步到最新数据
         }
@@ -149,7 +205,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
         const res = await request<Vendor>('/vendors', {
           method: 'POST', body: JSON.stringify(payload),
         });
-        if (res.success) { setShowForm(false); await loadVendors(); }
+        if (res.success) { closeForm(); await loadVendors(); }
         else { alert(`保存失败: ${res.error || '未知错误'}`); }
       }
     } catch (err) {
@@ -166,7 +222,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
 
   function addTag() {
     const t = tagInput.trim();
-    if (t && !tags.includes(t)) { setTags([...tags, t]); setTagInput(''); }
+    if (t && !tags.includes(t)) { setTags([...tags, t]); setTagInput(''); setFormDirty(true); }
   }
 
   function toggleRating(qId: string) {
@@ -176,6 +232,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
       if (current >= 5) { const next = { ...prev }; delete next[qId]; return next; }
       return { ...prev, [qId]: current + 1 };
     });
+    setFormDirty(true);
   }
 
   return (
@@ -240,7 +297,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                 {vendors.map(v => {
                   const ratingEntries = Object.entries(v.ratings || {});
                   return (
-                    <tr key={v.id} onClick={() => { setSelectedVendor(v); setViewMode('profile'); }} style={{
+                    <tr key={v.id} onClick={() => { if (selectVendor(v)) setViewMode('profile'); }} style={{
                       cursor: 'pointer', borderBottom: '1px solid rgba(148,163,184,0.08)',
                       background: selectedVendor?.id === v.id ? 'rgba(102,126,234,0.08)' : 'transparent',
                     }}>
@@ -300,7 +357,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
               const isActive = selectedVendor?.id === vendor.id;
               const ratingCount = Object.keys(vendor.ratings || {}).length;
               return (
-                <div key={vendor.id} onClick={() => setSelectedVendor(vendor)} style={{
+                <div key={vendor.id} onClick={() => selectVendor(vendor)} style={{
                   padding: '10px 12px', borderRadius: 8, marginBottom: 4, cursor: 'pointer',
                   background: isActive ? 'rgba(102,126,234,0.12)' : 'transparent',
                   border: isActive ? '1px solid rgba(102,126,234,0.25)' : '1px solid transparent',
@@ -330,7 +387,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
             /* === 新增/编辑表单 === */
             <div>
               <div style={{ fontSize: 14, fontWeight: 600, color: '#f1f5f9', marginBottom: 12 }}>
-                {editingVendor ? '编辑供应商' : '新增供应商'}
+                {editingVendor ? `编辑供应商 · ${editingVendor.company_name}` : '新增供应商'}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
                 {[
@@ -343,7 +400,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                 ].map(f => (
                   <div key={f.key}>
                     <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>{f.label}</label>
-                    <input value={(form as Record<string, string>)[f.key]} onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
+                    <input value={(form as Record<string, string>)[f.key]} onChange={e => { setForm(prev => ({ ...prev, [f.key]: e.target.value })); setFormDirty(true); }}
                       style={{
                         width: '100%', padding: '5px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
                         background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none',
@@ -366,7 +423,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                     <textarea
                       value={(form as Record<string, string>)[f.key]}
                       placeholder={f.placeholder}
-                      onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
+                      onChange={e => { setForm(prev => ({ ...prev, [f.key]: e.target.value })); setFormDirty(true); }}
                       rows={f.rows}
                       style={{
                         width: '100%', padding: '5px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
@@ -380,7 +437,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
               {/* 代表案例 */}
               <div style={{ marginBottom: 12 }}>
                 <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>代表案例</label>
-                <textarea value={form.cases} onChange={e => setForm(prev => ({ ...prev, cases: e.target.value }))}
+                <textarea value={form.cases} onChange={e => { setForm(prev => ({ ...prev, cases: e.target.value })); setFormDirty(true); }}
                   rows={2} style={{
                     width: '100%', padding: '5px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
                     background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none', resize: 'vertical',
@@ -394,7 +451,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 4 }}>
                   {tags.map(t => (
                     <span key={t} style={{ fontSize: 10, padding: '1px 6px', borderRadius: 3, background: 'rgba(251,191,36,0.1)', color: '#fbbf24', cursor: 'pointer' }}
-                      onClick={() => setTags(tags.filter(x => x !== t))}>{t} ×</span>
+                      onClick={() => { setTags(tags.filter(x => x !== t)); setFormDirty(true); }}>{t} ×</span>
                   ))}
                 </div>
                 <div style={{ display: 'flex', gap: 4 }}>
@@ -440,7 +497,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                 <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>密级</label>
                 <div style={{ display: 'flex', gap: 4 }}>
                   {(['public', 'internal', 'confidential'] as const).map(level => (
-                    <button key={level} onClick={() => setForm(prev => ({ ...prev, security_level: level }))} style={{
+                    <button key={level} onClick={() => { setForm(prev => ({ ...prev, security_level: level })); setFormDirty(true); }} style={{
                       padding: '3px 10px', borderRadius: 4, border: 'none', cursor: 'pointer', fontSize: 11,
                       background: form.security_level === level ? 'rgba(102,126,234,0.2)' : 'rgba(148,163,184,0.06)',
                       color: form.security_level === level ? '#a5b4fc' : '#64748b',
@@ -452,7 +509,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
               </div>
 
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button onClick={() => setShowForm(false)} style={{
+                <button onClick={cancelForm} style={{
                   padding: '6px 14px', borderRadius: 6, border: '1px solid rgba(148,163,184,0.2)',
                   background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: 12,
                 }}>取消</button>
@@ -593,7 +650,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
 
       {/* === 清单视图下的新增/编辑表单覆盖层 === */}
       {viewMode === 'list' && showForm && (
-        <div onClick={() => setShowForm(false)} style={{
+        <div onClick={cancelForm} style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.5)', zIndex: 1000,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -605,9 +662,9 @@ export function VendorTab({ categories }: { categories: Category[] }) {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: '#f1f5f9' }}>
-                {editingVendor ? '编辑供应商' : '新增供应商'}
+                {editingVendor ? `编辑供应商 · ${editingVendor.company_name}` : '新增供应商'}
               </div>
-              <button onClick={() => setShowForm(false)} style={{
+              <button onClick={cancelForm} style={{
                 background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: 18,
               }}>×</button>
             </div>
@@ -622,7 +679,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
               ].map(f => (
                 <div key={f.key}>
                   <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>{f.label}</label>
-                  <input value={(form as Record<string, string>)[f.key]} onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
+                  <input value={(form as Record<string, string>)[f.key]} onChange={e => { setForm(prev => ({ ...prev, [f.key]: e.target.value })); setFormDirty(true); }}
                     style={{
                       width: '100%', padding: '5px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
                       background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none',
@@ -643,7 +700,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
                   <textarea
                     value={(form as Record<string, string>)[f.key]}
                     placeholder={f.placeholder}
-                    onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
+                    onChange={e => { setForm(prev => ({ ...prev, [f.key]: e.target.value })); setFormDirty(true); }}
                     rows={f.rows}
                     style={{
                       width: '100%', padding: '5px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
@@ -655,7 +712,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
             </div>
             <div style={{ marginBottom: 12 }}>
               <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>代表案例</label>
-              <textarea value={form.cases} onChange={e => setForm(prev => ({ ...prev, cases: e.target.value }))}
+              <textarea value={form.cases} onChange={e => { setForm(prev => ({ ...prev, cases: e.target.value })); setFormDirty(true); }}
                 rows={2} style={{
                   width: '100%', padding: '5px 8px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.2)',
                   background: 'rgba(15,23,42,0.6)', color: '#e2e8f0', fontSize: 12, outline: 'none', resize: 'vertical',
@@ -667,7 +724,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 4 }}>
                 {tags.map(t => (
                   <span key={t} style={{ fontSize: 10, padding: '1px 6px', borderRadius: 3, background: 'rgba(251,191,36,0.1)', color: '#fbbf24', cursor: 'pointer' }}
-                    onClick={() => setTags(tags.filter(x => x !== t))}>{t} ×</span>
+                    onClick={() => { setTags(tags.filter(x => x !== t)); setFormDirty(true); }}>{t} ×</span>
                 ))}
               </div>
               <div style={{ display: 'flex', gap: 4 }}>
@@ -709,7 +766,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
               <label style={{ fontSize: 10, color: '#94a3b8', marginBottom: 2, display: 'block' }}>密级</label>
               <div style={{ display: 'flex', gap: 4 }}>
                 {(['public', 'internal', 'confidential'] as const).map(level => (
-                  <button key={level} onClick={() => setForm(prev => ({ ...prev, security_level: level }))} style={{
+                  <button key={level} onClick={() => { setForm(prev => ({ ...prev, security_level: level })); setFormDirty(true); }} style={{
                     padding: '3px 10px', borderRadius: 4, border: 'none', cursor: 'pointer', fontSize: 11,
                     background: form.security_level === level ? 'rgba(102,126,234,0.2)' : 'rgba(148,163,184,0.06)',
                     color: form.security_level === level ? '#a5b4fc' : '#64748b',
@@ -720,7 +777,7 @@ export function VendorTab({ categories }: { categories: Category[] }) {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button onClick={() => setShowForm(false)} style={{
+              <button onClick={cancelForm} style={{
                 padding: '6px 14px', borderRadius: 6, border: '1px solid rgba(148,163,184,0.2)',
                 background: 'transparent', color: '#94a3b8', cursor: 'pointer', fontSize: 12,
               }}>取消</button>
