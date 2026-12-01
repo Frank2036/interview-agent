@@ -1,12 +1,14 @@
 # 天智院技术管理门户
 
-**版本**: 1.14.1 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
+**版本**: 1.15.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
 
 ## 项目概述
 
 天智院技术管理门户——基于公司技术能力图谱（37项能力评估体系），提供技术能力全景可视化、员工能力评估与缺口分析、知识库管理、调研访谈等核心功能。系统包含3大类8子类共37道能力评估问题，支持录音、AI生成访谈纪要和能力打分表。
 
 从 v1.2 起定位从调研工具升级为技术管理门户，首页突出技术服务旭日图（三列布局），能力清单页支持单大类旭日图切换和按能力/按人员双维度评分查询。
+
+> v1.15.0 新增 chengjianan 账户（manager 权限）：dev 库已落库并核验（username=chengjianan / display_name=Chengjianan / role=manager / password_hash=null / must_change_password=true，首次登录强制改密）；prod 建号脚本 scripts/fix-prod-users-chengjianan.sql（upsert 幂等、不覆盖已设个人密码）。生产库账户盘点（12 户）：admin / viewer 两个内置账户仍走全局密码（APP_PASSWORD / VIEWER_PASSWORD，代码回退 Havearest20240801 / readonly201501），其余 10 户均已设个人密码（初始默认密码失效）；prod 仍缺 yuliang / zouhongyan，需一并执行 scripts/fix-prod-users-yuliang-zouhongyan.sql，执行后 prod 15 户与 dev 一致。冒烟：chengjianan 登录 role=manager + mustChangePassword=true、错误密码 401、manager 权限边界 /api/vendors 200 与 /api/admin/audit-logs 403。
 
 > v1.14.1 模型下线风险处置：新增 src/lib/llm-model.ts（DEFAULT_LLM_MODEL='doubao-seed-2-0-pro-260215'，可用环境变量 LLM_MODEL 覆盖），把 5 处硬编码模型 ID（访谈纪要/打分表/更新打分表/报告分析）统一改为 LLM_MODEL —— 起因是 SDK 内置默认模型 doubao-seed-1-8-251228 已被平台停运（code=190000000），不显式指定模型即失败；同期定位扣子编程 IDE 会话报错 `[NodeRunError] exceeds max failover attempts --- node path: [node_1, ChatModel]` 为平台侧模型节点故障（会话模型 MiniMax-M3 在网关 not found），非本仓库缺陷。新增 docs/ops-troubleshooting.md 运维处置手册（含 30 秒模型可用性探针）。详见 docs/changelog.md。
 
@@ -138,7 +140,7 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts (ec
   - `manager`: 部门管理者——供应商/专家可编辑、员工能力仅看总览（3分以上）、报告限供应商+专家、不可访问调研管理和用户管理
   - `viewer`: 只读——员工明细限3分以上、报告限供应商+专家、不可访问调研管理和管理员功能
 - **认证**: 个人密码优先（SHA-256+salt，users.password_hash），无个人密码时回退全局密码；首次登录强制改密（must_change_password）
-- **环境变量**: `APP_PASSWORD`(管理员全局密码)、`VIEWER_PASSWORD`(管理者全局密码，默认Viewer2026)
+- **环境变量**: `APP_PASSWORD`(管理员全局密码，代码回退默认值 `Havearest20240801`)、`VIEWER_PASSWORD`(管理者全局密码，代码回退默认值 `readonly201501`)
 - **后端校验**: `requireAdminRole(request)` 用于 admin API；`requireManagerOrAdmin(request)` 用于供应商/专家写操作
 - **数据过滤**: dashboard API 按 role 过滤 employees 数组——admin 全量，viewer/manager 仅 score>=3
 - **审计日志**: login/change-password/users/questions/capability_descriptions/reports 等写操作记录审计日志，admin 可在管理菜单查看

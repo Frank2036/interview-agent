@@ -9,7 +9,7 @@
 
 | 项 | 值 |
 |----|----|
-| 当前版本 | v1.14.1（2026-12-01，模型下线风险处置：新增 src/lib/llm-model.ts 集中 LLM 模型配置 + docs/ops-troubleshooting.md 运维处置手册） |
+| 当前版本 | v1.15.0（2026-12-01，新增 chengjianan manager 账户 + 生产库账户盘点） |
 | 分支 | `main` |
 | 最新提交 | v1.14.1 变更（见 `git log -1`，文件变更尚未提交时以工作区为准） |
 | 工作区 | `scripts/fix-prod-users-yuliang-zouhongyan.sql`（prod 建号脚本，待人工执行）；`src/lib/feature-flags.ts` 为知识库入口开关（默认关闭）；`src/lib/llm-model.ts` 为 LLM 模型集中配置（可用 `LLM_MODEL` 环境变量覆盖） |
@@ -25,7 +25,8 @@
 - 知识文档 / 能力说明：双库同步
 - 访谈记录：dev **17 条**（含徐灏 v1.13.2，id `5393dfee-80ca-4824-bfec-caa594d23c2b`）；prod **35 条**（v1.13.2 的 `scripts/fix-prod-xuhao.sql` 已于 2026-12-01 15:50 执行并核验，均分 2.763）
   - 该脚本已【原样】在 dev 端到端执行通过（同一文件、同一执行通道）：四个文本字段 md5 执行前后完全一致、created_at 不变、updated_at 刷新 → 幂等且内容零漂移；prod 32 个能力项标题实测 100% 命中，落库后公司均分 2.579 → 2.763
-- 账户（`public.users`）：dev **14 个**、prod **12 个**（双库原有 12 个：admin / viewer 走全局密码，另有 10 个个人密码账户 wanxuefeng、kongxianjun、zhenghui、huapeng、limeicui、dalahu、chenshoujia、lixiuyi、wujingcheng、zhangshun）；v1.14.0 新增 **yuliang / zouhongyan（manager）** 已在 dev 落库，prod 待执行 `scripts/fix-prod-users-yuliang-zouhongyan.sql`
+- 账户（`public.users`）：dev **15 个**、prod **12 个**（双库原有 12 个：admin / viewer 走全局密码，另有 10 个个人密码账户 wanxuefeng、kongxianjun、zhenghui、huapeng、limeicui、dalahu、chenshoujia、lixiuyi、wujingcheng、zhangshun）；v1.14.0 新增 **yuliang / zouhongyan（manager）**、v1.15.0 新增 **chengjianan（manager）** 已在 dev 落库（后两个 password_hash 为空 → 走全局密码 + 首次登录强制改密），prod 待执行 `scripts/fix-prod-users-yuliang-zouhongyan.sql` 与 `scripts/fix-prod-users-chengjianan.sql`（执行后 prod 15 户，与 dev 一致）
+- **生产库账户现状（2026-12-01 盘点）**：admin（管理员）/ viewer（只读）两个内置账户无个人密码，仍用全局密码（APP_PASSWORD / VIEWER_PASSWORD；生产未配置环境变量时代码回退 `Havearest20240801` / `readonly201501`，并会在启动日志打 WARN）；其余 10 户均已设置个人密码，初始默认密码失效；prod 与 dev 的 must_change_password 在 lixiuyi / wujingcheng / kongxianjun 三户上不一致（改密进度差异，非权限问题）
 
 **⚠️ 关键陷阱（务必记住）**：
 
@@ -59,6 +60,7 @@
 | 4 | `docs/api-index.md` 补全 46/46 端点 | ✅ 已完成 |
 | 5 | 代码库状态 | 干净可交付，无进行中的编码任务 |
 | 6 | prod 新增 yuliang / zouhongyan 账户 | ⏳ **待人工执行** `scripts/fix-prod-users-yuliang-zouhongyan.sql`（upsert 幂等，不覆盖已有 password_hash） |
+| 6.1 | prod 新增 chengjianan 账户 | ⏳ **待人工执行** `scripts/fix-prod-users-chengjianan.sql`（upsert 幂等，不覆盖已有 password_hash） |
 | 7 | yuliang / zouhongyan 显示名 | ✅ **已确认**：保持拼音（`Yuliang` / `Zouhongyan`），不改中文名 |
 | 8 | 新账户首次登录强制改密 | ✅ **已确认并实现**：`must_change_password = true`（dev 已落库，prod 脚本已同步）；改密接口已支持「无个人密码时以全局密码作为旧密码」完成首次改密，避免强制改密死循环 |
 | 9 | `/knowledge` 页面封禁 | ✅ **已确认**：**不封禁**，仅关闭入口（首页「进入知识库」+ 顶部导航「知识库」置灰显示"更新中"），页面与数据保留可直接访问 |
@@ -85,8 +87,8 @@ pnpm validate         # ts-check + lint 并行
 | 变量 | 用途 |
 |------|------|
 | `COZE_SUPABASE_URL` / `COZE_SUPABASE_ANON_KEY` / `COZE_SUPABASE_SERVICE_ROLE_KEY` | 数据库与 Storage 访问 |
-| `APP_PASSWORD` | 管理员全局密码 |
-| `VIEWER_PASSWORD` | 管理者全局密码（默认 `Viewer2026`） |
+| `APP_PASSWORD` | 管理员全局密码（代码回退默认值 `Havearest20240801`） |
+| `VIEWER_PASSWORD` | 管理者全局密码（代码回退默认值 `readonly201501`） |
 | `LLM_MODEL` | LLM 模型 ID（可选，覆盖 `src/lib/llm-model.ts` 的默认值；平台下线模型时改这里） |
 | `APP_SECRET` | 加密/签名盐 |
 | `DEPLOY_RUN_PORT` | 服务监听端口（主仓 5000），**禁止硬编码** |
