@@ -48,7 +48,8 @@
 
 | # | 事项 | 状态 |
 |---|------|------|
-| 1 | prod 补齐徐灏能力评估记录 | **待人工执行** `scripts/fix-prod-xuhao.sql`（upsert 幂等可重放，无 DELETE，不会触发工具安全提示）；执行后需等 dashboard 缓存过期（5~10 分钟）或重启应用，首页旭日图才生效 |
+| 1 | prod 补齐徐灏能力评估记录 | ✅ **已执行并核验**（2026-12-01 15:50）：prod 记录 35 条、均分 2.763、覆盖 38 项能力、32 项评分与依据逐条正确；唯一差异是内嵌纪要/打分表/补充信息为 CRLF 换行（转 LF 后 md5 与 dev 完全一致），功能无影响，如需字节级一致可执行可选脚本 `scripts/fix-prod-xuhao-crlf.sql` |
+| 1.1 | prod 应用缓存刷新 | ⏳ **待确认**：prod 写入后需等 dashboard 内存缓存过期（5~10 分钟）或重启应用，首页旭日图与能力清单才会出现徐灏 |
 | 2 | 徐灏入职后公司内项目参与情况 | **待补充**：简历无 2026-08 至今公司内项目记录，补充后需复核评分（尤其技术类 1 分项） |
 | 3 | 徐灏待补证项 | 金融行业 3 分缺金融客户明示；AI 导入咨询 2 分仅映射"工业互联网平台诊断模型" |
 | 4 | `docs/api-index.md` 补全 46/46 端点 | ✅ 已完成 |
@@ -65,7 +66,7 @@ pnpm lint             # ESLint
 pnpm validate         # ts-check + lint 并行
 ```
 
-数据库变更脚本集中在 `scripts/`：`seed-vendors-*.sql`、`fix-prod-experts.sql`、`fix-prod-fanwei.sql`、`sync-prod-to-dev.mjs`、`publish-knowledge-doc.js`。
+数据库变更脚本集中在 `scripts/`：`seed-vendors-*.sql`、`fix-prod-experts.sql`、`fix-prod-fanwei.sql`、`fix-prod-xuhao.sql`、`fix-prod-xuhao-crlf.sql`（可选，CRLF→LF 规整）、`sync-prod-to-dev.mjs`、`publish-knowledge-doc.js`。
 
 ## 6. 环境变量
 
