@@ -5,6 +5,7 @@
 
 import { LLMClient, ASRClient, Config } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { LLM_MODEL } from '@/lib/llm-model';
 import {
   SUMMARY_SYSTEM_PROMPT,
   SCORE_SYSTEM_PROMPT,
@@ -134,7 +135,7 @@ export async function* generateSummaryStream(
   ];
 
   const stream = llmClient.stream(messages, {
-    model: 'doubao-seed-2-0-pro-260215',
+    model: LLM_MODEL,
     temperature: 0.3,
   });
 
@@ -180,7 +181,7 @@ export async function* generateScoreTableStream(
   ];
 
   const stream = llmClient.stream(messages, {
-    model: 'doubao-seed-2-0-pro-260215',
+    model: LLM_MODEL,
     temperature: 0.3,
   });
 

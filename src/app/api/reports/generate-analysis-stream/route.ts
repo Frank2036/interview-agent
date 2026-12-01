@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { requireAuth } from '@/lib/auth';
+import { LLM_MODEL } from '@/lib/llm-model';
 
 const EXCLUDED_CATEGORIES = ['工作背景与职责', '其他'];
 
@@ -228,7 +229,7 @@ export async function POST(request: Request) {
         ];
 
         const llmStream = llmClient.stream(messages, {
-          model: 'doubao-seed-2-0-pro-260215',
+          model: LLM_MODEL,
           temperature: 0.4,
         });
 

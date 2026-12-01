@@ -1,12 +1,14 @@
 # 天智院技术管理门户
 
-**版本**: 1.14.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
+**版本**: 1.14.1 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
 
 ## 项目概述
 
 天智院技术管理门户——基于公司技术能力图谱（37项能力评估体系），提供技术能力全景可视化、员工能力评估与缺口分析、知识库管理、调研访谈等核心功能。系统包含3大类8子类共37道能力评估问题，支持录音、AI生成访谈纪要和能力打分表。
 
 从 v1.2 起定位从调研工具升级为技术管理门户，首页突出技术服务旭日图（三列布局），能力清单页支持单大类旭日图切换和按能力/按人员双维度评分查询。
+
+> v1.14.1 模型下线风险处置：新增 src/lib/llm-model.ts（DEFAULT_LLM_MODEL='doubao-seed-2-0-pro-260215'，可用环境变量 LLM_MODEL 覆盖），把 5 处硬编码模型 ID（访谈纪要/打分表/更新打分表/报告分析）统一改为 LLM_MODEL —— 起因是 SDK 内置默认模型 doubao-seed-1-8-251228 已被平台停运（code=190000000），不显式指定模型即失败；同期定位扣子编程 IDE 会话报错 `[NodeRunError] exceeds max failover attempts --- node path: [node_1, ChatModel]` 为平台侧模型节点故障（会话模型 MiniMax-M3 在网关 not found），非本仓库缺陷。新增 docs/ops-troubleshooting.md 运维处置手册（含 30 秒模型可用性探针）。详见 docs/changelog.md。
 
 > v1.14.0 账户体系与知识库入口调整：新增 yuliang / zouhongyan 两个 manager 账户（默认密码与现有 admin / viewer 账户一致 —— password_hash 留空，登录回退全局密码 APP_PASSWORD / VIEWER_PASSWORD），首次登录强制改密（must_change_password=true，改密接口已支持以全局密码作为旧密码完成首次改密，改密后自动切换为个人密码）；**修正登录角色判定**：此前无个人密码的账户其角色由「所输密码」决定（APP_PASSWORD→admin、VIEWER_PASSWORD→viewer），导致 users 表登记的 role 不生效，现改为「密码只校验口令、角色一律取 users.role 登记值」，manager 权限真正生效（权限收紧：不能再用管理员密码登录 viewer 账户获取 admin）；首页知识库入口关闭：新增 src/lib/feature-flags.ts 的 KNOWLEDGE_ENTRY_ENABLED（默认 false），首页「知识速览」跳转链接与顶部导航「知识库」入口统一置灰不可用并标注「更新中」，页面与数据保留待更新（/knowledge 页面本身不封禁），改开关即恢复；prod 建号脚本 scripts/fix-prod-users-yuliang-zouhongyan.sql。详见 docs/changelog.md。
 
@@ -72,11 +74,11 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts (ec
 - **关键词**: 续接、压缩上下文、当前状态、待办、交接
 
 ### 全局基础层
-- **描述**: 全局样式、API工具(request/authHeaders/downloadFile)、类型定义、认证、导航、缓存
-- **文件**: globals.css, lib/api.ts, lib/auth.ts, lib/types.ts, lib/cache.ts, portal-nav.tsx, use-auth.tsx, proxy.ts
+- **描述**: 全局样式、API工具(request/authHeaders/downloadFile)、类型定义、认证、导航、缓存、LLM模型配置
+- **文件**: globals.css, lib/api.ts, lib/auth.ts, lib/types.ts, lib/cache.ts, lib/llm-model.ts, portal-nav.tsx, use-auth.tsx, proxy.ts
 - **影响**: 修改此层文件会影响所有页面
 - **详情**: `docs/module-global.md`
-- **关键词**: 样式、CSS、API请求、认证、登录、token、类型、导航、401、缓存
+- **关键词**: 样式、CSS、API请求、认证、登录、token、类型、导航、401、缓存、LLM模型、模型下线
 
 ### 技术图谱层
 - **描述**: 首页驾驶舱（三列布局）、能力清单页（单大类旭日图+双维度评分表）、仪表盘API(缓存5min)、能力详情面板（含知识库）、知识库统计API(缓存5min)
@@ -123,6 +125,11 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts (ec
 - **描述**: 性能(缓存/渲染/录音/文件上传)、安全(认证/文件访问/内容安全/密级)、UI规范(主题/字体/旭日图/指标栏)
 - **详情**: `docs/non-functional.md`
 - **关键词**: 性能、安全、UI规范、缓存、录音、文件上传、密级
+
+### 运维处置
+- **描述**: 报错排查 Runbook——IDE会话 Agent 节点报错（exceeds max failover attempts）、模型下线（190000000/190000006）、门户 AI 功能 SSE 报错、日志读取规范、模型可用性探针
+- **详情**: `docs/ops-troubleshooting.md`
+- **关键词**: 报错、排查、failover、ChatModel、模型停运、模型下线、Runbook、运维、探针
 
 ### 角色与权限
 - **描述**: 三级角色认证体系（admin/manager/viewer），个人密码+全局密码双模式，数据分级管控

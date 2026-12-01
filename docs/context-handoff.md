@@ -9,10 +9,10 @@
 
 | 项 | 值 |
 |----|----|
-| 当前版本 | v1.14.0（2026-12-01，新增 yuliang / zouhongyan manager 账户 + 登录角色判定修正 + 首页知识库入口关闭） |
+| 当前版本 | v1.14.1（2026-12-01，模型下线风险处置：新增 src/lib/llm-model.ts 集中 LLM 模型配置 + docs/ops-troubleshooting.md 运维处置手册） |
 | 分支 | `main` |
-| 最新提交 | `a651ecd` chore(prod): 核验徐灏 prod 落库结果并补 CRLF 规整脚本 |
-| 工作区 | `scripts/fix-prod-users-yuliang-zouhongyan.sql`（prod 建号脚本，待人工执行）；`src/lib/feature-flags.ts` 为知识库入口开关（默认关闭） |
+| 最新提交 | v1.14.1 变更（见 `git log -1`，文件变更尚未提交时以工作区为准） |
+| 工作区 | `scripts/fix-prod-users-yuliang-zouhongyan.sql`（prod 建号脚本，待人工执行）；`src/lib/feature-flags.ts` 为知识库入口开关（默认关闭）；`src/lib/llm-model.ts` 为 LLM 模型集中配置（可用 `LLM_MODEL` 环境变量覆盖） |
 | 预览 | 主仓预览常驻，端口 `5000`（`DEPLOY_RUN_PORT`），改代码走 HMR，无需重启 |
 | 源码规模 | `src/` 下 90 个 ts/tsx 文件，46 个 API 路由 |
 
@@ -64,6 +64,8 @@
 | 9 | `/knowledge` 页面封禁 | ✅ **已确认**：**不封禁**，仅关闭入口（首页「进入知识库」+ 顶部导航「知识库」置灰显示"更新中"），页面与数据保留可直接访问 |
 | 10 | prod 首页开关生效 | ⏳ prod 部署后需等应用重启 / 缓存过期（5~10 分钟）才能在首页看到"更新中"置灰态 |
 | 11 | 知识库开关位置 | `src/lib/feature-flags.ts` → `KNOWLEDGE_ENTRY_ENABLED`（默认 `false`，改 `true` 即同时开放导航项与首页入口） |
+| 12 | LLM 模型集中配置 | ✅ **v1.14.1 已实现**：`src/lib/llm-model.ts` → `LLM_MODEL`（默认 `doubao-seed-2-0-pro-260215`，可用环境变量 `LLM_MODEL` 覆盖）；SDK 内置默认模型 `doubao-seed-1-8-251228` 已停运，**任何 LLM 调用必须显式传 model**，禁止再依赖 SDK 默认值 |
+| 13 | 模型可用性自检 | ✅ 提供 30 秒探针命令（见 `docs/ops-troubleshooting.md` 第 1 节），探针日志写入 `/app/work/logs/bypass/llm-probe.log` |
 
 ## 5. 常用命令
 
@@ -85,6 +87,7 @@ pnpm validate         # ts-check + lint 并行
 | `COZE_SUPABASE_URL` / `COZE_SUPABASE_ANON_KEY` / `COZE_SUPABASE_SERVICE_ROLE_KEY` | 数据库与 Storage 访问 |
 | `APP_PASSWORD` | 管理员全局密码 |
 | `VIEWER_PASSWORD` | 管理者全局密码（默认 `Viewer2026`） |
+| `LLM_MODEL` | LLM 模型 ID（可选，覆盖 `src/lib/llm-model.ts` 的默认值；平台下线模型时改这里） |
 | `APP_SECRET` | 加密/签名盐 |
 | `DEPLOY_RUN_PORT` | 服务监听端口（主仓 5000），**禁止硬编码** |
 | `COZE_PROJECT_ENV` | `DEV` / `PROD` |
@@ -98,6 +101,7 @@ pnpm validate         # ts-check + lint 并行
 5. **改完必须验证**：`test_run` 跑静态检查 + 对每个新增/改动 API 做 curl 冒烟（HTTP 200 ≠ 通过，需核对响应体业务字段）。
 6. **账户与角色**（v1.14.0）：`users.role` 是唯一权限来源，登录后角色一律取库中登记值；新增账户必须显式写 `role`（admin / manager / viewer），仅给 `password_hash` 为空时走全局口令回退。建号脚本一律用 `ON CONFLICT (username) DO UPDATE` 且**不覆盖已有 password_hash**。
 7. **功能开关**：对外入口的开放状态集中在 `src/lib/feature-flags.ts`，不要在页面里散落硬编码布尔值。
+8. **模型 ID**：LLM 调用一律从 `src/lib/llm-model.ts` 取 `LLM_MODEL`，禁止硬编码模型名、禁止依赖 SDK 默认模型（默认模型已被平台停运）。
 
 ## 8. 文档地图
 
@@ -113,4 +117,5 @@ pnpm validate         # ts-check + lint 并行
 | `docs/scoring-standard.md` | 5 级评分标准、能力类型侧重点 |
 | `docs/design-decisions.md` | 关键设计决策与架构约定 |
 | `docs/non-functional.md` | 性能、安全、UI 规范 |
+| `docs/ops-troubleshooting.md` | 运维处置手册（报错排查 Runbook、模型探针） |
 | `docs/changelog.md` | 全部版本变更历史 |

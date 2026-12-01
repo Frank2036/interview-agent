@@ -3,6 +3,7 @@ import { requireAdminRole } from '@/lib/auth';
 import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { clearCache, CACHE_KEYS } from '@/lib/cache';
+import { LLM_MODEL } from '@/lib/llm-model';
 import {
   getScoreDescription,
   SCORE_SYSTEM_PROMPT,
@@ -254,7 +255,7 @@ export async function POST(request: NextRequest) {
 
               let summaryContent = '';
               const summaryStream = summaryClient.stream(summaryMessages, {
-                model: 'doubao-seed-2-0-pro-260215',
+                model: LLM_MODEL,
                 temperature: 0.3,
               });
 
@@ -314,7 +315,7 @@ export async function POST(request: NextRequest) {
 
           const llmClient = new LLMClient(config, customHeaders);
           const scoreStream = llmClient.stream(scoreMessages, {
-            model: 'doubao-seed-2-0-pro-260215',
+            model: LLM_MODEL,
             temperature: 0.3,
           });
 
