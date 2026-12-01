@@ -61,6 +61,12 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts (ec
 
 根据任务关键词匹配相关模块，按需 `read_file` 加载详细文档。
 
+### 会话续接
+- **描述**: 当前进度快照（版本/双库状态/待办/操作纪律/环境变量），上下文压缩或新会话开工时**先读此文件**
+- **文件**: docs/context-handoff.md
+- **影响**: 只读文档，不影响代码
+- **关键词**: 续接、压缩上下文、当前状态、待办、交接
+
 ### 全局基础层
 - **描述**: 全局样式、API工具(request/authHeaders/downloadFile)、类型定义、认证、导航、缓存
 - **文件**: globals.css, lib/api.ts, lib/auth.ts, lib/types.ts, lib/cache.ts, portal-nav.tsx, use-auth.tsx, proxy.ts

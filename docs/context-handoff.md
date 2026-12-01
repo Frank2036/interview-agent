@@ -1,0 +1,96 @@
+# 会话续接快照（Context Handoff）
+
+> **用途**：上下文被压缩、或开启新会话时，**先读本文件**，即可一次恢复工作现场。
+> **权威性**：长期规范以 `AGENTS.md` 为准，变更历史以 `docs/changelog.md` 为准，接口定位以 `docs/api-index.md` 为准。本文件只记录「当前进度、待办、操作纪律」，可能随任务推进过时。
+
+---
+
+## 1. 版本与代码状态
+
+| 项 | 值 |
+|----|----|
+| 当前版本 | v1.13.1（2026-11-25，供应商能力征集表 V2.0 增量落库） |
+| 分支 | `main` |
+| 最新提交 | `948de32` chore: 核验供应商能力征集表增量数据 dev/prod 双库落库结果 |
+| 工作区 | 代码全部已提交；仅 `assets/附件.pdf`（659KB，PDF 素材）**未纳入版本控制**，来源与用途待确认 |
+| 预览 | 主仓预览常驻，端口 `5000`（`DEPLOY_RUN_PORT`），改代码走 HMR，无需重启 |
+| 源码规模 | `src/` 下 90 个 ts/tsx 文件，46 个 API 路由 |
+
+## 2. 数据库双库现状
+
+**已双库同步**（dev = 开发库，prod = 生产库）：
+
+- 供应商：双库均 **16 家**（v1.13.1 补齐北京万物智见 24 项×3分、东方国信新增 14 项×3分并补全联系人与案例）
+- 技术专家：dev 全量 **13 位**；prod 已补齐 3 位存量 + 10 位新增（`scripts/fix-prod-experts.sql`）
+- 知识文档 / 能力说明：双库同步
+
+**⚠️ 关键陷阱（务必记住）**：
+
+- `interview_questions` 的 UUID 在 dev/prod **有 4 项不同**（数据平台工具、安全与治理、网络与连接设施、计算与存储设施）。落库脚本**必须按【能力项标题】动态取 ID**，不要硬编码 UUID。
+- prod 侧不可写：`exec_sql` 在 product 环境**仅支持 SELECT**。任何 prod 数据变更 → 生成**幂等 SQL 脚本**（`scripts/fix-prod-*.sql`）交由人工在生产库执行。
+- 写入 `vendors` / `experts` / `questions` / `capability_descriptions` 后必须 `clearCache(CACHE_KEYS.DASHBOARD)`，否则首页旭日图 10 分钟内存缓存不刷新。
+
+## 3. 权限体系现状（v1.13.0 起）
+
+- 三级角色：`admin`（全部）/ `manager`（部门管理者）/ `viewer`（只读）
+- 认证：个人密码优先（SHA-256 + salt，`users.password_hash`），无个人密码时回退全局密码；`must_change_password` 触发首次登录强制改密
+- 后端守卫：`requireAdminRole(request)` 用于 admin API；`requireManagerOrAdmin(request)` 用于供应商/专家写操作
+- 数据分级：dashboard API 按角色过滤 employees —— admin 全量，viewer/manager 仅 `score >= 3`
+- 审计日志覆盖：login / change-password / users / questions / capability_descriptions / reports
+- 自动备份：dashboard 访问触发，距上次 > 24h 异步执行，上传 Storage `system-backups` bucket，至少保留 1 份
+
+## 4. 待办 / 未完成项
+
+| # | 事项 | 状态 |
+|---|------|------|
+| 1 | `assets/附件.pdf`（疑似 `徐灏.pdf`）未处理、未纳管 | **待确认**：来源与用途（访谈材料？自评估表？） |
+| 2 | `docs/api-index.md` 补全 46/46 端点 | ✅ 本轮已完成 |
+| 3 | 无进行中的编码任务 | 代码库处于干净可交付状态 |
+
+## 5. 常用命令
+
+```bash
+pnpm install          # 安装依赖（仅 pnpm，禁止 npm/yarn）
+pnpm dev              # 开发服务器（端口 5000，HMR）
+pnpm build            # 生产构建（走 scripts/build.sh）
+pnpm ts-check         # TypeScript 类型检查
+pnpm lint             # ESLint
+pnpm validate         # ts-check + lint 并行
+```
+
+数据库变更脚本集中在 `scripts/`：`seed-vendors-*.sql`、`fix-prod-experts.sql`、`fix-prod-fanwei.sql`、`sync-prod-to-dev.mjs`、`publish-knowledge-doc.js`。
+
+## 6. 环境变量
+
+| 变量 | 用途 |
+|------|------|
+| `COZE_SUPABASE_URL` / `COZE_SUPABASE_ANON_KEY` / `COZE_SUPABASE_SERVICE_ROLE_KEY` | 数据库与 Storage 访问 |
+| `APP_PASSWORD` | 管理员全局密码 |
+| `VIEWER_PASSWORD` | 管理者全局密码（默认 `Viewer2026`） |
+| `APP_SECRET` | 加密/签名盐 |
+| `DEPLOY_RUN_PORT` | 服务监听端口（主仓 5000），**禁止硬编码** |
+| `COZE_PROJECT_ENV` | `DEV` / `PROD` |
+
+## 7. 操作纪律（改数据前必读）
+
+1. **先读后写**：改任何表结构/数据前，先 `read_file` 读对应 `route.ts` 与 `docs/database.md`，确认字段与两库命名差异。
+2. **双库同步闭环**：dev 落库 → 核验数量 → 生成 prod 幂等脚本 → 核验 prod 数量一致 → 更新 `docs/changelog.md` 与 `AGENTS.md` 版本号。
+3. **写操作必清缓存**（dashboard 缓存 5~10min）。
+4. **不伪造数据**：集成调用结果必须来自真实接口响应，失败只做真实错误处理，不允许 mock 成功响应。
+5. **改完必须验证**：`test_run` 跑静态检查 + 对每个新增/改动 API 做 curl 冒烟（HTTP 200 ≠ 通过，需核对响应体业务字段）。
+
+## 8. 文档地图
+
+| 文件 | 内容 |
+|------|------|
+| `AGENTS.md` | 项目总纲、模块索引、权限说明（**每次开工必读**） |
+| `docs/module-global.md` | 全局层：样式、API 工具、认证、类型、缓存 |
+| `docs/module-portal.md` | 技术图谱层：首页驾驶舱、能力清单、旭日图、dashboard 缓存 |
+| `docs/module-interview.md` | 调研管理层：录音、纪要生成、打分表、SSE 流式 |
+| `docs/module-knowledge.md` | 知识库层：Wiki、文件上传、密级、能力说明 |
+| `docs/database.md` | 表结构、dev/prod 差异、能力项分类 |
+| `docs/api-index.md` | 46 个 API 端点索引（按模块分组） |
+| `docs/scoring-standard.md` | 5 级评分标准、能力类型侧重点 |
+| `docs/design-decisions.md` | 关键设计决策与架构约定 |
+| `docs/non-functional.md` | 性能、安全、UI 规范 |
+| `docs/changelog.md` | 全部版本变更历史 |
