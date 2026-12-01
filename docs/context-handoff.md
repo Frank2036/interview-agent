@@ -9,10 +9,10 @@
 
 | 项 | 值 |
 |----|----|
-| 当前版本 | v1.13.2（2026-12-01，徐灏能力评估记录 dev 落库 + prod 补齐脚本） |
+| 当前版本 | v1.14.0（2026-12-01，新增 yuliang / zouhongyan manager 账户 + 登录角色判定修正 + 首页知识库入口关闭） |
 | 分支 | `main` |
-| 最新提交 | `251f322` chore: 输出徐灏能力打分建议（调整后 32 项），待确认后落库 |
-| 工作区 | `scripts/fix-prod-xuhao.sql`（prod 补齐脚本，upsert 版，待人工执行）；`assets/徐灏.pdf` / `assets/徐灏_20261201144947423.pdf` 已随 251f322 纳入版本控制 |
+| 最新提交 | `a651ecd` chore(prod): 核验徐灏 prod 落库结果并补 CRLF 规整脚本 |
+| 工作区 | `scripts/fix-prod-users-yuliang-zouhongyan.sql`（prod 建号脚本，待人工执行）；`src/lib/feature-flags.ts` 为知识库入口开关（默认关闭） |
 | 预览 | 主仓预览常驻，端口 `5000`（`DEPLOY_RUN_PORT`），改代码走 HMR，无需重启 |
 | 源码规模 | `src/` 下 90 个 ts/tsx 文件，46 个 API 路由 |
 
@@ -23,8 +23,9 @@
 - 供应商：双库均 **16 家**（v1.13.1 补齐北京万物智见 24 项×3分、东方国信新增 14 项×3分并补全联系人与案例）
 - 技术专家：dev 全量 **13 位**；prod 已补齐 3 位存量 + 10 位新增（`scripts/fix-prod-experts.sql`）
 - 知识文档 / 能力说明：双库同步
-- 访谈记录：dev **17 条**（含徐灏 v1.13.2，id `5393dfee-80ca-4824-bfec-caa594d23c2b`）；prod **34 条**，**待人工执行 `scripts/fix-prod-xuhao.sql`** 补齐徐灏
+- 访谈记录：dev **17 条**（含徐灏 v1.13.2，id `5393dfee-80ca-4824-bfec-caa594d23c2b`）；prod **35 条**（v1.13.2 的 `scripts/fix-prod-xuhao.sql` 已于 2026-12-01 15:50 执行并核验，均分 2.763）
   - 该脚本已【原样】在 dev 端到端执行通过（同一文件、同一执行通道）：四个文本字段 md5 执行前后完全一致、created_at 不变、updated_at 刷新 → 幂等且内容零漂移；prod 32 个能力项标题实测 100% 命中，落库后公司均分 2.579 → 2.763
+- 账户（`public.users`）：dev **14 个**、prod **12 个**（双库原有 12 个：admin / viewer 走全局密码，另有 10 个个人密码账户 wanxuefeng、kongxianjun、zhenghui、huapeng、limeicui、dalahu、chenshoujia、lixiuyi、wujingcheng、zhangshun）；v1.14.0 新增 **yuliang / zouhongyan（manager）** 已在 dev 落库，prod 待执行 `scripts/fix-prod-users-yuliang-zouhongyan.sql`
 
 **⚠️ 关键陷阱（务必记住）**：
 
@@ -43,6 +44,7 @@
 - 数据分级：dashboard API 按角色过滤 employees —— admin 全量，viewer/manager 仅 `score >= 3`
 - 审计日志覆盖：login / change-password / users / questions / capability_descriptions / reports
 - 自动备份：dashboard 访问触发，距上次 > 24h 异步执行，上传 Storage `system-backups` bucket，至少保留 1 份
+- **v1.14.0 角色判定修正**：原 `api/auth/login` 在 `password_hash` 为空时用 `verifyPassword()` 返回值决定角色，而该函数只可能返回 `admin` / `viewer` → 库中登记的 `role` 失效，manager 账户拿不到 manager 权限。现改为**口令只校验口令、角色一律取 `users.role` 登记值**（非法值才回退全局密码角色）。新增 manager 账户应写入 `password_hash = null`（沿用全局密码）或写入个人密码哈希。
 
 ## 4. 待办 / 未完成项
 
@@ -54,6 +56,12 @@
 | 3 | 徐灏待补证项 | 金融行业 3 分缺金融客户明示；AI 导入咨询 2 分仅映射"工业互联网平台诊断模型" |
 | 4 | `docs/api-index.md` 补全 46/46 端点 | ✅ 已完成 |
 | 5 | 代码库状态 | 干净可交付，无进行中的编码任务 |
+| 6 | prod 新增 yuliang / zouhongyan 账户 | ⏳ **待人工执行** `scripts/fix-prod-users-yuliang-zouhongyan.sql`（upsert 幂等，不覆盖已有 password_hash） |
+| 7 | yuliang / zouhongyan 中文姓名与部门 | ❓ **待用户确认**：`public.users` 无 department 列，当前 `display_name` 为 `Yuliang` / `Zouhongyan`；如需中文名可直接更新 display_name |
+| 8 | 新账户是否"首次登录强制改密" | ❓ **待用户确认**：当前 `must_change_password = false`（沿用全局密码）；现有 10 个个人密码账户均为 true |
+| 9 | `/knowledge` 页面本身是否封禁 | ❓ **待用户确认**：v1.14.0 仅关闭**入口**（首页「进入知识库」+ 顶部导航「知识库」置灰显示"更新中"），页面与数据保留、可直接访问 |
+| 10 | prod 首页开关生效 | ⏳ prod 部署后需等应用重启 / 缓存过期（5~10 分钟）才能在首页看到"更新中"置灰态 |
+| 11 | 知识库开关位置 | `src/lib/feature-flags.ts` → `KNOWLEDGE_ENTRY_ENABLED`（默认 `false`，改 `true` 即同时开放导航项与首页入口） |
 
 ## 5. 常用命令
 
@@ -66,7 +74,7 @@ pnpm lint             # ESLint
 pnpm validate         # ts-check + lint 并行
 ```
 
-数据库变更脚本集中在 `scripts/`：`seed-vendors-*.sql`、`fix-prod-experts.sql`、`fix-prod-fanwei.sql`、`fix-prod-xuhao.sql`、`fix-prod-xuhao-crlf.sql`（可选，CRLF→LF 规整）、`sync-prod-to-dev.mjs`、`publish-knowledge-doc.js`。
+数据库变更脚本集中在 `scripts/`：`seed-vendors-*.sql`、`fix-prod-experts.sql`、`fix-prod-fanwei.sql`、`fix-prod-xuhao.sql`、`fix-prod-xuhao-crlf.sql`（可选，CRLF→LF 规整）、`fix-prod-users-yuliang-zouhongyan.sql`（新增 manager 账户，upsert 幂等）、`sync-prod-to-dev.mjs`、`publish-knowledge-doc.js`。
 
 ## 6. 环境变量
 
@@ -86,6 +94,8 @@ pnpm validate         # ts-check + lint 并行
 3. **写操作必清缓存**（dashboard 缓存 5~10min）。
 4. **不伪造数据**：集成调用结果必须来自真实接口响应，失败只做真实错误处理，不允许 mock 成功响应。
 5. **改完必须验证**：`test_run` 跑静态检查 + 对每个新增/改动 API 做 curl 冒烟（HTTP 200 ≠ 通过，需核对响应体业务字段）。
+6. **账户与角色**（v1.14.0）：`users.role` 是唯一权限来源，登录后角色一律取库中登记值；新增账户必须显式写 `role`（admin / manager / viewer），仅给 `password_hash` 为空时走全局口令回退。建号脚本一律用 `ON CONFLICT (username) DO UPDATE` 且**不覆盖已有 password_hash**。
+7. **功能开关**：对外入口的开放状态集中在 `src/lib/feature-flags.ts`，不要在页面里散落硬编码布尔值。
 
 ## 8. 文档地图
 

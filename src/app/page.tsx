@@ -6,6 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { useApi } from '@/hooks/use-api';
 import { CapabilityDetailPanel } from '@/components/portal/capability-detail-panel';
+// 知识库入口开关：知识库内容更新完成前，首页知识速览的跳转链接置为不可用（置灰 + 提示）
+// 开放方式：将 src/lib/feature-flags.ts 的 KNOWLEDGE_ENTRY_ENABLED 改为 true，首页链接与文档条目即恢复可点击
+import { KNOWLEDGE_ENTRY_ENABLED } from '@/lib/feature-flags';
 
 // ECharts 是重型库，动态导入避免首屏 JS 阻塞
 const ReactECharts = dynamic(() => import('echarts-for-react'), {
@@ -506,9 +509,21 @@ export default function DashboardPage() {
           <div style={{ background: 'rgba(30,41,59,0.6)', borderRadius: 10, padding: '10px 12px', border: '1px solid rgba(148,163,184,0.12)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <span style={{ fontSize: 11, fontWeight: 600, color: '#f1f5f9' }}>📚 知识速览</span>
-              <a href="/knowledge" style={{ fontSize: 10, color: '#667eea', textDecoration: 'none', fontWeight: 500 }}>
-                进入知识库 →
-              </a>
+              {KNOWLEDGE_ENTRY_ENABLED ? (
+                <a href="/knowledge" style={{ fontSize: 10, color: '#667eea', textDecoration: 'none', fontWeight: 500 }}>
+                  进入知识库 →
+                </a>
+              ) : (
+                <span
+                  title="知识库更新中，暂未开放"
+                  style={{ fontSize: 10, color: '#475569', fontWeight: 500, cursor: 'not-allowed', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                >
+                  进入知识库 →
+                  <span style={{ fontSize: 8, padding: '1px 4px', borderRadius: 3, background: 'rgba(148,163,184,0.18)', color: '#94a3b8' }}>
+                    更新中
+                  </span>
+                </span>
+              )}
             </div>
             <div style={{ display: 'flex', gap: 12, marginBottom: 8 }}>
               <div style={{ textAlign: 'center' }}>
@@ -530,15 +545,33 @@ export default function DashboardPage() {
                   .flatMap(([cat, arr]) => arr.map(doc => ({ ...doc, _cat: cat })))
                   .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
                   .slice(0, 5)
-                  .map(doc => (
-                    <a key={doc.id} href={`/knowledge?view=doc-view&docId=${doc.id}`} style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}>
-                      <span style={{ fontSize: 10 }}>{doc.doc_type === 'wiki' ? '📝' : doc.doc_type === 'link' ? '🔗' : '📄'}</span>
-                      <span style={{ fontSize: 10, color: '#cbd5e1', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</span>
-                    </a>
-                  ))}
+                  .map(doc => {
+                    const icon = doc.doc_type === 'wiki' ? '📝' : doc.doc_type === 'link' ? '🔗' : '📄';
+                    const title = (
+                      <>
+                        <span style={{ fontSize: 10 }}>{icon}</span>
+                        <span style={{ fontSize: 10, color: '#cbd5e1', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</span>
+                      </>
+                    );
+                    return KNOWLEDGE_ENTRY_ENABLED ? (
+                      <a key={doc.id} href={`/knowledge?view=doc-view&docId=${doc.id}`} style={{ display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}>
+                        {title}
+                      </a>
+                    ) : (
+                      <div
+                        key={doc.id}
+                        title="知识库更新中，暂未开放"
+                        style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'not-allowed', opacity: 0.55 }}
+                      >
+                        {title}
+                      </div>
+                    );
+                  })}
               </div>
             ) : (
-              <div style={{ fontSize: 10, color: '#475569', fontStyle: 'italic' }}>暂无文档，点击上方进入知识库</div>
+              <div style={{ fontSize: 10, color: '#475569', fontStyle: 'italic' }}>
+                {KNOWLEDGE_ENTRY_ENABLED ? '暂无文档，点击上方进入知识库' : '暂无文档（知识库更新中，暂未开放）'}
+              </div>
             )}
           </div>
 

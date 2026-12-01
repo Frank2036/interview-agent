@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { AUTH_TOKEN_KEY } from '@/lib/auth';
+import { KNOWLEDGE_ENTRY_ENABLED } from '@/lib/feature-flags';
 import { UserManageModal } from './user-manage-modal';
 
 const NAV_ITEMS = [
@@ -313,6 +314,37 @@ export function PortalNav() {
         }}>核心功能</span>
         {NAV_ITEMS.map(item => {
           const active = isActive(item);
+          // 知识库入口开关关闭时，导航项置为不可用（置灰 + “更新中”提示）
+          const disabled = item.href === '/knowledge' && !KNOWLEDGE_ENTRY_ENABLED;
+
+          if (disabled) {
+            return (
+              <span
+                key={item.href}
+                title="知识库更新中，暂未开放"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 12px',
+                  borderRadius: '7px',
+                  fontSize: '13px',
+                  fontWeight: 400,
+                  color: 'rgba(255,255,255,0.4)',
+                  background: 'transparent',
+                  border: '1px solid transparent',
+                  cursor: 'not-allowed',
+                  userSelect: 'none',
+                }}
+              >
+                <span style={{ fontSize: '14px', opacity: 0.6 }}>{item.icon}</span>
+                {item.label}
+                <span style={{ fontSize: 8, padding: '1px 4px', borderRadius: 3, background: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.6)' }}>
+                  更新中
+                </span>
+              </span>
+            );
+          }
 
           return (
             <Link

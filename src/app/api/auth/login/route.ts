@@ -46,14 +46,23 @@ export async function POST(request: NextRequest) {
     }
 
     // 密码验证：优先个人密码，回退全局密码
+    // 角色来源：始终以数据库登记的 role 为准（全局密码只用于校验密码本身，
+    // 不再决定登录角色），保证 admin / manager / viewer 三级权限与库中登记一致
     let role: 'admin' | 'viewer' | 'manager' | null = null;
     if (user.password_hash) {
       // 个人密码验证，角色取自数据库
       const ok = await verifyPersonalPassword(password, user.password_hash);
       if (ok) role = user.role as 'admin' | 'viewer' | 'manager';
     } else {
-      // 无个人密码，回退全局密码验证
-      role = verifyPassword(password);
+      // 无个人密码：校验全局密码（APP_PASSWORD / VIEWER_PASSWORD），
+      // 校验通过后按库中登记的 role 授权
+      const globalRole = verifyPassword(password);
+      if (globalRole) {
+        const registered = user.role as 'admin' | 'viewer' | 'manager';
+        role = registered === 'admin' || registered === 'manager' || registered === 'viewer'
+          ? registered
+          : globalRole;
+      }
     }
 
     if (!role) {
