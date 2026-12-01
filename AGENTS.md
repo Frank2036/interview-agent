@@ -8,7 +8,7 @@
 
 从 v1.2 起定位从调研工具升级为技术管理门户，首页突出技术服务旭日图（三列布局），能力清单页支持单大类旭日图切换和按能力/按人员双维度评分查询。
 
-> v1.14.0 账户体系与知识库入口调整：新增 yuliang / zouhongyan 两个 manager 账户（默认密码与现有 admin / viewer 账户一致 —— password_hash 留空，登录回退全局密码 APP_PASSWORD / VIEWER_PASSWORD）；**修正登录角色判定**：此前无个人密码的账户其角色由「所输密码」决定（APP_PASSWORD→admin、VIEWER_PASSWORD→viewer），导致 users 表登记的 role 不生效，现改为「密码只校验口令、角色一律取 users.role 登记值」，manager 权限真正生效（权限收紧：不能再用管理员密码登录 viewer 账户获取 admin）；首页知识库入口关闭：新增 src/lib/feature-flags.ts 的 KNOWLEDGE_ENTRY_ENABLED（默认 false），首页「知识速览」跳转链接与顶部导航「知识库」入口统一置灰不可用并标注「更新中」，页面与数据保留待更新，改开关即恢复；prod 建号脚本 scripts/fix-prod-users-yuliang-zouhongyan.sql。详见 docs/changelog.md。
+> v1.14.0 账户体系与知识库入口调整：新增 yuliang / zouhongyan 两个 manager 账户（默认密码与现有 admin / viewer 账户一致 —— password_hash 留空，登录回退全局密码 APP_PASSWORD / VIEWER_PASSWORD），首次登录强制改密（must_change_password=true，改密接口已支持以全局密码作为旧密码完成首次改密，改密后自动切换为个人密码）；**修正登录角色判定**：此前无个人密码的账户其角色由「所输密码」决定（APP_PASSWORD→admin、VIEWER_PASSWORD→viewer），导致 users 表登记的 role 不生效，现改为「密码只校验口令、角色一律取 users.role 登记值」，manager 权限真正生效（权限收紧：不能再用管理员密码登录 viewer 账户获取 admin）；首页知识库入口关闭：新增 src/lib/feature-flags.ts 的 KNOWLEDGE_ENTRY_ENABLED（默认 false），首页「知识速览」跳转链接与顶部导航「知识库」入口统一置灰不可用并标注「更新中」，页面与数据保留待更新（/knowledge 页面本身不封禁），改开关即恢复；prod 建号脚本 scripts/fix-prod-users-yuliang-zouhongyan.sql。详见 docs/changelog.md。
 
 > v1.13.2 新增员工能力评估记录（徐灏 / 产业发展部 / 资深咨询顾问，2026-08-01 入职）：以简历（assets/徐灏.pdf）证据反推方式完成 32 项能力评分（总分 59、个人均分 1.84），产出访谈纪要 + 能力打分表 + 补充信息；dev 库已落库并通过 dashboard 与访谈记录 API 冒烟验证（覆盖 32 项能力、公司均分 2.8）；prod 库补齐脚本见 scripts/fix-prod-xuhao.sql（按能力项标题动态取 ID、upsert 幂等可重放，**已于 2026-12-01 15:50 在生产库执行并核验**：prod 记录 35 条、公司均分 2.763、覆盖 38 项能力；内嵌文本为 CRLF 换行，转 LF 后与 dev 逐字节一致，必要时可执行 scripts/fix-prod-xuhao-crlf.sql 规整）。详见 docs/changelog.md。
 

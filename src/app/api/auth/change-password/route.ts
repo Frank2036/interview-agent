@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRequestUser, hashPersonalPassword, verifyPersonalPassword } from '@/lib/auth';
+import { getRequestUser, hashPersonalPassword, verifyPassword, verifyPersonalPassword } from '@/lib/auth';
 import { auditLog, getClientIp } from '@/lib/audit';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
@@ -31,11 +31,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '用户不存在' }, { status: 404 });
     }
 
-    // 校验旧密码（个人密码）
+    // 校验旧密码
+    // - 已有个人密码：走个人密码校验
+    // - 未设置个人密码（首次登录，password_hash 为空）：允许用全局密码
+    //   （APP_PASSWORD / VIEWER_PASSWORD）作为旧密码完成首次改密
+    let ok: boolean;
     if (!user.password_hash) {
-      return NextResponse.json({ success: false, error: '当前账户未设置个人密码' }, { status: 400 });
+      ok = verifyPassword(oldPassword) !== null;
+    } else {
+      ok = await verifyPersonalPassword(oldPassword, user.password_hash);
     }
-    const ok = await verifyPersonalPassword(oldPassword, user.password_hash);
     if (!ok) {
       return NextResponse.json({ success: false, error: '旧密码错误' }, { status: 401 });
     }

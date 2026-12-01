@@ -32,6 +32,7 @@
 - `interview_questions` 的 UUID 在 dev/prod **有 4 项不同**（数据平台工具、安全与治理、网络与连接设施、计算与存储设施）。落库脚本**必须按【能力项标题】动态取 ID**，不要硬编码 UUID。
 - prod 侧不可写：`exec_sql` 在 product 环境**仅支持 SELECT**。任何 prod 数据变更 → 生成**幂等 SQL 脚本**（`scripts/fix-prod-*.sql`）交由人工在生产库执行。
 - `exec_sql` **报错时返回空输出**（不显示错误信息），不要把"空结果"当成"查询成功"；用 `select cast('x' as int)` 这类探针可确认是否报错。
+- `exec_sql` 返回的 **"UPDATE rows=2" / "INSERT rows=1" 也不能当作执行成功的证据** —— 实测把列名写错（`mec_change_password` 而非 `must_change_password`）时，它照样返回 "UPDATE rows=2"，实际语句已报错回滚（随后 SELECT 返回空）。**唯一可信的验证是用 SELECT 回查目标行的真实字段值。**
 - `exec_sql` 对**含显式 `begin;` / `commit;` 的多语句脚本不会真正提交**（DO 块、单独一条 DML 可以落库）。验证生产脚本时请用单条语句或 DO 块执行；确需原样执行整个 `.sql` 文件，可在 dev 库建临时 `SECURITY DEFINER` 函数 + 临时 API route 走 `rpc` 执行，**验证完必须删除**（route 文件与库函数都要清）。
 - 落库脚本尽量用 `ON CONFLICT(id) DO UPDATE` 代替 `DELETE` + `INSERT`：前者无破坏性语句，不会被数据库工具的"破坏性操作"安全提示拦截，也更安全。
 - 写入 `vendors` / `experts` / `questions` / `capability_descriptions` 后必须 `clearCache(CACHE_KEYS.DASHBOARD)`，否则首页旭日图 10 分钟内存缓存不刷新。
@@ -45,6 +46,7 @@
 - 审计日志覆盖：login / change-password / users / questions / capability_descriptions / reports
 - 自动备份：dashboard 访问触发，距上次 > 24h 异步执行，上传 Storage `system-backups` bucket，至少保留 1 份
 - **v1.14.0 角色判定修正**：原 `api/auth/login` 在 `password_hash` 为空时用 `verifyPassword()` 返回值决定角色，而该函数只可能返回 `admin` / `viewer` → 库中登记的 `role` 失效，manager 账户拿不到 manager 权限。现改为**口令只校验口令、角色一律取 `users.role` 登记值**（非法值才回退全局密码角色）。新增 manager 账户应写入 `password_hash = null`（沿用全局密码）或写入个人密码哈希。
+- **首次登录强制改密**（v1.14.0）：`must_change_password = true` 的账户登录后前端弹出强制改密弹窗；`api/auth/change-password` 支持两种旧密码来源 —— 已有个人密码走个人密码校验，**无个人密码时允许以全局密码（APP_PASSWORD / VIEWER_PASSWORD）作为旧密码**完成首次改密（否则会报「当前账户未设置个人密码」造成死循环），改密成功后写入个人密码并清除 `must_change_password`。
 
 ## 4. 待办 / 未完成项
 
@@ -57,9 +59,9 @@
 | 4 | `docs/api-index.md` 补全 46/46 端点 | ✅ 已完成 |
 | 5 | 代码库状态 | 干净可交付，无进行中的编码任务 |
 | 6 | prod 新增 yuliang / zouhongyan 账户 | ⏳ **待人工执行** `scripts/fix-prod-users-yuliang-zouhongyan.sql`（upsert 幂等，不覆盖已有 password_hash） |
-| 7 | yuliang / zouhongyan 中文姓名与部门 | ❓ **待用户确认**：`public.users` 无 department 列，当前 `display_name` 为 `Yuliang` / `Zouhongyan`；如需中文名可直接更新 display_name |
-| 8 | 新账户是否"首次登录强制改密" | ❓ **待用户确认**：当前 `must_change_password = false`（沿用全局密码）；现有 10 个个人密码账户均为 true |
-| 9 | `/knowledge` 页面本身是否封禁 | ❓ **待用户确认**：v1.14.0 仅关闭**入口**（首页「进入知识库」+ 顶部导航「知识库」置灰显示"更新中"），页面与数据保留、可直接访问 |
+| 7 | yuliang / zouhongyan 显示名 | ✅ **已确认**：保持拼音（`Yuliang` / `Zouhongyan`），不改中文名 |
+| 8 | 新账户首次登录强制改密 | ✅ **已确认并实现**：`must_change_password = true`（dev 已落库，prod 脚本已同步）；改密接口已支持「无个人密码时以全局密码作为旧密码」完成首次改密，避免强制改密死循环 |
+| 9 | `/knowledge` 页面封禁 | ✅ **已确认**：**不封禁**，仅关闭入口（首页「进入知识库」+ 顶部导航「知识库」置灰显示"更新中"），页面与数据保留可直接访问 |
 | 10 | prod 首页开关生效 | ⏳ prod 部署后需等应用重启 / 缓存过期（5~10 分钟）才能在首页看到"更新中"置灰态 |
 | 11 | 知识库开关位置 | `src/lib/feature-flags.ts` → `KNOWLEDGE_ENTRY_ENABLED`（默认 `false`，改 `true` 即同时开放导航项与首页入口） |
 
