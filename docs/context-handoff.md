@@ -9,10 +9,10 @@
 
 | 项 | 值 |
 |----|----|
-| 当前版本 | v1.15.0（2026-12-01，新增 chengjianan manager 账户 + 生产库账户盘点） |
+| 当前版本 | v1.15.1（2026-12-01，三个新同事账户初始密码统一改为 `Tianzhi@2026`） |
 | 分支 | `main` |
-| 最新提交 | v1.14.1 变更（见 `git log -1`，文件变更尚未提交时以工作区为准） |
-| 工作区 | `scripts/fix-prod-users-yuliang-zouhongyan.sql`（prod 建号脚本，待人工执行）；`src/lib/feature-flags.ts` 为知识库入口开关（默认关闭）；`src/lib/llm-model.ts` 为 LLM 模型集中配置（可用 `LLM_MODEL` 环境变量覆盖） |
+| 最新提交 | v1.15.1 变更（见 `git log -1`，文件变更尚未提交时以工作区为准） |
+| 工作区 | `scripts/fix-prod-users-initial-password.sql`（三个账户初始密码 prod 统一脚本，待人工执行）；`scripts/fix-prod-users-yuliang-zouhongyan.sql`、`scripts/fix-prod-users-chengjianan.sql` 已同步为写入同一初始密码哈希；`src/lib/feature-flags.ts` 为知识库入口开关（默认关闭）；`src/lib/llm-model.ts` 为 LLM 模型集中配置（可用 `LLM_MODEL` 环境变量覆盖） |
 | 预览 | 主仓预览常驻，端口 `5000`（`DEPLOY_RUN_PORT`），改代码走 HMR，无需重启 |
 | 源码规模 | `src/` 下 90 个 ts/tsx 文件，46 个 API 路由 |
 
@@ -25,8 +25,8 @@
 - 知识文档 / 能力说明：双库同步
 - 访谈记录：dev **17 条**（含徐灏 v1.13.2，id `5393dfee-80ca-4824-bfec-caa594d23c2b`）；prod **35 条**（v1.13.2 的 `scripts/fix-prod-xuhao.sql` 已于 2026-12-01 15:50 执行并核验，均分 2.763）
   - 该脚本已【原样】在 dev 端到端执行通过（同一文件、同一执行通道）：四个文本字段 md5 执行前后完全一致、created_at 不变、updated_at 刷新 → 幂等且内容零漂移；prod 32 个能力项标题实测 100% 命中，落库后公司均分 2.579 → 2.763
-- 账户（`public.users`）：dev **15 个**、prod **12 个**（双库原有 12 个：admin / viewer 走全局密码，另有 10 个个人密码账户 wanxuefeng、kongxianjun、zhenghui、huapeng、limeicui、dalahu、chenshoujia、lixiuyi、wujingcheng、zhangshun）；v1.14.0 新增 **yuliang / zouhongyan（manager）**、v1.15.0 新增 **chengjianan（manager）** 已在 dev 落库（后两个 password_hash 为空 → 走全局密码 + 首次登录强制改密），prod 待执行 `scripts/fix-prod-users-yuliang-zouhongyan.sql` 与 `scripts/fix-prod-users-chengjianan.sql`（执行后 prod 15 户，与 dev 一致）
-- **生产库账户现状（2026-12-01 盘点）**：admin（管理员）/ viewer（只读）两个内置账户无个人密码，仍用全局密码（APP_PASSWORD / VIEWER_PASSWORD；生产未配置环境变量时代码回退 `Havearest20240801` / `readonly201501`，并会在启动日志打 WARN）；其余 10 户均已设置个人密码，初始默认密码失效；prod 与 dev 的 must_change_password 在 lixiuyi / wujingcheng / kongxianjun 三户上不一致（改密进度差异，非权限问题）
+- 账户（`public.users`）：dev **15 个**、prod **15 个**（双库一致）。内置账户 admin / viewer 走全局密码（APP_PASSWORD / VIEWER_PASSWORD）；其余 13 户均已设个人密码。**v1.15.1 起**：yuliang / zouhongyan / chengjianan 三户（manager）的初始个人密码统一为 `Tianzhi@2026`（dev 已落库并核验；prod 需执行 `scripts/fix-prod-users-initial-password.sql`，执行前三户 password_hash 仍为空 → 登录回退全局密码）
+- **生产库账户现状（2026-12-01 复核）**：prod 15 户，与 dev 一致 —— admin（管理员）/ viewer（只读）两个内置账户无个人密码，仍用全局密码（APP_PASSWORD / VIEWER_PASSWORD；生产未配置环境变量时代码回退 `Havearest20240801` / `readonly201501`，并会在启动日志打 WARN）；yuliang / zouhongyan / chengjianan 三户为个人密码哈希（初始密码 `Tianzhi@2026`，待执行初始密码脚本）；其余 10 户个人密码均已生效，初始默认密码失效；prod 与 dev 的 must_change_password 在 lixiuyi / wujingcheng / kongxianjun 三户上不一致（改密进度差异，非权限问题）
 
 **⚠️ 关键陷阱（务必记住）**：
 
@@ -59,8 +59,8 @@
 | 3 | 徐灏待补证项 | 金融行业 3 分缺金融客户明示；AI 导入咨询 2 分仅映射"工业互联网平台诊断模型" |
 | 4 | `docs/api-index.md` 补全 46/46 端点 | ✅ 已完成 |
 | 5 | 代码库状态 | 干净可交付，无进行中的编码任务 |
-| 6 | prod 新增 yuliang / zouhongyan 账户 | ⏳ **待人工执行** `scripts/fix-prod-users-yuliang-zouhongyan.sql`（upsert 幂等，不覆盖已有 password_hash） |
-| 6.1 | prod 新增 chengjianan 账户 | ⏳ **待人工执行** `scripts/fix-prod-users-chengjianan.sql`（upsert 幂等，不覆盖已有 password_hash） |
+| 6 | prod 新增 yuliang / zouhongyan / chengjianan 账户 | ✅ **已确认存在**（2026-12-01 复核 prod 为 15 户，三户均在库，password_hash 为空）—— 该状态已被 v1.15.1 取代，见第 14 项 |
+| 6.1 | prod 三户初始密码改 `Tianzhi@2026` | ⏳ **待人工执行** `scripts/fix-prod-users-initial-password.sql`（upsert 幂等、仅在尚无个人密码时写入初始哈希、不覆盖已自行改密的账户；dev 已原样执行验证幂等） |
 | 7 | yuliang / zouhongyan 显示名 | ✅ **已确认**：保持拼音（`Yuliang` / `Zouhongyan`），不改中文名 |
 | 8 | 新账户首次登录强制改密 | ✅ **已确认并实现**：`must_change_password = true`（dev 已落库，prod 脚本已同步）；改密接口已支持「无个人密码时以全局密码作为旧密码」完成首次改密，避免强制改密死循环 |
 | 9 | `/knowledge` 页面封禁 | ✅ **已确认**：**不封禁**，仅关闭入口（首页「进入知识库」+ 顶部导航「知识库」置灰显示"更新中"），页面与数据保留可直接访问 |
@@ -68,6 +68,7 @@
 | 11 | 知识库开关位置 | `src/lib/feature-flags.ts` → `KNOWLEDGE_ENTRY_ENABLED`（默认 `false`，改 `true` 即同时开放导航项与首页入口） |
 | 12 | LLM 模型集中配置 | ✅ **v1.14.1 已实现**：`src/lib/llm-model.ts` → `LLM_MODEL`（默认 `doubao-seed-2-0-pro-260215`，可用环境变量 `LLM_MODEL` 覆盖）；SDK 内置默认模型 `doubao-seed-1-8-251228` 已停运，**任何 LLM 调用必须显式传 model**，禁止再依赖 SDK 默认值 |
 | 13 | 模型可用性自检 | ✅ 提供 30 秒探针命令（见 `docs/ops-troubleshooting.md` 第 1 节），探针日志写入 `/app/work/logs/bypass/llm-probe.log` |
+| 14 | 三户初始密码统一 `Tianzhi@2026` | ✅ **dev 已落库并核验**（yuliang / zouhongyan / chengjianan 登录 → role=manager + mustChangePassword=true；错误密码 401；旧全局管理员口令对三户已失效；强制改密闭环实测通过）；⏳ prod 待执行 `scripts/fix-prod-users-initial-password.sql` |
 
 ## 5. 常用命令
 
@@ -80,7 +81,7 @@ pnpm lint             # ESLint
 pnpm validate         # ts-check + lint 并行
 ```
 
-数据库变更脚本集中在 `scripts/`：`seed-vendors-*.sql`、`fix-prod-experts.sql`、`fix-prod-fanwei.sql`、`fix-prod-xuhao.sql`、`fix-prod-xuhao-crlf.sql`（可选，CRLF→LF 规整）、`fix-prod-users-yuliang-zouhongyan.sql`（新增 manager 账户，upsert 幂等）、`sync-prod-to-dev.mjs`、`publish-knowledge-doc.js`。
+数据库变更脚本集中在 `scripts/`：`seed-vendors-*.sql`、`fix-prod-experts.sql`、`fix-prod-fanwei.sql`、`fix-prod-xuhao.sql`、`fix-prod-xuhao-crlf.sql`（可选，CRLF→LF 规整）、`fix-prod-users-initial-password.sql`（三个新同事账户初始密码 `Tianzhi@2026`，upsert 幂等）、`fix-prod-users-yuliang-zouhongyan.sql` / `fix-prod-users-chengjianan.sql`（建号脚本，已同步为写入同一初始哈希）、`sync-prod-to-dev.mjs`、`publish-knowledge-doc.js`。
 
 ## 6. 环境变量
 

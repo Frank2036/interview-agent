@@ -1,6 +1,6 @@
 # 天智院技术管理门户
 
-**版本**: 1.15.0 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
+**版本**: 1.15.1 | **版本策略**: [SemVer](https://semver.org/lang/zh-CN/)
 
 ## 项目概述
 
@@ -8,7 +8,9 @@
 
 从 v1.2 起定位从调研工具升级为技术管理门户，首页突出技术服务旭日图（三列布局），能力清单页支持单大类旭日图切换和按能力/按人员双维度评分查询。
 
-> v1.15.0 新增 chengjianan 账户（manager 权限）：dev 库已落库并核验（username=chengjianan / display_name=Chengjianan / role=manager / password_hash=null / must_change_password=true，首次登录强制改密）；prod 建号脚本 scripts/fix-prod-users-chengjianan.sql（upsert 幂等、不覆盖已设个人密码）。生产库账户盘点（12 户）：admin / viewer 两个内置账户仍走全局密码（APP_PASSWORD / VIEWER_PASSWORD，代码回退 Havearest20240801 / readonly201501），其余 10 户均已设个人密码（初始默认密码失效）；prod 仍缺 yuliang / zouhongyan，需一并执行 scripts/fix-prod-users-yuliang-zouhongyan.sql，执行后 prod 15 户与 dev 一致。冒烟：chengjianan 登录 role=manager + mustChangePassword=true、错误密码 401、manager 权限边界 /api/vendors 200 与 /api/admin/audit-logs 403。
+> v1.15.1 三个新同事账户（yuliang / zouhongyan / chengjianan）初始密码统一改为 `Tianzhi@2026`：此前三户 password_hash 为空（登录回退全局密码 APP_PASSWORD / VIEWER_PASSWORD），现写入个人密码哈希（与 src/lib/auth.ts 的 hashPersonalPassword 同算法：salt=16 字节随机盐 hex，hash=sha256(salt+明文)，存储 `salt:hash`），must_change_password 保持 true → 首次登录仍强制改密为个人密码；dev/prod 使用同一组固定盐值，同一初始口令两环境通用。dev 库已落库并核验（3 户 role=manager / password_hash 非空 / must_change_password=true），prod 统一脚本 scripts/fix-prod-users-initial-password.sql（upsert 幂等、仅在尚无个人密码时写入初始哈希，不覆盖已自行改密账户），并同步修正 scripts/fix-prod-users-yuliang-zouhongyan.sql 与 scripts/fix-prod-users-chengjianan.sql（原写 password_hash=null，重跑会把初始密码抹回全局密码）。行为变化：三户不再能用管理员全局口令登录（实测 yuliang 用旧全局口令 401）。冒烟：三户登录 role=manager + mustChangePassword=true、错误密码 401、强制改密闭环（登录→以初始密码改密→新密码登录）实测通过。同时更正 v1.15.0 的过时描述：prod 实际已含这三户（15 户，与 dev 一致），并非"prod 仍缺"。详见 docs/changelog.md。
+
+> v1.15.0 新增 chengjianan 账户（manager 权限）：dev 库已落库并核验（username=chengjianan / display_name=Chengjianan / role=manager / password_hash=null / must_change_password=true，首次登录强制改密；该初始状态已被 v1.15.1 覆盖为个人密码哈希）；prod 建号脚本 scripts/fix-prod-users-chengjianan.sql（upsert 幂等、不覆盖已设个人密码）。生产库账户盘点（12 户）：admin / viewer 两个内置账户仍走全局密码（APP_PASSWORD / VIEWER_PASSWORD，代码回退 Havearest20240801 / readonly201501），其余 10 户均已设个人密码（初始默认密码失效）；prod 仍缺 yuliang / zouhongyan，需一并执行 scripts/fix-prod-users-yuliang-zouhongyan.sql，执行后 prod 15 户与 dev 一致。冒烟：chengjianan 登录 role=manager + mustChangePassword=true、错误密码 401、manager 权限边界 /api/vendors 200 与 /api/admin/audit-logs 403。
 
 > v1.14.1 模型下线风险处置：新增 src/lib/llm-model.ts（DEFAULT_LLM_MODEL='doubao-seed-2-0-pro-260215'，可用环境变量 LLM_MODEL 覆盖），把 5 处硬编码模型 ID（访谈纪要/打分表/更新打分表/报告分析）统一改为 LLM_MODEL —— 起因是 SDK 内置默认模型 doubao-seed-1-8-251228 已被平台停运（code=190000000），不显式指定模型即失败；同期定位扣子编程 IDE 会话报错 `[NodeRunError] exceeds max failover attempts --- node path: [node_1, ChatModel]` 为平台侧模型节点故障（会话模型 MiniMax-M3 在网关 not found），非本仓库缺陷。新增 docs/ops-troubleshooting.md 运维处置手册（含 30 秒模型可用性探针）。详见 docs/changelog.md。
 
@@ -140,6 +142,7 @@ Next.js 16 (App Router) | React 19 | TypeScript 5 | Tailwind CSS 4 | ECharts (ec
   - `manager`: 部门管理者——供应商/专家可编辑、员工能力仅看总览（3分以上）、报告限供应商+专家、不可访问调研管理和用户管理
   - `viewer`: 只读——员工明细限3分以上、报告限供应商+专家、不可访问调研管理和管理员功能
 - **认证**: 个人密码优先（SHA-256+salt，users.password_hash），无个人密码时回退全局密码；首次登录强制改密（must_change_password）
+- **初始口令**: yuliang / zouhongyan / chengjianan 三户的初始个人密码为 `Tianzhi@2026`（v1.15.1 起，不再走全局密码回退），首次登录强制改密；prod 变更脚本 `scripts/fix-prod-users-initial-password.sql`
 - **环境变量**: `APP_PASSWORD`(管理员全局密码，代码回退默认值 `Havearest20240801`)、`VIEWER_PASSWORD`(管理者全局密码，代码回退默认值 `readonly201501`)
 - **后端校验**: `requireAdminRole(request)` 用于 admin API；`requireManagerOrAdmin(request)` 用于供应商/专家写操作
 - **数据过滤**: dashboard API 按 role 过滤 employees 数组——admin 全量，viewer/manager 仅 score>=3
